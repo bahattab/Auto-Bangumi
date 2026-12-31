@@ -1,9 +1,10 @@
-"""Docker HEALTHCHECK：探测 /health，退出码 0 表示健康。
+"""Docker HEALTHCHECK: probe /health; exit code 0 means healthy.
 
-端口取自 config.json（WebUI 可改，AB_WEBUI_PORT 只在首次启动时写入），
-不能写死 7892。先连 IPv4 回环再连 IPv6：busybox wget 把 localhost 解析成
-::1，而默认只监听 0.0.0.0（#1106）；IPV6/HOST=::1 时只有 ::1 可达。
-只用标准库，避免每 30 秒导入整个应用。
+The port comes from config.json (changeable in the WebUI; AB_WEBUI_PORT is only written
+on first start), so 7892 must not be hard-coded. Try IPv4 loopback first, then IPv6:
+busybox wget resolves localhost to ::1 while we listen only on 0.0.0.0 by default
+(#1106); with IPV6/HOST=::1 only ::1 is reachable. Standard library only, so the whole
+app is not imported every 30 seconds.
 """
 
 import json
@@ -25,7 +26,7 @@ def webui_port(config_path: Path = CONFIG_PATH) -> int:
 
 def main() -> int:
     port = webui_port()
-    # 忽略 HTTP_PROXY 等环境变量：回环探测不能走代理
+    # Ignore HTTP_PROXY etc.: the loopback probe must not go through a proxy
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     for host in ("127.0.0.1", "[::1]"):
         try:

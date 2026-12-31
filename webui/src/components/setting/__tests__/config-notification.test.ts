@@ -72,7 +72,8 @@ describe('config-notification', () => {
     );
   });
 
-  // /config/get 返回的密钥是掩码，列表测试须按下标走后端保存的配置
+  // Keys returned by /config/get are masked; a list test must use the backend's saved
+  // config by index
   it.each([
     [0, 'Telegram: ok'],
     [1, 'config.notification_set.plugin_label:ntfy: ok'],
@@ -89,7 +90,8 @@ describe('config-notification', () => {
     }
   );
 
-  // 未保存的行（新增或删除后下标错位）在后端没有对应项，按当前配置测试
+  // Unsaved rows (new, or index shifted after deletion) have no backend counterpart, so
+  // test with the current config
   it('should test an unsaved row with its in-memory config', async () => {
     saved.notification.providers = [];
     const w = mountPage();
@@ -123,7 +125,8 @@ describe('config-notification', () => {
     expect(w.find('.test-result').exists()).toBe(false);
   });
 
-  // Bark 也读 url（点击跳转）：切换类型后不能带着上一类型的 Webhook URL
+  // Bark also reads url (tap to open): switching type must not carry over the previous
+  // type's Webhook URL
   it('should reset type-specific fields when the type changes in the add dialog', async () => {
     const w = mountPage();
     const add = w

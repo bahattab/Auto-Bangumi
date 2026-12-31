@@ -1,4 +1,4 @@
-"""HTTP 层性能头：gzip 压缩与 SPA 静态文件的缓存策略。"""
+"""HTTP performance headers: gzip compression and caching policy for SPA static files."""
 
 import asyncio
 import contextlib
@@ -39,10 +39,11 @@ class TestSpaCacheControl:
             ("assets/app-abc.js", IMMUTABLE),
             ("", "no-cache"),
             ("index.html", "no-cache"),
-            # 前端路由深链接回落到 index.html
+            # frontend route deep links fall back to index.html
             ("bangumi", "no-cache"),
             ("bangumi/detail/3", "no-cache"),
-            # assets/ 下不存在的路径同样回落到 index.html，不能永久缓存
+            # missing paths under assets/ also fall back to index.html and must not be
+            # cached forever
             ("assets/missing", "no-cache"),
             ("fonts/a.woff2", None),
             ("images/a.svg", None),
@@ -89,13 +90,13 @@ class TestGzip:
             }
 
             async def receive() -> dict:
-                await asyncio.Event().wait()  # 客户端保持连接，不发 disconnect
+                await asyncio.Event().wait()  # stay connected, no disconnect
                 return {}
 
             async def send(message: dict) -> None:
                 if message["type"] == "http.response.start":
                     started.update(message)
-                    raise asyncio.CancelledError  # 只取响应头，随后断开
+                    raise asyncio.CancelledError  # headers only, then disconnect
 
             with contextlib.suppress(asyncio.CancelledError):
                 await app(scope, receive, send)

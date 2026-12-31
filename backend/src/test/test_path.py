@@ -35,7 +35,9 @@ class TestSanitizePathFragment:
         assert sanitize_path_fragment(once) == once
 
     def test_all_reserved_title_falls_back_in_save_path(self):
-        """全保留字符的标题不能让保存路径坍缩出空目录层。"""
+        """A title made only of reserved characters must not collapse the save path into
+        an empty directory level.
+        """
         bangumi = make_bangumi(official_title="??", year=None)
         with patch("module.downloader.path.settings") as mock_settings:
             mock_settings.downloader.path = "/downloads/Bangumi"
@@ -62,7 +64,9 @@ class TestGenSavePath:
         assert "Season 2" in result
 
     def test_reserved_characters_sanitized_in_folder(self):
-        """标题里的保留字符不能把保存路径拆成多级目录 (#721)。"""
+        """Reserved characters in a title must not split the save path into nested
+        directories (#721).
+        """
         bangumi = make_bangumi(official_title="Fate/Zero: Part?2", year="2024")
         with patch("module.downloader.path.settings") as mock_settings:
             mock_settings.downloader.path = "/downloads/Bangumi"
@@ -126,8 +130,10 @@ class TestGenSavePath:
         assert result == "/downloads/Bangumi/My Anime (2024)/Season 0"
 
     def test_gen_save_path_regular_offset_to_zero_reverts_to_original_season(self):
-        """普通剧集 season+offset 落到 0 时回退原季号：Season 0 会被
-        Plex/Jellyfin 当作特别篇，只有 special 类型才允许落入。"""
+        """For a regular episode whose season+offset lands on 0, fall back to the
+        original season: Season 0 is treated as specials by Plex/Jellyfin; only the
+        special type may land there.
+        """
         bangumi = make_bangumi(
             official_title="My Anime",
             year="2024",
@@ -142,7 +148,7 @@ class TestGenSavePath:
         assert result == "/downloads/Bangumi/My Anime (2024)/Season 1"
 
     def test_gen_save_path_special_offset_to_zero_lands_in_season_zero(self):
-        """特别篇（special）经偏移落到第 0 季是合法的（Jellyfin/Plex 惯例）。"""
+        """A special offset into season 0 is legal (Jellyfin/Plex convention)."""
         bangumi = make_bangumi(
             official_title="My Anime",
             year="2024",
@@ -157,7 +163,9 @@ class TestGenSavePath:
         assert result == "/downloads/Bangumi/My Anime (2024)/Season 0"
 
     def test_gen_save_path_special_offset_below_zero_reverts_to_original_season(self):
-        """特别篇偏移到负季号仍属非法配置，回退原季号。"""
+        """A special offset to a negative season is still invalid config; fall back to
+        the original season.
+        """
         bangumi = make_bangumi(
             official_title="My Anime",
             year="2024",

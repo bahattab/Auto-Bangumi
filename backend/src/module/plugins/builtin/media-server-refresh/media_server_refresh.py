@@ -1,11 +1,14 @@
-"""内置插件：种子整理完成后通知媒体服务器刷新媒体库（订阅 ``torrent.organized``）。
+"""Builtin plugin: tell the media server to refresh its library after a torrent is
+organized (subscribes ``torrent.organized``).
 
-收到第一个事件后等待 ``delay`` 秒，期间整理完成的所有种子合并成一次刷新请求。
-同时订阅 hardlink 插件的 ``hardlink.linked``：文件放入媒体库后再刷新一次。
-未填写服务器地址或 API Key 时什么也不做，所以默认启用也无副作用。
+After the first event it waits ``delay`` seconds; all torrents organized meanwhile
+are merged into one refresh request. Also subscribes to the hardlink plugin's
+``hardlink.linked``: refresh again once files are in the library.
+Does nothing without a server URL or API key, so being enabled by default is harmless.
 
-``torrent.organized`` 投递为「至少一次」：下载器中已整理的种子每次进程重启后
-会再发布一次，已配置时重启后最多多出一次（合并后的）刷新。
+``torrent.organized`` is delivered "at least once": organized torrents in the
+downloader are republished after each process restart, so when configured there is at
+most one extra (merged) refresh after a restart.
 """
 
 import asyncio
@@ -23,27 +26,33 @@ ServerType = Literal["jellyfin", "emby", "plex"]
 
 
 class Options(BaseModel):
-    server: ServerType = Field(default="jellyfin", title="服务器类型")
+    server: ServerType = Field(default="jellyfin", title="Server type")
     url: str = Field(
         default="",
-        title="服务器地址",
-        description="如 http://192.168.1.10:8096（Plex 默认端口 32400）；留空则不刷新",
+        title="Server URL",
+        description=(
+            "e.g. http://192.168.1.10:8096 (Plex default port 32400); "
+            "empty disables refresh"
+        ),
     )
     api_key: str = secret_field(
         title="API Key",
-        description="Jellyfin / Emby 的 API Key，或 Plex 的 X-Plex-Token",
+        description="Jellyfin / Emby API key, or Plex X-Plex-Token",
     )
     delay: float = Field(
         default=30,
         ge=0,
         le=3600,
-        title="延迟（秒）",
-        description="收到整理完成事件后等待多久再刷新，期间的事件合并为一次刷新",
+        title="Delay (seconds)",
+        description=(
+            "How long to wait after an organized event before refreshing; events in "
+            "between are merged into one refresh"
+        ),
     )
 
 
 def build_request(options: Options) -> tuple[str, str, dict[str, str]]:
-    """返回 (HTTP 方法, URL, 请求头)。"""
+    """Return (HTTP method, URL, headers)."""
     base = options.url.strip().rstrip("/")
     key = options.api_key
     if options.server == "plex":
@@ -63,9 +72,9 @@ class MediaServerRefresh(Plugin[Options]):
     def __init__(self, ctx: PluginContext) -> None:
         super().__init__(ctx)
         self._pending: asyncio.Task[None] | None = None
-        # 刷新请求发出后又有新事件：这次刷新之后再排一次
+        # Events arrived after the refresh was sent: schedule another one after it
         self._again = False
-        # 测试可替换为带 MockTransport 的客户端
+        # Tests may swap in a client with MockTransport
         self.client_factory: Callable[[], httpx2.AsyncClient] = lambda: (
             httpx2.AsyncClient(timeout=10)
         )
@@ -85,8 +94,8 @@ class MediaServerRefresh(Plugin[Options]):
     async def on_organized(self, event: TorrentOrganized) -> None:
         self._schedule(event.kind)
 
-    # hardlink 插件把文件放入媒体库后发布；跨盘复制可能比 delay 更久，
-    # 放好后再刷新一次（期间的事件同样合并）
+    # Published by the hardlink plugin after placing files; a cross-disk copy can take
+    # longer than delay, so refresh again when done (events in between merge too)
     @subscribe("hardlink.linked")
     async def on_linked(self, event: Event) -> None:
         self._schedule(event.kind)
@@ -95,7 +104,7 @@ class MediaServerRefresh(Plugin[Options]):
         if not self.configured:
             return
         if self._pending is None or self._pending.done():
-            self.ctx.log.debug("收到 %s，计划刷新媒体库", kind)
+            self.ctx.log.debug("received %s, scheduling a library refresh", kind)
             self._pending = asyncio.create_task(self._refresh_later())
         else:
             self._again = True
@@ -104,12 +113,12 @@ class MediaServerRefresh(Plugin[Options]):
         again = True
         while again:
             await asyncio.sleep(self.config.delay)
-            # 等待期间到达的事件由这次刷新覆盖
+            # Events arriving during the wait are covered by this refresh
             self._again = False
             try:
                 await self.refresh()
             except Exception as e:
-                self.ctx.log.warning("刷新媒体库失败：%s", e)
+                self.ctx.log.warning("Library refresh failed: %s", e)
             again = self._again
 
     async def refresh(self) -> bool:
@@ -117,9 +126,9 @@ class MediaServerRefresh(Plugin[Options]):
         async with self.client_factory() as client:
             resp = await client.request(method, url, headers=headers)
         if resp.is_success:
-            self.ctx.log.info("已请求 %s 刷新媒体库", self.config.server)
+            self.ctx.log.info("Asked %s to refresh the library", self.config.server)
             return True
         self.ctx.log.warning(
-            "%s 刷新媒体库失败：HTTP %s", self.config.server, resp.status_code
+            "%s library refresh failed: HTTP %s", self.config.server, resp.status_code
         )
         return False

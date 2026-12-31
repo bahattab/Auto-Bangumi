@@ -3,15 +3,19 @@ import { computed, provide, ref, useId } from 'vue';
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
 
 export interface AbFieldContext {
-  /** 原生控件应设置的 id（配合 <label for>） */
+  /** id the native control should set (pairs with <label for>) */
   controlId: string;
-  /** 消费 controlId 的控件置 true —— 只有这时才渲染真正的 <label for> */
+  /** Controls that consume controlId set this true; only then is a real <label for>
+      rendered */
   adopted: Ref<boolean>;
-  /** 标签文本节点 id（无法用 for 关联的组件用 aria-labelledby） */
+  /** id of the label text node (components that can't be linked with for use
+      aria-labelledby) */
   labelId: string;
-  /** description/error 节点 id 列表，控件应设为 aria-describedby */
+  /** List of description/error node ids; the control should set them as
+      aria-describedby */
   describedBy: ComputedRef<string | undefined>;
-  /** 当前是否处于错误态（控件应设 aria-invalid 并显示错误样式） */
+  /** Whether currently in error state (the control should set aria-invalid and show
+      error styling) */
   invalid: ComputedRef<boolean>;
 }
 
@@ -20,8 +24,9 @@ export const abFieldInjectionKey: InjectionKey<AbFieldContext> =
 </script>
 
 <script lang="ts" setup>
-// 表单字段容器（取代 ab-label）：label + description + error + aria 接线。
-// 控件放默认插槽；ab-input 等会自动消费注入的 id/aria 上下文。
+// Form field container (replaces ab-label): label + description + error + aria wiring.
+// The control goes in the default slot; ab-input etc. consume the injected id/aria
+// context automatically.
 const {
   description = '',
   error = '',
@@ -34,7 +39,8 @@ const {
   required?: boolean;
 }>();
 
-// Vue 类型将 useId 标为可空（组件实例外）；setup 内恒为 string
+// Vue types useId as nullable (outside a component instance); inside setup it is always
+// a string
 const controlId = useId() as string;
 const labelId = useId() as string;
 const descriptionId = useId() as string;
@@ -53,8 +59,9 @@ const describedBy = computed(() => {
 
 const invalid = computed(() => Boolean(error));
 
-// ab-input 等原生控件在挂载时认领 controlId；naive 组件无法接收 id，
-// 走 aria-labelledby（此时渲染 span 而非悬空的 label[for]）
+// Native controls such as ab-input claim controlId on mount; naive components can't
+// take an id
+// and use aria-labelledby (a span is rendered then instead of a dangling label[for])
 const adopted = ref(false);
 
 provide(abFieldInjectionKey, {
@@ -147,15 +154,15 @@ provide(abFieldInjectionKey, {
 .ab-field-control {
   flex-shrink: 0;
 
-  // 移动端控件占满整行（沿用 ab-label 的行为）
+  // On mobile the control takes the full row (keeps ab-label's behaviour)
   width: 100%;
 
   @include forTablet {
     width: auto;
   }
 
-  // 沿用旧 ab-label 的控件尺寸约定：下拉框/输入框在桌面端
-  // 有 200px 的宽度下限，避免收缩到只剩箭头
+  // Keeps the control size convention of the old ab-label: dropdowns/inputs have a
+  // 200px minimum width on desktop, so they don't shrink to just the arrow
   :deep(.n-select),
   :deep(.n-dynamic-tags),
   :deep(.ab-input) {
@@ -180,7 +187,7 @@ provide(abFieldInjectionKey, {
   color: var(--color-danger);
 
   @include forTablet {
-    text-align: right;
+    text-align: end;
   }
 }
 </style>

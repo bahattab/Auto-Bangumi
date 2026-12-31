@@ -1,4 +1,4 @@
-import type { SetupCompleteRequest, WizardStep } from '#/setup';
+import type { SetupCompleteRequest, SetupStatus, WizardStep } from '#/setup';
 
 export const useSetupStore = defineStore('setup', () => {
   const steps: WizardStep[] = [
@@ -29,6 +29,13 @@ export const useSetupStore = defineStore('setup', () => {
     path: '/downloads/Bangumi',
     ssl: false,
   });
+
+  /** Fill in what the server suggests, unless the user already typed something. */
+  function applyDefaults(status: SetupStatus) {
+    downloaderData.host ||= status.downloader_host ?? '';
+    if (status.download_path && downloaderData.path === '/downloads/Bangumi')
+      downloaderData.path = status.download_path;
+  }
 
   const rssData = reactive({
     url: '',
@@ -168,6 +175,7 @@ export const useSetupStore = defineStore('setup', () => {
   }
 
   return {
+    applyDefaults,
     steps,
     currentStepIndex,
     currentStep,

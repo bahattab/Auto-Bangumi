@@ -1,4 +1,4 @@
-"""LLM 提供商/认证 API：/config/llm/providers + auth begin/complete/status/disconnect。"""
+"""LLM provider/auth API: /config/llm/providers + auth begin/complete/status/disconnect."""
 
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -88,7 +88,7 @@ def test_providers_requires_auth(unauthed_client):
 
 
 def test_list_providers_includes_builtins_and_presets(authed_client):
-    # 全为 api_key 提供商（无插件安装）→ 不触碰 DB
+    # All api_key providers (no plugins installed) → the DB is not touched
     resp = authed_client.get("/api/v1/config/llm/providers")
     assert resp.status_code == 200
     ids = {p["id"] for p in resp.json()["providers"]}
@@ -103,7 +103,8 @@ def test_auth_begin_returns_opaque_handle_and_hides_device_code(authed_client):
 
     with (
         patch.object(llm_api.registry, "resolve", return_value=FakeDeviceAdapter),
-        # 让后台轮询任务空转，避免它在断言前清掉 pending
+        # Make the background polling task a no-op so it does not clear pending before
+        # the assert
         patch("module.api.llm._device_poll_loop", new=_noop),
     ):
         resp = authed_client.post("/api/v1/config/llm/providers/fake-device/auth/begin")
@@ -111,13 +112,14 @@ def test_auth_begin_returns_opaque_handle_and_hides_device_code(authed_client):
     body = resp.json()
     assert body["user_code"] == "WXYZ-1234"
     assert body["method"] == "device_code"
-    # 返回的是不透明 handle，绝非适配器原始 state（device_code 藏服务端 blob）
+    # Returns an opaque handle, never the adapter's raw state (device_code stays
+    # server-side)
     handle = body["state"]
     assert handle and handle != "state-123"
     assert "state-123" not in json.dumps(body)
     pending = llm_api._PENDING[handle]
     assert pending.provider_id == "fake-device"
-    assert pending.blob == "state-123"  # 敏感态只在服务端
+    assert pending.blob == "state-123"  # sensitive state stays on the server
 
 
 def test_auth_complete_saves_credential(authed_client):
@@ -141,11 +143,13 @@ def test_auth_complete_saves_credential(authed_client):
     assert resp.json()["connected"] is True
     assert resp.json()["account_label"] == "tester@example.com"
     save.assert_awaited_once()
-    assert "handle-1" not in llm_api._PENDING  # 用完即清
+    assert "handle-1" not in llm_api._PENDING  # cleared once used
 
 
 async def test_device_poll_loop_saves_on_success():
-    """服务端轮询：complete_auth 成功即写库 + bump generation + 清 pending。"""
+    """Server-side polling: once complete_auth succeeds, store it, bump the generation
+    and clear pending.
+    """
     from module.api import llm as llm_api
     from module.api.llm import PendingAuth
 
@@ -191,7 +195,7 @@ def test_auth_status_reports_connected(authed_client):
     body = resp.json()
     assert body["connected"] is True
     assert body["account_label"] == "me@x.com"
-    assert "access_token" not in body  # token 绝不下发
+    assert "access_token" not in body  # the token is never sent to the client
 
 
 def test_install_success(authed_client):

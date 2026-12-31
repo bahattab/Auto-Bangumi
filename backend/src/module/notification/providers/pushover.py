@@ -40,7 +40,7 @@ class PushoverProvider(NotificationProvider):
             and notification.poster_path != "https://mikanani.me"
         ):
             data["url"] = notification.poster_path
-            data["url_title"] = "查看海报"
+            data["url_title"] = "View poster"
 
         resp = await self.post_data(self.API_URL, data)
         logger.debug("Pushover notification: %s", resp.status_code)
@@ -51,8 +51,8 @@ class PushoverProvider(NotificationProvider):
         data = {
             "token": self.api_token,
             "user": self.user_key,
-            "title": "AutoBangumi 通知测试",
-            "message": "通知测试成功！\nNotification test successful!",
+            "title": "AutoBangumi notification test",
+            "message": "Notification test successful!",
         }
         try:
             resp = await self.post_data(self.API_URL, data)

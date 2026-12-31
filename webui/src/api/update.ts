@@ -2,8 +2,8 @@ import type { UpdateApplyResult, UpdateInfo } from '#/update';
 
 export const apiUpdate = {
   /**
-   * 检查更新：查询 GitHub Release，返回最新版本、更新提示与本地覆盖层状态。
-   * @param channel - 更新渠道（stable/beta），省略则用后端配置的默认渠道
+   * Check for updates: query GitHub Releases; returns the latest version, update notes and local overlay state.
+   * @param channel - update channel (stable/beta); omit to use the backend's configured default
    */
   async check(channel?: string, force = false) {
     const { data } = await axios.get<UpdateInfo>('api/v1/update/check', {
@@ -13,8 +13,8 @@ export const apiUpdate = {
   },
 
   /**
-   * 应用更新：下载 bundle → 校验 → 落地覆盖层；成功后后端会重启进程以生效。
-   * @param channel - 更新渠道（stable/beta）
+   * Apply an update: download bundle → verify → write the overlay; on success the backend restarts to apply it.
+   * @param channel - update channel (stable/beta)
    */
   async apply(channel?: string) {
     const { data } = await axios.post<UpdateApplyResult>(
@@ -26,7 +26,7 @@ export const apiUpdate = {
   },
 
   /**
-   * 回滚：换回上一个覆盖层版本（无备份则回退到镜像版本）；成功后重启生效。
+   * Roll back: restore the previous overlay version (image version if no backup); applied after restart.
    */
   async rollback() {
     const { data } = await axios.post<UpdateApplyResult>(

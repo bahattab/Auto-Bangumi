@@ -57,8 +57,9 @@ def _rename_plugin_cls():
 
 @pytest.fixture(autouse=True)
 def _builtin_rename_plugin(_rename_plugin_cls, tmp_path):
-    """内置插件 rename 默认启用：与生产一致，单元测试里 pn / advance /
-    template 也已登记在进程级注册表中。"""
+    """The built-in rename plugin is enabled by default: as in production, pn / advance
+    / template are also registered in the process-level registry during unit tests.
+    """
     from ab_sdk.hooks import PROVIDER_ATTR
     from ab_sdk.testing import create_plugin
     from module.plugin import host

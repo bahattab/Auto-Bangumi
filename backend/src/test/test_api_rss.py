@@ -386,7 +386,9 @@ class TestSubscribe:
     }
 
     def test_subscribe_site_name_maps_to_provider_parser(self, authed_client):
-        """搜索订阅传入站点名（如 nyaa）时应映射为该站点配置的解析器（#1053）。"""
+        """A search subscription given a site name (e.g. nyaa) maps to the parser
+        configured for that site (#1053).
+        """
         resp_model = ResponseModel(
             status=True, status_code=200, msg_en="Subscribed.", msg_zh="订阅成功。"
         )
@@ -411,7 +413,9 @@ class TestSubscribe:
         assert mock_subscribe.await_args.kwargs["parser"] == "tmdb"
 
     def test_subscribe_parser_value_passes_through_unchanged(self, authed_client):
-        """已是解析器类型的值（非站点名）应原样传递。"""
+        """A value that is already a parser type (not a site name) is passed through
+        unchanged.
+        """
         resp_model = ResponseModel(
             status=True, status_code=200, msg_en="Subscribed.", msg_zh="订阅成功。"
         )
@@ -436,8 +440,9 @@ class TestSubscribe:
         assert mock_subscribe.await_args.kwargs["parser"] == "tmdb"
 
     def test_subscribe_known_parser_type_never_remapped(self, authed_client):
-        """parser='mikan' 是解析器类型而非站点名，即便用户自定义了 mikan
-        站点的解析器（如 tmdb），也不应被站点映射改写。"""
+        """parser='mikan' is a parser type, not a site name: the site mapping must not
+        rewrite it, even if the user customised the mikan site's parser (e.g. tmdb).
+        """
         customized = {
             "mikan": {
                 "url": "https://mikanani.me/RSS/Search?searchstr=%s",

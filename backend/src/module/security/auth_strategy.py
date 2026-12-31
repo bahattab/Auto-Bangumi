@@ -1,6 +1,6 @@
 """
-认证策略抽象层
-将密码认证和 Passkey 认证统一为策略模式
+Authentication strategy abstraction layer
+Unifies password and Passkey authentication under the strategy pattern
 """
 
 from abc import ABC, abstractmethod
@@ -15,18 +15,18 @@ from module.models.user import User
 
 
 class AuthStrategy(ABC):
-    """认证策略基类"""
+    """Base class for authentication strategies"""
 
     @abstractmethod
     async def authenticate(
         self, username: str | None, credential: dict
     ) -> ResponseModel:
         """
-        执行认证
+        Perform authentication
 
         Args:
-            username: 用户名（可选，用于可发现凭证模式）
-            credential: 认证凭证（密码或 WebAuthn 响应）
+            username: Username (optional, for discoverable credential mode)
+            credential: Authentication credential (password or WebAuthn response)
 
         Returns:
             ResponseModel with status and user info
@@ -34,7 +34,7 @@ class AuthStrategy(ABC):
 
 
 class PasskeyAuthStrategy(AuthStrategy):
-    """Passkey 认证策略"""
+    """Passkey authentication strategy"""
 
     def __init__(self, webauthn_service):
         self.webauthn_service = webauthn_service
@@ -43,16 +43,17 @@ class PasskeyAuthStrategy(AuthStrategy):
         self, username: str | None, credential: dict
     ) -> ResponseModel:
         """
-        使用 WebAuthn Passkey 认证
+        Authenticate with a WebAuthn Passkey
 
         Args:
-            username: 用户名（可选）。如果为 None，使用可发现凭证模式
-            credential: WebAuthn 凭证响应
+            username: Username (optional). If None, discoverable credential mode is
+                used
+            credential: WebAuthn credential response
         """
         async with async_session_factory() as session:
             passkey_db = PasskeyDatabase(session)
 
-            # 1. 提取 credential_id
+            # 1. Extract credential_id
             try:
                 raw_id = credential.get("rawId")
                 if not raw_id:
@@ -75,7 +76,7 @@ class PasskeyAuthStrategy(AuthStrategy):
             # trigger a WAL snapshot-upgrade failure (or race the counter).
             await session.execute(text("BEGIN IMMEDIATE"))
 
-            # 2. 查找 passkey
+            # 2. Look up the passkey
             passkey = await passkey_db.get_passkey_by_credential_id(credential_id_str)
             if not passkey:
                 return ResponseModel(
@@ -85,7 +86,7 @@ class PasskeyAuthStrategy(AuthStrategy):
                     msg_zh="未找到 Passkey",
                 )
 
-            # 3. 获取用户
+            # 3. Fetch the user
             result = await session.execute(
                 select(User).where(User.id == passkey.user_id)
             )
@@ -105,7 +106,7 @@ class PasskeyAuthStrategy(AuthStrategy):
                     msg_zh="用户不可用",
                 )
 
-            # 4. 如果提供了 username，验证一致性
+            # 4. If username is given, check consistency
             if username and user.username != username:
                 return ResponseModel(
                     status_code=401,
@@ -114,7 +115,7 @@ class PasskeyAuthStrategy(AuthStrategy):
                     msg_zh="Passkey 不属于指定用户",
                 )
 
-            # 5. 验证 WebAuthn 签名
+            # 5. Verify the WebAuthn signature
             try:
                 if username:
                     # Username-based mode
@@ -129,7 +130,7 @@ class PasskeyAuthStrategy(AuthStrategy):
                         )
                     )
 
-                # 6. 更新使用记录
+                # 6. Update the usage record
                 await passkey_db.update_passkey_usage(passkey, new_sign_count)
 
                 return ResponseModel(

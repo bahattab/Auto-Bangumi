@@ -127,7 +127,7 @@ function onRuleSelect(rule: BangumiRule) {
   <div class="page-calendar">
     <!-- Header -->
     <div class="calendar-header calendar-enter">
-      <!-- 页面本身已有 h1 “Calendar”，这里不再重复标题，只留说明文字 -->
+      <!-- The page already has the h1 “Calendar”, so no repeated heading here, only the description -->
       <div class="calendar-header-text">
         <p class="calendar-subtitle">
           {{ $t('calendar.subtitle') }}
@@ -224,7 +224,7 @@ function onRuleSelect(rule: BangumiRule) {
 </style>
 
 <style lang="scss">
-// 日历页统一进场：标题、星期列、移动端分区共用（子组件根元素加 calendar-enter + --delay）
+// Shared calendar page entrance: title, weekday columns, mobile sections (child roots add calendar-enter + --delay)
 .calendar-enter {
   animation: calendar-enter var(--transition-slow) both;
   animation-delay: var(--delay, 0s);

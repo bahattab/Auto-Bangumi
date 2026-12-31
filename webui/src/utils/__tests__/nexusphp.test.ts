@@ -1,7 +1,7 @@
 /**
- * NexusPHP PT 站点（如 Audiences.me）搜索源 URL 模板构造。
- * 生成的模板交给后端 search_provider 使用：后端用 str.replace 把
- * 字面量 "%s" 换成搜索词，因此 %s 必须原样保留、不能被编码。
+ * Building search source URL templates for NexusPHP PT sites (e.g. Audiences.me).
+ * The template goes to the backend search_provider, which uses str.replace to swap
+ * the literal "%s" for the search term, so %s must be kept as is and not encoded.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,8 +29,8 @@ describe('buildNexusPhpSearchUrl', () => {
   });
 
   it('should emit a per-category flag when a category ID is provided', () => {
-    // 原生 NexusPHP torrentrss.php 只识别 cat<ID>=1 形式的分类参数，
-    // 裸 cat=<ID> 会被静默忽略
+    // Stock NexusPHP torrentrss.php only recognizes category params of the form cat<ID>=1;
+    // a bare cat=<ID> is silently ignored
     const url = buildNexusPhpSearchUrl({
       baseUrl: 'https://audiences.me',
       passkey: 'abc123',

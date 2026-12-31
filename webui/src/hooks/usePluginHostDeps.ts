@@ -6,7 +6,7 @@ import { useMessage } from '@/hooks/useMessage';
 import { useMyI18n } from '@/hooks/useMyI18n';
 import { axios } from '@/utils/axios';
 
-/** 注入 Shadow DOM 的主题变量定义（`--ab-*`） */
+/** Theme variable definitions (`--ab-*`) injected into the Shadow DOM */
 export { tokensCss };
 
 const TOKEN_NAMES = [...tokensCss.matchAll(/(--ab-[a-z0-9-]+)\s*:/g)].map(
@@ -14,8 +14,8 @@ const TOKEN_NAMES = [...tokensCss.matchAll(/(--ab-[a-z0-9-]+)\s*:/g)].map(
 );
 
 /**
- * 插件组件的宿主能力（语言、深浅色、toast、事件、带登录态的请求）。
- * 在组件 setup 中调用，返回的函数按挂载容器生成一份 HostDeps。
+ * Host capabilities for plugin components (language, light/dark, toast, events, authenticated requests).
+ * Call in component setup; the returned function builds a HostDeps per mount container.
  */
 export function usePluginHostDeps() {
   const { lang, i18n } = useMyI18n();
@@ -24,7 +24,7 @@ export function usePluginHostDeps() {
   const { onBus } = useEventStream();
 
   return (container: HTMLElement): HostDeps => ({
-    // 请求出错由插件自己处理，宿主不再弹统一的错误提示
+    // Plugins handle request errors themselves; the host shows no shared error toast
     request: async (method, url, { params, data }) => {
       const res = await axios.request({
         method,

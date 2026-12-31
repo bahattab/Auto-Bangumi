@@ -7,7 +7,8 @@ import AbField, { abFieldInjectionKey } from '../ab-field.vue';
 const FakeControl = defineComponent({
   setup() {
     const field = inject(abFieldInjectionKey, null);
-    // 与 ab-input 相同：认领 controlId，字段才渲染真正的 <label for>
+    // Same as ab-input: only a claimed controlId makes the field render a real <label
+    // for>
     if (field) field.adopted.value = true;
     return () =>
       h('input', {
@@ -18,7 +19,7 @@ const FakeControl = defineComponent({
   },
 });
 
-// naive-ui 类控件：不认领 id
+// naive-ui style control: does not claim the id
 const OpaqueControl = defineComponent({
   setup() {
     return () => h('div', { class: 'fake-select' });
@@ -35,7 +36,8 @@ function mountField(props = {}) {
 describe('ab-field', () => {
   it('should associate the label with the control via for/id', async () => {
     const wrapper = mountField();
-    // 控件在挂载期认领 id，label 在下一个 tick 升级为 <label for>
+    // The control claims the id on mount; the label upgrades to <label for> on the next
+    // tick
     await wrapper.vm.$nextTick();
     const label = wrapper.find('label');
     const input = wrapper.find('input');

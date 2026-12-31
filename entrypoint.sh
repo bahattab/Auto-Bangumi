@@ -13,9 +13,9 @@ fi
 groupmod -o -g "${PGID}" ab
 usermod -o -u "${PUID}" ab
 
-# 重启循环让 shell 站在 tini 和应用之间，因此必须自己转发信号并等待
-# 应用退出，否则 docker stop 时 shell 先死、tini 跟着退出，python 会被
-# SIGKILL 打断（SQLite WAL 来不及落盘）。
+# The restart loop puts the shell between tini and the app, so it must forward signals and wait
+# for the app to exit, or on docker stop the shell dies first, tini exits with it and python is
+# cut off by SIGKILL (before SQLite WAL reaches disk).
 child=""
 forward_signal() {
     if [ -n "${child}" ]; then
@@ -28,8 +28,8 @@ forward_signal() {
 trap forward_signal TERM INT
 
 while true; do
-    # 应用持久卷中的在线更新覆盖层（在启动应用前、以 root 运行）。脚本内部已全程
-    # 兜底 try/except，这里再加 `|| true`：覆盖层失败绝不能阻断容器启动。
+    # Apply the persistent volume's online-update overlay (before the app starts, as root). The
+    # script already has try/except; the extra `|| true` means an overlay failure never blocks start.
     python /app/boot_overlay.py || true
 
     # Recursive chown of the mounted volumes is O(files): a large poster cache
@@ -43,9 +43,9 @@ while true; do
     if [ "$(cat "${own_marker}" 2>/dev/null)" != "${want}" ] ||
         [ "$(stat -c '%u:%g' /app/data 2>/dev/null)" != "${want}" ] ||
         [ "$(stat -c '%u:%g' /app/config 2>/dev/null)" != "${want}" ]; then
-        # 先 chown、后写 marker：中途被打断（停容器/崩溃）或部分失败
-        # （NAS/root-squash 报错）时下次启动必须重跑树遍历，否则半途的
-        # 属主状态被记成"已完成"、永不自愈。
+        # chown first, write the marker after: if interrupted (container stop/crash) or partly failed
+        # (NAS/root-squash errors), the next start must redo the tree walk, or a half-done ownership
+        # state would be recorded as "done" and never self-heal.
         if chown ab:ab -R /app/data /app/config; then
             echo "${want}" >"${own_marker}"
         fi

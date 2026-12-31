@@ -259,7 +259,7 @@ class TestAddTorrents:
                 add_uri_calls.append(params)
                 return "gid001"
             if method == "tellStatus":
-                # 记录仍活在 aria2 中 -> 真重复。
+                # Record still alive in aria2 -> a real duplicate.
                 return {"status": "active"}
             return None
 
@@ -408,7 +408,9 @@ class TestAddTorrents:
         assert len(add_torrent_calls) == 1
 
     async def test_add_torrents_stale_dedup_gid_not_found_readds(self):
-        """aria2 报 not found（例如无 --save-session 重启后）→ 删陈旧记录并重新添加。"""
+        """aria2 reports not found (e.g. restart without --save-session) → drop the
+        stale record and re-add.
+        """
         aria2 = _aria2()
         url = "magnet:?xt=urn:btih:abc"
         async with Database() as db:
@@ -438,7 +440,9 @@ class TestAddTorrents:
             assert await db.aria2("default").get("gid-fresh") is not None
 
     async def test_add_torrents_stale_dedup_gid_removed_status_readds(self):
-        """gid 还在 aria2 里但 status 是 removed（用户在 UI 删除）→ 视作陈旧，重新添加。"""
+        """The gid is still in aria2 but its status is removed (deleted in the UI) →
+        treat as stale and re-add.
+        """
         aria2 = _aria2()
         url = "magnet:?xt=urn:btih:abc"
         async with Database() as db:
@@ -465,7 +469,7 @@ class TestAddTorrents:
             assert await db.aria2("default").get("gid-fresh") is not None
 
     async def test_add_torrents_dedup_gid_still_active_skips_readd(self):
-        """gid 仍活在 aria2 中 → 真重复，不重新添加。"""
+        """The gid is still alive in aria2 → a real duplicate, do not re-add."""
         aria2 = _aria2()
         url = "magnet:?xt=urn:btih:abc"
         async with Database() as db:
@@ -474,7 +478,7 @@ class TestAddTorrents:
         async def fake_call(method, params=None, timeout=10.0):
             if method == "tellStatus":
                 return {"status": "active"}
-            if method == "addUri":  # pragma: no cover - 不应该走到这里
+            if method == "addUri":  # pragma: no cover - should never get here
                 raise AssertionError("addUri must not be called for a live duplicate")
             return None
 
@@ -491,7 +495,9 @@ class TestAddTorrents:
             assert await db.aria2("default").get("gid-alive") is not None
 
     async def test_add_torrents_dedup_verify_unreachable_keeps_record_and_skips(self):
-        """aria2 不可达时不能断定记录陈旧：保留本地记录，也不重复添加。"""
+        """When aria2 is unreachable the record cannot be judged stale: keep the local
+        record and do not re-add.
+        """
         aria2 = _aria2()
         url = "magnet:?xt=urn:btih:abc"
         async with Database() as db:
@@ -500,7 +506,7 @@ class TestAddTorrents:
         async def fake_call(method, params=None, timeout=10.0):
             if method == "tellStatus":
                 raise Aria2ConnectionError("down")
-            if method == "addUri":  # pragma: no cover - 不应该走到这里
+            if method == "addUri":  # pragma: no cover - should never get here
                 raise AssertionError("addUri must not be called when unverifiable")
             return None
 
@@ -517,7 +523,9 @@ class TestAddTorrents:
             assert await db.aria2("default").get("gid-unknown") is not None
 
     async def test_add_torrents_stale_dedup_torrent_file_readds(self):
-        """种子文件走 content-hash 去重，同样要做陈旧校验。"""
+        """Torrent files are deduplicated by content hash and need the same staleness
+        check.
+        """
         aria2 = _aria2()
         import hashlib
 
@@ -603,7 +611,7 @@ class TestTorrentsInfo:
         assert info["save_path"] == "/downloads/Show/Season 1"
         assert info["tags"] == "ab:5"
         assert info["category"] == "Bangumi"
-        assert info["state"] == "downloading"  # active + 未完成 → qB 词汇
+        assert info["state"] == "downloading"  # active + incomplete → qB vocabulary
         assert info["name"] == "gidA.mkv"
 
     async def test_status_filter_completed_excludes_active(self):
@@ -713,8 +721,9 @@ class TestTorrentsInfo:
             assert await aria2.torrent_exists("gidA") is None
 
     async def test_torrents_info_zero_total_length_progress_is_zero(self):
-        """磁力链在拉元数据阶段 totalLength 是字符串 "0"（truthy）——
-        不能除零崩掉整个 torrents_info。"""
+        """While a magnet fetches metadata, totalLength is the string "0" (truthy) —
+        division by zero must not crash torrents_info.
+        """
         aria2 = _aria2()
         download = {
             "gid": "gidMeta",
@@ -740,13 +749,15 @@ class TestTorrentsInfo:
         assert result[0]["size"] == 0
 
     async def test_torrents_info_provides_ui_fields(self):
-        """WebUI 下载页无条件消费 num_seeds/num_leechs/eta/added_on——aria2
-        载荷缺了它们会渲染成 'undefined / undefined' 和 'NaNhNaNm'。"""
+        """The WebUI download page reads num_seeds/num_leechs/eta/added_on
+        unconditionally — if the aria2 payload lacks them it renders 'undefined /
+        undefined' and 'NaNhNaNm'.
+        """
         aria2 = _aria2()
         download = _download("gidUi", status="active")
         download["numSeeders"] = "3"
         download["connections"] = "8"
-        download["downloadSpeed"] = "100"  # 剩余 500 字节 → eta 5s
+        download["downloadSpeed"] = "100"  # 500 bytes left → eta 5s
 
         async def fake_call(method, params=None, timeout=10.0):
             if method == "tellActive":
@@ -763,7 +774,9 @@ class TestTorrentsInfo:
         assert isinstance(info["added_on"], int)
 
     async def test_torrents_info_eta_infinite_when_stalled(self):
-        """下载中但速度为 0：eta 用 qB 的"无穷"约定 8640000（UI 显示 '-'）。"""
+        """Downloading at speed 0: eta uses qB's "infinite" convention 8640000 (the UI
+        shows '-').
+        """
         aria2 = _aria2()
         download = _download("gidStall", status="active")  # dlspeed "0"
 
@@ -778,12 +791,14 @@ class TestTorrentsInfo:
         assert result[0]["eta"] == 8640000
 
     async def test_torrents_info_maps_states_to_qb_vocabulary(self):
-        """状态徽标/筛选只认 qB 词汇：active/waiting/paused/complete/error
-        必须映射，不能把 aria2 原词直接透传给 UI。"""
+        """Status badges/filters only know qB's vocabulary:
+        active/waiting/paused/complete/error must be mapped; raw aria2 words must not
+        reach the UI.
+        """
         aria2 = _aria2()
         cases = [
             ("active", "500", "downloading"),
-            ("active", "1000", "uploading"),  # 下载完成、做种中
+            ("active", "1000", "uploading"),  # download finished, seeding
             ("waiting", "500", "queuedDL"),
             ("paused", "500", "pausedDL"),
             ("paused", "1000", "pausedUP"),
@@ -809,7 +824,9 @@ class TestTorrentsInfo:
             assert by_gid[f"gid{idx}"] == expected, f"case {idx}"
 
     async def test_torrents_info_string_numbers_parsed_to_int(self):
-        """aria2 JSON-RPC 的数值字段都是字符串，映射结果必须是 int/float。"""
+        """Numeric fields in aria2 JSON-RPC are strings; the mapped results must be
+        int/float.
+        """
         aria2 = _aria2()
         download = _download("gidNum", status="active")
         download["downloadSpeed"] = "12345"
@@ -850,8 +867,9 @@ class TestTorrentsInfo:
         with patch.object(aria2, "_call", AsyncMock(side_effect=fake_call)):
             result = await aria2.torrents_info(status_filter=None, category="Bangumi")
 
-        # 元数据 stub 必须被跳过，只报告真实下载（follower gid），否则 stub
-        # 会以完成态混进重命名循环、UI 里出现重复条目
+        # The metadata stub must be skipped, reporting only the real download (follower
+        # gid);
+        # else the stub joins the rename loop as completed and the UI shows duplicates
         assert [t["hash"] for t in result] == ["payload-gid"]
         assert result[0]["tags"] == "ab:5"
         assert result[0]["category"] == "Bangumi"
@@ -866,7 +884,9 @@ class TestTorrentsInfo:
 
 
 async def test_two_instances_same_gid_kept_apart():
-    """两个 aria2 实例分配到同一个 gid：番剧关联与去重都只看本实例。"""
+    """Two aria2 instances assign the same gid: bangumi linking and dedup only look at
+    their own instance.
+    """
     url = "magnet:?xt=urn:btih:abc"
 
     async def fake_call(method, params=None, timeout=10.0):
@@ -1180,7 +1200,9 @@ class TestTorrentsRenameFile:
     async def test_torrents_rename_file_existing_destination_refuses_overwrite(
         self, tmp_path
     ):
-        """目标文件已存在时绝不覆盖（多文件电影种子可能映射到同一目标名）。"""
+        """Never overwrite an existing target file (a multi-file movie torrent may map
+        to the same target name).
+        """
         aria2 = _aria2()
         (tmp_path / "old.mkv").write_bytes(b"source data")
         (tmp_path / "new.mkv").write_bytes(b"precious existing data")
@@ -1192,7 +1214,7 @@ class TestTorrentsRenameFile:
             result = await aria2.torrents_rename_file("gidA", "old.mkv", "new.mkv")
 
         assert result.outcome is RenameOutcome.DESTINATION_EXISTS
-        # 两个文件都原封不动。
+        # Both files are left untouched.
         assert (tmp_path / "old.mkv").read_bytes() == b"source data"
         assert (tmp_path / "new.mkv").read_bytes() == b"precious existing data"
 

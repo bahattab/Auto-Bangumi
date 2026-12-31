@@ -118,8 +118,10 @@ class TestRetryWithReset:
 
 
 class TestPoolTimeoutRecovery:
-    """#1104: httpcore 在 HTTP 代理 CONNECT 成功、TLS 握手失败时泄漏隧道连接，
-    共享连接池被占满后永久 PoolTimeout。遇到 PoolTimeout 时应换新 client。"""
+    """#1104: httpcore leaks tunnel connections when HTTP proxy CONNECT succeeds but the
+    TLS handshake fails; once the shared pool is full it raises PoolTimeout forever. On
+    PoolTimeout a new client should be used.
+    """
 
     async def _get_with_poisoned_pool(self):
         import httpx2

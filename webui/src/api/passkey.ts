@@ -11,13 +11,13 @@ import type {
 } from '#/passkey';
 
 /**
- * Passkey API 客户端
+ * Passkey API client
  */
 export const apiPasskey = {
-  // ============ 注册流程 ============
+  // ============ Registration flow ============
 
   /**
-   * 获取注册选项（步骤 1）
+   * Get registration options (step 1)
    */
   async getRegistrationOptions(): Promise<RegistrationOptions> {
     const { data } = await axios.post<RegistrationOptions>(
@@ -27,7 +27,7 @@ export const apiPasskey = {
   },
 
   /**
-   * 提交注册结果（步骤 2）
+   * Submit the registration result (step 2)
    */
   async verifyRegistration(request: PasskeyCreateRequest): Promise<ApiSuccess> {
     const { data } = await axios.post<ApiSuccess>(
@@ -37,10 +37,10 @@ export const apiPasskey = {
     return data;
   },
 
-  // ============ 认证流程 ============
+  // ============ Authentication flow ============
 
   /**
-   * 获取登录选项（步骤 1）
+   * Get login options (step 1)
    */
   async getLoginOptions(
     request: PasskeyAuthStartRequest
@@ -53,7 +53,7 @@ export const apiPasskey = {
   },
 
   /**
-   * 提交认证结果（步骤 2）
+   * Submit the authentication result (step 2)
    */
   async loginWithPasskey(
     request: PasskeyAuthFinishRequest
@@ -65,10 +65,10 @@ export const apiPasskey = {
     return data;
   },
 
-  // ============ 管理 ============
+  // ============ Management ============
 
   /**
-   * 获取 Passkey 列表
+   * Get the Passkey list
    */
   async list(): Promise<PasskeyItem[]> {
     const { data } = await axios.get<PasskeyItem[]>('api/v1/passkey/list', {
@@ -78,7 +78,7 @@ export const apiPasskey = {
   },
 
   /**
-   * 删除 Passkey
+   * Delete a Passkey
    */
   async delete(request: PasskeyDeleteRequest): Promise<ApiSuccess> {
     const { data } = await axios.post<ApiSuccess>(

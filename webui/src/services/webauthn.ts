@@ -1,14 +1,14 @@
 import { apiPasskey } from '@/api/passkey';
 
 /**
- * WebAuthn 浏览器 API 封装
- * 处理 Base64URL 编码和浏览器兼容性
+ * WebAuthn browser API wrapper
+ * Handles Base64URL encoding and browser compatibility
  */
 
-// ============ 工具函数 ============
+// ============ Utilities ============
 
 function base64UrlToBuffer(base64url: string): ArrayBuffer {
-  // 补齐 padding
+  // Add missing padding
   const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
   const binary = atob(base64 + padding);
@@ -30,17 +30,17 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
-// ============ 注册流程 ============
+// ============ Registration flow ============
 
 /**
- * 注册新的 Passkey
- * @param deviceName 设备名称（用户输入）
+ * Register a new Passkey
+ * @param deviceName device name (user input)
  */
 export async function registerPasskey(deviceName: string): Promise<void> {
-  // 1. 获取注册选项
+  // 1. Get registration options
   const options = await apiPasskey.getRegistrationOptions();
 
-  // 2. 转换选项为浏览器 API 格式
+  // 2. Convert the options to browser API format
   const createOptions: PublicKeyCredentialCreationOptions = {
     challenge: base64UrlToBuffer(options.challenge),
     rp: options.rp,
@@ -63,7 +63,7 @@ export async function registerPasskey(deviceName: string): Promise<void> {
       options.authenticatorSelection as AuthenticatorSelectionCriteria,
   };
 
-  // 3. 调用浏览器 WebAuthn API
+  // 3. Call the browser WebAuthn API
   let credential: PublicKeyCredential;
   try {
     const result = await navigator.credentials.create({
@@ -88,7 +88,7 @@ export async function registerPasskey(deviceName: string): Promise<void> {
     throw e;
   }
 
-  // 4. 序列化 credential 为 JSON
+  // 4. Serialize the credential to JSON
   const response = credential.response as AuthenticatorAttestationResponse;
   const attestationResponse = {
     id: credential.id,
@@ -100,26 +100,26 @@ export async function registerPasskey(deviceName: string): Promise<void> {
     },
   };
 
-  // 5. 提交到后端验证
+  // 5. Submit to the backend for verification
   await apiPasskey.verifyRegistration({
     name: deviceName,
     attestation_response: attestationResponse,
   });
 }
 
-// ============ 认证流程 ============
+// ============ Authentication flow ============
 
 /**
- * 使用 Passkey 登录
- * @param username 用户名（可选，不提供时使用可发现凭证模式）
+ * Log in with a Passkey
+ * @param username username (optional; discoverable credential mode when omitted)
  */
 export async function loginWithPasskey(username?: string): Promise<void> {
-  // 1. 获取认证选项
+  // 1. Get authentication options
   const options = await apiPasskey.getLoginOptions(
     username ? { username } : {}
   );
 
-  // 2. 转换选项
+  // 2. Convert the options
   const getOptions: PublicKeyCredentialRequestOptions = {
     challenge: base64UrlToBuffer(options.challenge),
     timeout: options.timeout || 60000,
@@ -133,7 +133,7 @@ export async function loginWithPasskey(username?: string): Promise<void> {
     userVerification: options.userVerification as UserVerificationRequirement,
   };
 
-  // 3. 调用浏览器 API
+  // 3. Call the browser API
   const credential = (await navigator.credentials.get({
     publicKey: getOptions,
   })) as PublicKeyCredential;
@@ -142,7 +142,7 @@ export async function loginWithPasskey(username?: string): Promise<void> {
     throw new Error('Failed to get credential');
   }
 
-  // 4. 序列化响应
+  // 4. Serialize the response
   const response = credential.response as AuthenticatorAssertionResponse;
   const assertionResponse = {
     id: credential.id,
@@ -158,14 +158,14 @@ export async function loginWithPasskey(username?: string): Promise<void> {
     },
   };
 
-  // 5. 提交到后端验证并登录
+  // 5. Submit to the backend to verify and log in
   await apiPasskey.loginWithPasskey({
     ...(username && { username }),
     credential: assertionResponse,
   });
 }
 
-// ============ 浏览器支持检测 ============
+// ============ Browser support detection ============
 
 export function isWebAuthnSupported(): boolean {
   return !!(

@@ -69,7 +69,9 @@ class TestLoadImage:
     async def test_load_image_returns_none_when_file_missing(
         self, tmp_path, monkeypatch
     ):
-        """海报缓存文件丢失（手动清理、迁移不完整）不应异常炸穿通知发送。"""
+        """A missing cached poster file (manual cleanup, incomplete migration) must not
+        raise and break notification sending.
+        """
         monkeypatch.chdir(tmp_path)
 
         assert await load_image("posters/missing.jpg") is None
@@ -97,8 +99,10 @@ class TestLoadImage:
 
 
 class TestPosterUrlSidecar:
-    """保存海报时同时记录源 URL（#1094）：Telegram 等通知可以直接发 URL，
-    让服务端自行拉图，绕开本地 multipart 上传的失败路径。"""
+    """Saving a poster also records the source URL (#1094): notifiers such as Telegram
+    can send the URL and let their server fetch the image, avoiding the failing local
+    multipart upload path.
+    """
 
     async def test_save_image_writes_url_sidecar_when_source_url_given(
         self, tmp_path, monkeypatch
@@ -128,7 +132,9 @@ class TestPosterUrlSidecar:
     async def test_load_poster_url_returns_none_without_sidecar(
         self, tmp_path, monkeypatch
     ):
-        """升级前缓存的旧海报没有 .url sidecar：降级为本地上传，不报错。"""
+        """Old posters cached before the upgrade have no .url sidecar: fall back to
+        local upload without errors.
+        """
         monkeypatch.chdir(tmp_path)
         (tmp_path / "data" / "posters").mkdir(parents=True)
         path = await save_image(b"fake-image-bytes", "jpg")

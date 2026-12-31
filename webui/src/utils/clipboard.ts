@@ -1,6 +1,6 @@
 /**
- * 复制文本，返回是否真的复制成功。非安全上下文（HTTP）下没有
- * navigator.clipboard，回落到 textarea + execCommand('copy') 并采用其返回值。
+ * Copy text and return whether it really succeeded. Insecure contexts (HTTP) have no
+ * navigator.clipboard; fall back to textarea + execCommand('copy') and use its return value.
  */
 export async function copyText(text: string): Promise<boolean> {
   if (window.isSecureContext && navigator.clipboard) {

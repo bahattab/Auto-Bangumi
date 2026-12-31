@@ -1,11 +1,11 @@
-"""表驱动的数据库 schema 迁移。
+"""Table-driven database schema migrations.
 
-每个迁移条目自带 ``already_applied`` 守卫，用于判断该迁移是否已被
-（例如 ``SQLModel.metadata.create_all``）提前应用，取代旧版
-``run_migrations`` 中按版本硬编码的 if 链。
+Each migration carries an ``already_applied`` guard that detects whether it was
+already applied (e.g. by ``SQLModel.metadata.create_all``), replacing the old
+hardcoded per-version if chain in ``run_migrations``.
 
-``run_migrations_conn`` 只依赖一个同步 ``Connection``，因此后续可以
-直接通过 ``async_engine.begin()`` + ``conn.run_sync(...)`` 执行。
+``run_migrations_conn`` only needs a synchronous ``Connection``, so it can later
+be run directly via ``async_engine.begin()`` + ``conn.run_sync(...)``.
 """
 
 import logging
@@ -29,7 +29,7 @@ from module.models.torrent import Torrent
 
 logger = logging.getLogger(__name__)
 
-# 所有需要进行空值填充的表模型
+# All table models that need NULL filling
 TABLE_MODELS: list[type[SQLModel]] = [
     Bangumi,
     Movie,
@@ -45,7 +45,7 @@ TABLE_MODELS: list[type[SQLModel]] = [
     PluginKV,
 ]
 
-# already_applied 守卫：接收 inspector，返回该迁移是否已生效
+# already_applied guard: takes an inspector, returns whether already in effect
 AppliedCheck = Callable[[Any], bool]
 GuardedStatement = tuple[str, AppliedCheck]
 
@@ -89,8 +89,8 @@ class Migration:
     statements: tuple[str, ...]
     already_applied: AppliedCheck
     guarded_statements: tuple[GuardedStatement, ...] = ()
-    # 一次性的数据修复：在 SQL 语句之后、同一 SAVEPOINT 内执行；
-    # already_applied 为真时跳过
+    # One-off data fix: runs after the SQL statements inside the same SAVEPOINT;
+    # skipped when already_applied is true
     data_step: Callable[[Connection], None] | None = None
 
     def pending_statements(self, inspector) -> tuple[str, ...]:
@@ -105,8 +105,9 @@ class Migration:
         return self.statements
 
 
-# 规则与订阅的 downloader_id 为空表示「用默认实例」，存量行保持为空；
-# 种子记录实际所在的实例，存量种子都在 3.3 的下载器，即实例 default
+# An empty downloader_id on rules/subscriptions means "use the default instance";
+# existing rows stay empty. Torrents record the instance they actually live on;
+# existing torrents are on the 3.3 downloader, i.e. instance default
 _DOWNLOADER_ID_COLUMNS = {
     "bangumi": "downloader_id VARCHAR",
     "movie": "downloader_id VARCHAR",
@@ -116,7 +117,7 @@ _DOWNLOADER_ID_COLUMNS = {
 
 
 def _has_downloader_id(table: str) -> AppliedCheck:
-    # 表不存在时由 create_all 按模型建表，自带该列
+    # If the table is absent, create_all builds it from the model with this column
     def check(inspector) -> bool:
         return table not in inspector.get_table_names() or column_exists(
             table, "downloader_id"
@@ -126,15 +127,20 @@ def _has_downloader_id(table: str) -> AppliedCheck:
 
 
 def _strip_search_keyword_episodes(conn: Connection) -> None:
-    """旧版本从搜索结果建的订阅把集号写进了搜索关键词（如 S03E02），刷新时
-    一直按存下的 URL 拉取，订阅锁死在单集（#1138）。
+    """Old versions wrote the episode into the search keyword of subscriptions created
+    from search results (e.g. S03E02), so every refresh used the stored URL and the
+    subscription stayed locked to a single episode (#1138).
 
-    只改搜索源 URL（主机、路径与某个搜索源模板一致，且带模板里 ``%s`` 所在的
-    关键词参数）：按引用该 URL 的番剧存下的 season_raw，把关键词里的季集写法
-    换成只含季的写法，其余参数与编码原样保留；番剧 rss_link 里的同一 URL 一并
-    替换。Mikan 番剧 RSS、用户手填的订阅不变。
+    Only search-source URLs are changed (host and path match a search source
+    template and carry the keyword parameter where ``%s`` sits in the template):
+    using the season_raw stored by the bangumi referencing that URL, the
+    season/episode form in the keyword is replaced with a season-only form, keeping
+    the other parameters and encoding as they are; the same URL in the bangumi
+    rss_link is replaced too. Mikan bangumi RSS and user-entered subscriptions are
+    left unchanged.
     """
-    # 延迟导入：searcher 依赖 rss/network，模块级导入会与 database 循环
+    # Deferred import: searcher depends on rss/network; a module-level import would
+    # create an import cycle with database
     from module.searcher.provider import available_sites, encode_keywords
     from module.searcher.searcher import strip_season_episode
 
@@ -185,7 +191,7 @@ def _strip_search_keyword_episodes(conn: Connection) -> None:
         logger.info(f"Search subscription keyword drops episode: {url} -> {new_url}")
 
 
-# 迁移按版本顺序执行；版本号与 3.2.x 的历史保持一致，旧数据库照常升级。
+# Run in version order; numbers match 3.2.x history so old DBs upgrade as usual.
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         1,
@@ -900,7 +906,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(
         27,
         "scope aria2_gid by downloader instance",
-        # SQLite 不能修改主键，重建表；存量映射都属于 3.3 的下载器，即实例 default
+        # SQLite cannot alter a primary key, so rebuild the table; all existing mappings
+        # belong to the 3.3 downloader, i.e. instance default
         (
             """CREATE TABLE aria2_gid_new (
                 downloader_id VARCHAR NOT NULL,
@@ -927,8 +934,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         28,
         "strip episode from search subscription keywords",
         (),
-        # 数据修复没有可检查的 schema 痕迹，由 schema_version 保证只跑一次；
-        # 缺少这些列的库里没有要修的订阅
+        # A data fix leaves no schema trace; schema_version ensures it runs once, and
+        # databases lacking these columns have no subscriptions to fix
         lambda inspector: (
             not all_checks(
                 column_exists("bangumi", "season_raw"),
@@ -939,7 +946,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
 )
 
-# 由迁移列表派生，新增迁移时无需手动同步
+# Derived from the migration list; no manual sync needed when adding migrations
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].version
 
 
@@ -973,11 +980,11 @@ def set_schema_version(conn: Connection, version: int) -> None:
 
 
 def run_migrations_conn(conn: Connection) -> None:
-    """在单个连接上执行所有待应用迁移。
+    """Apply all pending migrations on a single connection.
 
-    每个迁移包在 SAVEPOINT 中执行：失败即回滚该迁移并重新抛出异常，使外层
-    事务整体回滚、启动失败并高声中止 —— 不允许应用在半迁移的 schema 上继续
-    提供服务。
+    Each migration runs inside a SAVEPOINT: on failure it is rolled back and the
+    exception re-raised, so the outer transaction rolls back entirely and startup
+    aborts loudly; the app must not keep serving on a half-migrated schema.
     """
     ensure_schema_version_table(conn)
     current = get_schema_version(conn)
@@ -986,7 +993,7 @@ def run_migrations_conn(conn: Connection) -> None:
     for migration in MIGRATIONS:
         if migration.version <= current:
             continue
-        # 每轮重新 inspect：前一个迁移的 DDL 需要对守卫可见
+        # Re-inspect each round: the previous migration's DDL must be visible to guards
         inspector = inspect(conn)
         pending = migration.pending_statements(inspector)
         data_step = (
@@ -1046,27 +1053,27 @@ async def create_tables_async(async_engine) -> None:
 
 
 def _get_field_default(field_info: FieldInfo) -> tuple[bool, Any]:
-    """获取字段的默认值。
+    """Get a field's default value.
 
-    返回:
-        (has_default, default_value) - 是否有可用的默认值，以及默认值
+    Returns:
+        (has_default, default_value): whether a usable default exists, and its value
     """
-    # 跳过 default_factory（如 datetime.utcnow），不适合批量填充
+    # Skip default_factory (e.g. datetime.utcnow), unsuitable for bulk filling
     if field_info.default_factory is not None:
         return False, None
-    # 跳过没有默认值的字段（PydanticUndefined）
+    # Skip fields without a default (PydanticUndefined)
     if field_info.default is PydanticUndefined:
         return False, None
     return True, field_info.default
 
 
 def _is_optional_field(model: type[SQLModel], field_name: str) -> bool:
-    """检查字段是否为 Optional 类型"""
+    """Check whether a field is Optional."""
     hints = model.__annotations__.get(field_name)
     if hints is None:
         return False
     origin = get_origin(hints)
-    # Optional[X] 等同于 Union[X, None]
+    # Optional[X] is equivalent to Union[X, None]
     if origin is not None:
         args = get_args(hints)
         return type(None) in args
@@ -1074,13 +1081,13 @@ def _is_optional_field(model: type[SQLModel], field_name: str) -> bool:
 
 
 def fill_null_with_defaults_conn(conn: Connection) -> None:
-    """根据模型定义的默认值，自动填充数据库中的 NULL 值。
+    """Fill NULLs in the database from the defaults defined on the models.
 
-    规则：
-    - 跳过主键字段
-    - 跳过 Optional 字段且默认值为 None 的情况
-    - 跳过使用 default_factory 的字段
-    - 只填充有明确非 None 默认值的字段
+    Rules:
+    - skip primary key fields
+    - skip Optional fields whose default is None
+    - skip fields using default_factory
+    - only fill fields with an explicit non-None default
     """
     inspector = inspect(conn)
     tables = inspector.get_table_names()
@@ -1094,17 +1101,17 @@ def fill_null_with_defaults_conn(conn: Connection) -> None:
         fields_to_fill: list[tuple[str, Any]] = []
 
         for field_name, field_info in model.model_fields.items():
-            # 跳过主键
+            # Skip the primary key
             if field_info.is_required() and field_name == "id":
                 continue
-            # 跳过数据库中不存在的列
+            # Skip columns missing from the database
             if field_name not in db_columns:
                 continue
 
             has_default, default_value = _get_field_default(field_info)
             if not has_default:
                 continue
-            # 如果是 Optional 且默认值为 None，跳过
+            # Skip if Optional with a None default
             if default_value is None and _is_optional_field(model, field_name):
                 continue
 
@@ -1114,7 +1121,7 @@ def fill_null_with_defaults_conn(conn: Connection) -> None:
             continue
 
         for field_name, default_value in fields_to_fill:
-            # 转换 Python 值为 SQL 值
+            # Convert the Python value to a SQL value
             if isinstance(default_value, bool):
                 sql_value = 1 if default_value else 0
             else:

@@ -4,7 +4,7 @@ import AbButton from './ab-button.vue';
 import AbModal from './ab-modal.vue';
 import { useConfirmState } from '@/hooks/useConfirm';
 
-// 全局确认对话框宿主：挂载一次（App.vue），由 useConfirm() 驱动。
+// Global confirm dialog host: mounted once (App.vue), driven by useConfirm().
 const { state, settle } = useConfirmState();
 
 const show = computed({

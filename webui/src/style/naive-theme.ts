@@ -1,12 +1,26 @@
+import {
+  unstableButtonRtl,
+  unstableCheckboxRtl,
+  unstableCollapseRtl,
+  unstableCollapseTransitionRtl,
+  unstableDataTableRtl,
+  unstableDialogRtl,
+  unstableDrawerRtl,
+  unstableMessageRtl,
+  unstablePopoverRtl,
+  unstableScrollbarRtl,
+  unstableSelectRtl,
+  unstableTagRtl,
+} from 'naive-ui';
 import type { GlobalThemeOverrides } from 'naive-ui';
 
-// naive-ui 的 ab-* 主题：App.vue 根部的 NConfigProvider 按明暗模式取用。
+// naive-ui ab-* theme: the NConfigProvider at the root of App.vue picks it by light/dark mode.
 // Button/Select/Switch tokens reference the app's own CSS custom properties
 // directly (they resolve correctly under both `:root` and `.dark`), so they
 // don't need to be duplicated between the light/dark override objects below.
-// 注意：common 里的颜色 token 会进入 naive-ui (seemly) 的 JS 颜色计算，
-// 写 CSS 变量会抛 "[seemly/rgba]: Invalid color value var(...)" 并让整个
-// 页面渲染崩溃（Config 页曾因此白屏）——必须用字面量，按主题各写一份。
+// Note: color tokens in common go into naive-ui's (seemly) JS color math;
+// a CSS variable there throws "[seemly/rgba]: Invalid color value var(...)" and crashes the whole
+// page render (the Config page once went blank this way), so literals are required, one set per theme.
 const primitiveOverrides: GlobalThemeOverrides = {
   Button: {
     borderRadiusTiny: 'var(--radius-sm)',
@@ -17,8 +31,8 @@ const primitiveOverrides: GlobalThemeOverrides = {
   Switch: {
     railColorActive: 'var(--color-primary)',
   },
-  // Soft Ink：输入类控件为填充式（surface-2），无边框；
-  // 边框与描边只在聚焦时出现（primary）
+  // Soft Ink: input controls are filled (surface-2) with no border;
+  // border and outline appear only on focus (primary)
   Input: {
     color: 'var(--color-surface-2)',
     colorFocus: 'var(--color-surface)',
@@ -50,7 +64,7 @@ const primitiveOverrides: GlobalThemeOverrides = {
   Dialog: {
     borderRadius: 'var(--radius-md)',
   },
-  // ab-menu / ab-split-button 的下拉菜单
+  // Dropdown menus of ab-menu / ab-split-button
   Dropdown: {
     color: 'var(--color-surface)',
     borderRadius: 'var(--radius-md)',
@@ -62,7 +76,7 @@ const primitiveOverrides: GlobalThemeOverrides = {
     optionColorHover: 'var(--color-surface-2)',
     prefixColor: 'var(--color-text)',
   },
-  // ab-fold-panel：头部与正文的间距由组件自己管
+  // ab-fold-panel: header/body spacing is managed by the component itself
   Collapse: {
     titlePadding: '0',
     itemMargin: '0',
@@ -149,3 +163,19 @@ export const abNaiveTheme = {
   light: lightOverrides,
   dark: darkOverrides,
 };
+
+/** Right-to-left styles of the naive-ui components in use (Arabic) */
+export const abRtl = [
+  unstableButtonRtl,
+  unstableCheckboxRtl,
+  unstableCollapseRtl,
+  unstableCollapseTransitionRtl,
+  unstableDataTableRtl,
+  unstableDialogRtl,
+  unstableDrawerRtl,
+  unstableMessageRtl,
+  unstablePopoverRtl,
+  unstableScrollbarRtl,
+  unstableSelectRtl,
+  unstableTagRtl,
+];

@@ -1,8 +1,10 @@
-"""NexusPHP PT 站点（如 Audiences.me）torrentrss.php 输出的解析回归测试。
+"""Regression tests for parsing torrentrss.php output from NexusPHP private trackers
+(e.g. Audiences.me).
 
-PT 支持依赖通用 RSS 解析路径：条目带 <enclosure>（.torrent 下载地址含
-passkey）时取 enclosure 为下载链接、<link>（details.php）为主页；
-linktype=dl 且无 enclosure 时 <link> 本身就是下载地址。
+PT support relies on the generic RSS parsing path: when an item has an <enclosure>
+(.torrent download URL containing a passkey), the enclosure is the download link and
+<link> (details.php) the homepage; with linktype=dl and no enclosure, <link> itself is
+the download URL.
 """
 
 import xml.etree.ElementTree as ET

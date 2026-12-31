@@ -103,7 +103,7 @@ def test_qb_delete_failure_is_reported_without_removing_neighbouring_torrents(
 
     response = backend.client.delete("/api/v1/bangumi/delete/2?file=true")
     assert response.status_code == 500
-    # 下载器删除失败时保留规则，再次删除可以重试
+    # Keep the rule when the downloader delete fails, so deleting again can retry
     assert "the rule was kept" in response.json()["msg_en"]
     assert backend.client.get("/api/v1/bangumi/get/2").status_code == 200
 

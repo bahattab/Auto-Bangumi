@@ -9,7 +9,7 @@ patchedDependencies:
   vueuc@0.4.66: patches/vueuc@0.4.66.patch
 
 allowBuilds:
-  # sass 的可选依赖，平台预编译包已覆盖，无需跑源码构建
+  # Optional dependency of sass; prebuilt platform packages cover it, no source build needed
   '@parcel/watcher': false
   esbuild: true
   vue-demi: true

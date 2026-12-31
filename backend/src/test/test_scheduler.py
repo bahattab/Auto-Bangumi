@@ -28,12 +28,14 @@ class TestPeriodicTask:
         assert counter["n"] >= 2
 
     async def test_interval_error_does_not_kill_loop(self, monkeypatch):
-        """读取间隔抛异常时循环不能永久退出（例如配置重载后 interval 读到坏值）。"""
+        """The loop must not exit forever when reading the interval raises (e.g. a bad
+        value after config reload).
+        """
         waits: list[float] = []
 
         async def fake_wait(timeout: float) -> bool:
             waits.append(timeout)
-            return len(waits) >= 2  # 第二次等待时请求停止
+            return len(waits) >= 2  # request stop on the second wait
 
         async def body():
             pass
@@ -47,11 +49,14 @@ class TestPeriodicTask:
         await asyncio.sleep(0.05)
         await task.stop()
 
-        # 第一次读取失败后退回 60 秒并继续下一轮，而不是让任务以异常结束
+        # after the first failed read, fall back to 60 seconds and continue instead of
+        # ending the task with an exception
         assert waits == [60.0, 60.0]
 
     async def test_nonpositive_interval_does_not_spin(self):
-        """#1117: rss_time/rename_time 配成 0 时循环空转、日志暴涨；应退回 1 秒间隔。"""
+        """#1117: rss_time/rename_time set to 0 made the loop spin and logs explode;
+        fall back to a 1-second interval.
+        """
         counter = {"n": 0}
 
         async def body():

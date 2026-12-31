@@ -1,26 +1,32 @@
-"""插件市场的索引工具：``plugins/registry/<id>.toml`` → 校验、测试、打包、汇总。
+"""Index tool for the plugin marketplace: ``plugins/registry/<id>.toml`` → validate,
+test, package, collect.
 
-代码留在作者自己的仓库，用完整 SHA 固定（tag 可以移动）::
+The code stays in the author's own repository, pinned by full SHA (tags can move)::
 
     repo = "owner/name"
-    commit = "<40 位 SHA>"
-    path = "."            # 可选，插件在仓库中的子目录
-    sha256 = "<64 位>"    # PR 检查打出的 zip；签名只认这份审查过的字节
+    commit = "<40-char SHA>"
+    path = "."            # optional, the plugin's subdirectory in the repository
+    sha256 = "<64 chars>" # of the zip built by the PR check; only these bytes are signed
 
-``sha256`` 留空时 PR 检查会给出应填的值。合并后重新打包的 zip 必须与它一致才会签名，
-所以构建在 PR 和合并后产出不同字节时发布会失败，而不是签下没审过的内容。
+When ``sha256`` is empty the PR check reports the value to fill in. The zip rebuilt after
+merge must match it to be signed, so a build that yields different bytes in the PR and
+after merge fails the release instead of signing unreviewed content.
 
-在仓库根目录运行（backend 的虚拟环境里有 ab_sdk）::
+Run from the repository root (the backend virtualenv has ab_sdk)::
 
-    uv run --project backend python scripts/plugin_registry.py <命令> ...
+    uv run --project backend python scripts/plugin_registry.py <command> ...
 
-- ``check``：PR 上运行（只读、没有 secret），用 base 分支的本脚本。只处理本 PR 改动
-  的条目，运行作者的测试，把审查摘要（Markdown）写到 stdout；有条目不合格时以 1 退出。
-- ``plan``：合并后列出要重新打包的条目（其余复用已发布的 zip）。不运行作者代码。
-- ``build-one``：在独立的 job 里打包一个条目（会运行作者的前端构建，没有密钥）。
-- ``collect``：签名 job 中运行，不运行作者代码。复用的 zip 自己下载并按旧 catalog 的
-  sha256 校验；新打的 zip 逐个核对 id 与来源，再交给 ``build_plugin_catalog.py`` 签名。
-  这样某个插件的构建即使被篡改，也只能影响它自己的 zip。
+- ``check``: runs on PRs (read-only, no secrets), using the base branch's copy of this
+  script. Handles only the entries this PR changes, runs the authors' tests and writes a
+  review summary (Markdown) to stdout; exits 1 if any entry fails.
+- ``plan``: after merge, lists the entries to rebuild (the rest reuse the published
+  zip). Runs no author code.
+- ``build-one``: packages one entry in a separate job (runs the author's frontend
+  build, with no secrets).
+- ``collect``: runs in the signing job and runs no author code. It downloads reused zips
+  itself and checks them against the old catalog's sha256; newly built zips have their id
+  and source verified one by one before going to ``build_plugin_catalog.py`` for signing.
+  So even a tampered plugin build can only affect that plugin's own zip.
 """
 
 import argparse
@@ -62,7 +68,7 @@ _FIELDS = {"repo", "commit", "path", "sha256"}
 
 
 class Reject(Exception):
-    """条目不合格；消息直接写进审查摘要。"""
+    """The entry is rejected; the message goes into the review summary."""
 
 
 @dataclass(frozen=True)
@@ -76,15 +82,15 @@ class Entry:
     @classmethod
     def parse(cls, plugin_id: str, text: str) -> "Entry":
         if not ID_RE.match(plugin_id) or plugin_id in RESERVED_IDS:
-            raise Reject(f"文件名 {plugin_id}.toml 不是合法的插件 id")
+            raise Reject(f"File name {plugin_id}.toml is not a valid plugin id")
         try:
             data = tomllib.loads(text)
         except tomllib.TOMLDecodeError as e:
-            raise Reject(f"TOML 格式错误：{e}") from None
+            raise Reject(f"Invalid TOML: {e}") from None
         if unknown := set(data) - _FIELDS:
-            raise Reject(f"未知字段：{', '.join(sorted(unknown))}")
+            raise Reject(f"Unknown fields: {', '.join(sorted(unknown))}")
         if missing := {"repo", "commit"} - set(data):
-            raise Reject(f"缺少字段：{', '.join(sorted(missing))}")
+            raise Reject(f"Missing fields: {', '.join(sorted(missing))}")
         entry = cls(
             plugin_id,
             str(data["repo"]),
@@ -93,14 +99,14 @@ class Entry:
             str(data.get("sha256", "")),
         )
         if not REPO_RE.match(entry.repo):
-            raise Reject("repo 必须是 GitHub 的 owner/name")
+            raise Reject("repo must be a GitHub owner/name")
         if not SHA_RE.match(entry.commit):
-            raise Reject("commit 必须是 40 位完整 SHA")
+            raise Reject("commit must be a full 40-character SHA")
         path = PurePosixPath(entry.path)
         if path.is_absolute() or ".." in path.parts:
-            raise Reject("path 必须是仓库内的相对路径")
+            raise Reject("path must be a relative path inside the repository")
         if entry.sha256 and not DIGEST_RE.match(entry.sha256):
-            raise Reject("sha256 必须是 64 位小写十六进制")
+            raise Reject("sha256 must be 64 lowercase hex characters")
         return entry
 
     @property
@@ -111,8 +117,8 @@ class Entry:
 def registry_entries() -> list[Entry]:
     paths = sorted(REGISTRY.glob("*.toml"))
     if links := [p.name for p in paths if p.is_symlink()]:
-        # 符号链接会把条目指向 registry 之外、未经检查的文件
-        raise Reject(f"条目不能是符号链接：{', '.join(links)}")
+        # A symlink could point the entry at an unchecked file outside registry
+        raise Reject(f"Entries must not be symlinks: {', '.join(links)}")
     return [Entry.parse(p.stem, p.read_text("utf-8")) for p in paths]
 
 
@@ -125,7 +131,7 @@ def _tail(proc: subprocess.CompletedProcess[str], lines: int = 15) -> str:
 
 
 def fetch(entry: Entry, workdir: Path) -> Path:
-    """浅拉取固定 commit，返回插件目录。不执行仓库里的任何代码。"""
+    """Shallow-fetch the pinned commit and return the plugin dir. Runs no repo code."""
     workdir.mkdir(parents=True, exist_ok=True)
     for cmd in (
         ["git", "init", "-q"],
@@ -142,31 +148,35 @@ def fetch(entry: Entry, workdir: Path) -> Path:
     ):
         proc = _run(cmd, workdir)
         if proc.returncode != 0:
-            raise Reject(f"无法拉取 {entry.repo}@{entry.commit[:7]}：{_tail(proc, 3)}")
+            raise Reject(
+                f"Cannot fetch {entry.repo}@{entry.commit[:7]}: {_tail(proc, 3)}"
+            )
     src = workdir / entry.path
     if not src.resolve().is_relative_to(workdir.resolve()):
-        raise Reject("path 经符号链接指向了仓库之外")
+        raise Reject("path points outside the repository via a symlink")
     if not (src / MANIFEST_NAME).is_file():
         raise Reject(
-            f"{entry.repo}@{entry.commit[:7]} 的 {entry.path} 下没有 {MANIFEST_NAME}"
+            f"No {MANIFEST_NAME} in {entry.path} of {entry.repo}@{entry.commit[:7]}"
         )
     return src
 
 
 def build_web(src: Path) -> None:
-    """有 web-src/ 时丢弃提交的 web/，用 pnpm 从源码重新构建。"""
+    """With web-src/, discard the committed web/ and rebuild from source with pnpm."""
     web_src = src / "web-src"
     if not (web_src / "package.json").is_file():
         if (src / "web").exists():
-            raise Reject("前端必须以 web-src/ 源码提交，CI 负责构建 web/")
+            raise Reject(
+                "Frontend must be submitted as web-src/ source; CI builds web/"
+            )
         return
     if not (web_src / "pnpm-lock.yaml").is_file():
-        raise Reject("web-src/ 必须带 pnpm-lock.yaml")
+        raise Reject("web-src/ must include pnpm-lock.yaml")
     shutil.rmtree(src / "web", ignore_errors=True)
     proc = _run(["pnpm", "install", "--frozen-lockfile", "--ignore-scripts"], web_src)
     if proc.returncode != 0:
-        raise Reject(f"pnpm install 失败：\n{_tail(proc)}")
-    # 作者的 link: 路径指向自己机器上的 AB 仓库；统一换成本仓库的包
+        raise Reject(f"pnpm install failed:\n{_tail(proc)}")
+    # The author's link: path points at their local AB checkout; use this repo's
     linked = web_src / "node_modules" / "@autobangumi" / "plugin-ui"
     if linked.is_symlink() or linked.is_file():
         linked.unlink()
@@ -176,44 +186,47 @@ def build_web(src: Path) -> None:
     linked.symlink_to(PLUGIN_UI, target_is_directory=True)
     proc = _run(["pnpm", "build"], web_src)
     if proc.returncode != 0:
-        raise Reject(f"pnpm build 失败：\n{_tail(proc)}")
+        raise Reject(f"pnpm build failed:\n{_tail(proc)}")
 
 
 def reject_symlinks(src: Path) -> None:
-    """pack 会跟随符号链接读文件：要打包的部分里不允许有符号链接，
-    否则作者可以把 runner 上的文件（如带 token 的 .git/config）打进签名包。"""
+    """pack follows symlinks when reading files, so none are allowed in the packaged
+    parts, or an author could put runner files (e.g. .git/config with a token) into
+    the signed package."""
     for root, dirs, names in os.walk(src):
         dirs[:] = [d for d in dirs if d not in _PACK_EXCLUDE_DIRS]
         for name in dirs + names:
             if (Path(root) / name).is_symlink():
-                raise Reject(f"不允许符号链接：{(Path(root) / name).relative_to(src)}")
+                raise Reject(
+                    f"Symlinks not allowed: {(Path(root) / name).relative_to(src)}"
+                )
 
 
 def verify(
     entry: Entry, src: Path, old: Entry | None, old_version: str | None
 ) -> PluginManifest:
-    """清单与条目的一致性规则；不执行插件代码。"""
+    """Manifest/entry consistency rules; runs no plugin code."""
     reject_symlinks(src)
     manifest, problems = check(src)
     if manifest is None or problems:
-        raise Reject("ab-plugin validate 失败：" + "；".join(problems))
+        raise Reject("ab-plugin validate failed: " + "; ".join(problems))
     if manifest.id != entry.id:
         raise Reject(
-            f"文件名 {entry.id}.toml 与 plugin.toml 的 id {manifest.id} 不一致"
+            f"File name {entry.id}.toml does not match plugin.toml id {manifest.id}"
         )
     if (BUILTIN_ROOT / entry.id).is_dir():
-        raise Reject(f"id {entry.id} 与内置插件同名")
+        raise Reject(f"id {entry.id} collides with a built-in plugin")
     if old is not None and old.repo != entry.repo:
-        raise Reject("不能修改已上架插件的 repo：转移时先下架，再用新 repo 上架")
+        raise Reject("A listed plugin's repo cannot change: delist it, then relist it")
     if old_version is not None and Version(manifest.version) <= Version(old_version):
-        raise Reject(f"version 必须高于已上架的 {old_version}")
+        raise Reject(f"version must be higher than the listed {old_version}")
     return manifest
 
 
 def run_tests(src: Path) -> str:
-    """运行作者的测试；至少 1 个且全部通过。返回 pytest 的结果行。"""
+    """Run the author's tests (at least 1, all passing); return pytest's result line."""
     if not (src / "tests").is_dir():
-        raise Reject("缺少 tests/：至少要有 1 个测试")
+        raise Reject("Missing tests/: at least 1 test is required")
     cmd = [
         sys.executable,
         "-m",
@@ -228,9 +241,9 @@ def run_tests(src: Path) -> str:
         cmd += ["-c", str(src / "pyproject.toml")]
     proc = _run([*cmd, str(src / "tests")], src)
     if proc.returncode == 5:
-        raise Reject("tests/ 中没有收集到测试：至少要有 1 个测试")
+        raise Reject("No tests collected in tests/: at least 1 test is required")
     if proc.returncode != 0:
-        raise Reject(f"测试失败：\n{_tail(proc)}")
+        raise Reject(f"Tests failed:\n{_tail(proc)}")
     return _tail(proc, 1)
 
 
@@ -246,10 +259,11 @@ def readme(src: Path) -> str:
 
 
 def load_catalog(path: Path | None) -> dict[str, dict]:
-    """已发布的 catalog：id → 条目。release 还不存在时为空。
+    """The published catalog: id → entry. Empty while the release does not exist yet.
 
-    先验签：复用的 zip 与已上架版本都以它为准，能改 release 资源但没有签名密钥的
-    人不能借下一次发布让篡改过的 zip 被重新签名。
+    The signature is verified first: reused zips and listed versions are taken from
+    it, so someone who can edit release assets but lacks the signing key cannot get a
+    tampered zip re-signed by the next publish.
     """
     if path is None or not path.is_file():
         return {}
@@ -260,7 +274,7 @@ def load_catalog(path: Path | None) -> dict[str, dict]:
     try:
         pubkey.verify(base64.b64decode(sig_path.read_text().strip()), data)
     except (FileNotFoundError, ValueError, InvalidSignature):
-        raise SystemExit(f"{path} 的签名无效或缺失") from None
+        raise SystemExit(f"Signature of {path} is invalid or missing") from None
     return {p["id"]: p for p in json.loads(data).get("plugins", [])}
 
 
@@ -290,7 +304,7 @@ def check_entry(
     lines: list[tuple[str, str]] = []
     try:
         if _git("ls-tree", head, rel).stdout.startswith("120000"):
-            raise Reject("条目不能是符号链接")
+            raise Reject("Entries must not be symlinks")
         entry = Entry.parse(plugin_id, _git("show", f"{head}:{rel}").stdout)
         old_text = _git("show", f"{base}:{rel}")
         old = (
@@ -298,7 +312,7 @@ def check_entry(
             if old_text.returncode == 0
             else None
         )
-        # 已上架版本以已发布的 catalog 为准：旧 commit 可能已被作者删掉
+        # The published catalog gives the listed version: old commits may be gone
         old_version = (
             published[plugin_id]["version"] if plugin_id in published else None
         )
@@ -307,7 +321,7 @@ def check_entry(
             "" if entry.path == "." else f"/{entry.path}"
         )
         lines.append(
-            ("审查", f"{url}/compare/{old.commit}...{entry.commit}" if old else tree)
+            ("Review", f"{url}/compare/{old.commit}...{entry.commit}" if old else tree)
         )
         src = fetch(entry, tmp)
         has_web_src = (src / "web-src" / "package.json").is_file()
@@ -316,24 +330,24 @@ def check_entry(
         version = (
             f"{old_version} → {manifest.version}" if old_version else manifest.version
         )
-        lines.insert(0, ("版本", version))
+        lines.insert(0, ("Version", version))
         lines.append(("validate", "✓"))
         lines.append(("tests", f"✓ {run_tests(src)}"))
-        lines.append(("扩展点", ", ".join(manifest.extension_points) or "—"))
-        lines.append(("权限声明", ", ".join(manifest.permissions) or "无"))
-        lines.append(("前端", "web-src/（CI 构建）" if has_web_src else "无"))
+        lines.append(("Extension points", ", ".join(manifest.extension_points) or "—"))
+        lines.append(("Permissions", ", ".join(manifest.permissions) or "none"))
+        lines.append(("Frontend", "web-src/ (built by CI)" if has_web_src else "none"))
         archive = pack(src, out, manifest)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         lines.append(("zip", f"{archive.name} · sha256 {digest}"))
         if entry.sha256 != digest:
             raise Reject(
-                f'在条目中写入 sha256 = "{digest}"（当前为 {entry.sha256 or "空"}）'
+                f'Set sha256 = "{digest}" in the entry (now {entry.sha256 or "empty"})'
             )
         return Result(plugin_id, True, lines)
     except Reject as e:
-        lines.append(("拒绝", str(e)))
-    except Exception as e:  # noqa: BLE001 - 一个条目出错不能让整份摘要丢失
-        lines.append(("错误", f"{type(e).__name__}: {e}"))
+        lines.append(("Rejected", str(e)))
+    except Exception as e:  # noqa: BLE001 - one bad entry must not lose the summary
+        lines.append(("Error", f"{type(e).__name__}: {e}"))
     return Result(plugin_id, False, lines)
 
 
@@ -345,30 +359,31 @@ def _diff(base: str, head: str, *args: str) -> list[str]:
 
 
 def _cell(value: str) -> str:
-    """作者控制的文本（测试输出等）进表格前转义，不能伪造行或链接。"""
+    """Escape author text (test output etc.) so it cannot forge rows or links."""
     return html.escape(value).replace("|", "&#124;").replace("\n", "<br>")
 
 
 def summary(results: list[Result], removed: list[str], others: list[str]) -> str:
-    out = ["## 插件索引检查", ""]
+    out = ["## Plugin index check", ""]
     if others:
         out += [
-            f"> **注意** 本 PR 还改动了 {len(others)} 个 `plugins/registry/` 以外的文件，需要另行审查。",
+            f"> **Note** This PR also changes {len(others)} files outside "
+            "`plugins/registry/`, which need separate review.",
             "",
         ]
     for r in results:
         out += [
             f"### {'✓' if r.ok else '✗'} {r.id}",
             "",
-            "| 项目 | 结果 |",
+            "| Item | Result |",
             "| --- | --- |",
         ]
         out += [f"| {k} | {_cell(v)} |" for k, v in r.lines]
         out.append("")
     if removed:
-        out += ["### 下架", "", *[f"- {i}" for i in removed], ""]
+        out += ["### Delisted", "", *[f"- {i}" for i in removed], ""]
     if not results and not removed:
-        out.append("本 PR 没有改动 `plugins/registry/`。")
+        out.append("This PR does not change `plugins/registry/`.")
     return "\n".join(out)
 
 
@@ -395,7 +410,9 @@ def cmd_check(base: str, head: str, catalog: Path | None, out: Path) -> int:
 
 
 def plan(published: dict[str, dict], rebuild: bool) -> dict[str, list[str]]:
-    """来源（repo、commit、path）与 sha256 都未变的条目复用已发布的 zip，其余重新打包。"""
+    """Entries whose source (repo, commit, path) and sha256 are unchanged reuse the
+    published zip; the rest are rebuilt.
+    """
     build: list[str] = []
     reuse: list[str] = []
     for entry in registry_entries():
@@ -408,7 +425,7 @@ def plan(published: dict[str, dict], rebuild: bool) -> dict[str, list[str]]:
 
 
 def build_one(plugin_id: str, out: Path) -> None:
-    """打包一个条目，并写出 source.json（repo、commit、path、readme）。"""
+    """Package one entry and write source.json (repo, commit, path, readme)."""
     entry = Entry.parse(plugin_id, (REGISTRY / f"{plugin_id}.toml").read_text("utf-8"))
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -420,7 +437,7 @@ def build_one(plugin_id: str, out: Path) -> None:
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest != entry.sha256:
         raise Reject(
-            f"打出的 zip sha256 {digest} 与条目中审查过的 {entry.sha256} 不一致"
+            f"Built zip sha256 {digest} does not match the reviewed {entry.sha256}"
         )
     (out / "source.json").write_text(
         json.dumps(source, ensure_ascii=False), encoding="utf-8"
@@ -438,10 +455,10 @@ def _zip_id(archive: Path) -> str:
 
 
 def collect(published: dict[str, dict], rebuild: bool, dist: Path, stage: Path) -> None:
-    """签名前的汇总：只放进 registry 中的条目，每个 zip 都核对过来源。
+    """Collect before signing: only registry entries, each zip's source verified.
 
-    ``dist/plugin-<id>/`` 是 build-one 各自的产物。复用的 zip 在这里下载，不经过
-    运行作者代码的 job。
+    ``dist/plugin-<id>/`` holds each build-one output. Reused zips are downloaded
+    here and never pass through a job that runs author code.
     """
     stage.mkdir(parents=True, exist_ok=True)
     todo = plan(published, rebuild)
@@ -451,7 +468,7 @@ def collect(published: dict[str, dict], rebuild: bool, dist: Path, stage: Path) 
         prev = published[plugin_id]
         data = _download(f"{RELEASE_BASE}/{prev['asset']}")
         if hashlib.sha256(data).hexdigest() != entries[plugin_id].sha256:
-            raise SystemExit(f"{prev['asset']} 与条目中的 sha256 不一致")
+            raise SystemExit(f"{prev['asset']} does not match the entry sha256")
         (stage / prev["asset"]).write_bytes(data)
         sources[plugin_id] = {
             **entries[plugin_id].source,
@@ -461,18 +478,24 @@ def collect(published: dict[str, dict], rebuild: bool, dist: Path, stage: Path) 
         built = dist / f"plugin-{plugin_id}"
         zips = sorted(built.glob("*.zip"))
         if len(zips) != 1 or _zip_id(zips[0]) != plugin_id:
-            raise SystemExit(f"{plugin_id} 的构建产物不是恰好一个 id 相符的 zip")
-        # 构建 job 运行过作者代码：只认条目里审查过的 sha256
+            raise SystemExit(
+                f"{plugin_id} build output is not exactly one zip with a matching id"
+            )
+        # The build job ran author code: trust only the reviewed sha256 in the entry
         if (
             hashlib.sha256(zips[0].read_bytes()).hexdigest()
             != entries[plugin_id].sha256
         ):
-            raise SystemExit(f"{plugin_id} 的构建产物与条目中的 sha256 不一致")
+            raise SystemExit(
+                f"{plugin_id} build output does not match the entry sha256"
+            )
         source = json.loads((built / "source.json").read_text("utf-8"))
         if {k: source.get(k) for k in entries[plugin_id].source} != entries[
             plugin_id
         ].source:
-            raise SystemExit(f"{plugin_id} 的构建产物来源与 registry 不一致")
+            raise SystemExit(
+                f"{plugin_id} build output source does not match the registry"
+            )
         shutil.copy2(zips[0], stage / zips[0].name)
         sources[plugin_id] = {
             **entries[plugin_id].source,
@@ -486,16 +509,18 @@ def collect(published: dict[str, dict], rebuild: bool, dist: Path, stage: Path) 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("check", help="检查 PR 改动的条目")
+    p = sub.add_parser("check", help="check the entries changed by a PR")
     p.add_argument("--base", required=True)
     p.add_argument("--head", required=True)
-    p.add_argument("--catalog", type=Path, help="已发布的 catalog.json")
+    p.add_argument("--catalog", type=Path, help="the published catalog.json")
     p.add_argument("--out", required=True, type=Path)
     for name in ("plan", "collect"):
         p = sub.add_parser(name)
         p.add_argument("--catalog", type=Path)
         p.add_argument(
-            "--rebuild", action="store_true", help="忽略已发布的 zip，全部重新打包"
+            "--rebuild",
+            action="store_true",
+            help="ignore published zips and rebuild all",
         )
         if name == "collect":
             p.add_argument("--dist", required=True, type=Path)
@@ -514,4 +539,4 @@ if __name__ == "__main__":
         else:
             collect(load_catalog(args.catalog), args.rebuild, args.dist, args.out)
     except Reject as e:
-        sys.exit(f"错误：{e}")
+        sys.exit(f"Error: {e}")

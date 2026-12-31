@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# 逐个示例插件：校验清单，再跑它自己的测试（与插件作者在示例目录里 `uv run pytest` 一致）。
-# 在仓库根目录运行；CI 与本地共用。
+# For each example plugin: validate the manifest, then run its own tests (same as the
+# author running `uv run pytest` in the example directory).
+# Run from the repository root; shared by CI and local use.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root/backend"

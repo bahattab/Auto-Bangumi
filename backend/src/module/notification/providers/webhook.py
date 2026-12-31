@@ -83,7 +83,7 @@ class WebhookProvider(NotificationProvider):
     async def test(self) -> tuple[bool, str]:
         """Test webhook by sending a test payload."""
         test_notification = Notification(
-            official_title="AutoBangumi 通知测试",
+            official_title="AutoBangumi notification test",
             season=1,
             episode=1,
             poster_path="",

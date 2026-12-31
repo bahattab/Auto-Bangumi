@@ -274,6 +274,13 @@
         "not_enabled": "Not enabled",
         "unsigned_blocked": "Unsigned plugins only load when “Allow unsigned plugins” is on."
       }
+    },
+    "translator_set": {
+      "title": "Automatic Translation",
+      "enable": "Translate external text",
+      "base_url": "Own LibreTranslate server (optional)",
+      "api_key": "LibreTranslate API key (optional)",
+      "hint": "Titles, feed names, errors and plugin texts are shown in the interface language (English or Arabic). File names and rules keep the original text. Unless you set your own server, the text is sent to Google Translate, or to MyMemory if Google does not answer."
     }
   },
   "downloader": {
@@ -660,7 +667,8 @@
     "empty": "Nothing here yet",
     "loading": "Loading…",
     "close": "Close",
-    "remove": "Remove"
+    "remove": "Remove",
+    "language": "Language"
   },
   "theme": {
     "light": "Light",
@@ -690,7 +698,9 @@
     "no_mismatch": "No season/episode mismatch detected",
     "review_dismissed": "Review reminder dismissed",
     "detect_failed": "Failed to detect offset",
-    "dismiss_failed": "Failed to dismiss review"
+    "dismiss_failed": "Failed to dismiss review",
+    "becomes": "becomes",
+    "stays": "stays"
   },
   "search": {
     "subscribe": "Subscribe",
@@ -723,6 +733,15 @@
       "save_path_placeholder": "Leave empty for default path",
       "advanced": "Advanced Settings",
       "subscribe": "Subscribe"
+    },
+    "tag": {
+      "sc": "CHS",
+      "tc": "CHT",
+      "dual": "Bilingual",
+      "ja": "JPN",
+      "embedded": "Embedded",
+      "external": "External",
+      "movie": "Movie"
     }
   },
   "access": {

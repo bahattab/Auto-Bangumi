@@ -1,6 +1,7 @@
-"""插件单元测试辅助：不启动 AutoBangumi 也能实例化并驱动插件。
+"""Plugin unit-test helpers: instantiate and drive plugins without starting
+AutoBangumi.
 
-示例::
+Example::
 
     from ab_sdk.testing import create_plugin
 
@@ -11,9 +12,9 @@
         assert verdict.accept
         assert ctx.bus.published == []
 
-Provider 契约测试套件（``DownloaderContract``、``RenameStrategyContract``、
-``NotifierContract``、``SearchSiteContract``）：继承它们并实现 ``create()``，
-pytest 会收集其中的 ``test_*``::
+Provider contract test suites (``DownloaderContract``, ``RenameStrategyContract``,
+``NotifierContract``, ``SearchSiteContract``): subclass them and implement
+``create()``; pytest collects their ``test_*``::
 
     from ab_sdk.testing import RenameStrategyContract, create_plugin
 
@@ -22,8 +23,8 @@ pytest 会收集其中的 ``test_*``::
             plugin, _ = create_plugin(MyPlugin)
             return plugin.strategy()
 
-套件里的用例是同步的（内部用 ``asyncio.run``），不要求安装 pytest-asyncio。
-宿主自带的实现与内置插件也用同一套件验证。
+The suite tests are synchronous (``asyncio.run`` inside) and need no pytest-asyncio.
+Host implementations and builtin plugins are verified with the same suites.
 """
 
 import asyncio
@@ -64,7 +65,8 @@ class MemoryKV:
 
 
 class RecordingBus:
-    """记录插件发布的事件；``deliver`` 把事件同步投递给插件自己的订阅者。"""
+    """Records events published by the plugin; ``deliver`` synchronously delivers them
+    to the plugin's own subscribers."""
 
     def __init__(self) -> None:
         self.published: list[Event] = []
@@ -110,7 +112,7 @@ def create_plugin[P: Plugin[Any]](
     plugin_id: str = "test-plugin",
     data_dir: Path | None = None,
 ) -> tuple[P, FakeContext]:
-    """按宿主的规则校验配置并构造插件（不调用 setup）。"""
+    """Validate config by host rules and construct the plugin (setup is not called)."""
     config = None
     if plugin_cls.config_model is not None:
         config = plugin_cls.config_model.model_validate(options or {})
@@ -118,7 +120,7 @@ def create_plugin[P: Plugin[Any]](
     return plugin_cls(ctx), ctx
 
 
-# ----------------------------------------------------------------- 契约套件
+# ----------------------------------------------------------------- Contract suites
 
 
 def _run[T](coro: Coroutine[Any, Any, T]) -> T:
@@ -126,16 +128,17 @@ def _run[T](coro: Coroutine[Any, Any, T]) -> T:
 
 
 class DownloaderContract:
-    """下载器客户端契约。
+    """Downloader client contract.
 
-    结构检查总是运行：满足 :class:`CoreDownloaderClient`、声明
-    :class:`DownloaderCapabilities`、声明的能力都有对应方法。行为检查需要一个
-    可用的后端，子类确认 ``create()`` 返回的客户端连着可用后端（或替身）后设
-    ``behavioral = True`` 才会运行。
+    Structural checks always run: satisfies :class:`CoreDownloaderClient`, declares
+    :class:`DownloaderCapabilities`, and every declared capability has its methods.
+    Behavioral checks need a working backend and run only if the subclass sets
+    ``behavioral = True`` after making sure ``create()`` returns a client connected to
+    one (or a fake).
     """
 
     behavioral: ClassVar[bool] = False
-    # 能力 → 声明该能力就必须实现的方法
+    # capability → methods required when it is declared
     CAPABILITY_METHODS: ClassVar[dict[str, tuple[str, ...]]] = {
         "can_query": ("torrents_info", "torrent_exists", "torrents_files"),
         "can_rename": ("torrents_rename_file",),
@@ -168,7 +171,7 @@ class DownloaderContract:
             if getattr(client.capabilities, capability):
                 for method in methods:
                     assert callable(getattr(client, method, None)), (
-                        f"声明了 {capability}，但缺少 {method}"
+                        f"declares {capability} but is missing {method}"
                     )
 
     def test_auth_succeeds_and_logout_is_safe(self) -> None:
@@ -179,7 +182,7 @@ class DownloaderContract:
         async def scenario() -> None:
             assert await client.auth() is True
             await client.logout()
-            await client.logout()  # 重复登出不得抛错
+            await client.logout()  # repeated logout must not raise
 
         _run(scenario())
 
@@ -213,13 +216,14 @@ class DownloaderContract:
 
 
 class RenameStrategyContract:
-    """重命名方式契约：返回种子内的新相对路径，或抛出 :class:`RenameSkipped`。"""
+    """Rename method contract: return a new relative path inside the torrent or raise
+    :class:`RenameSkipped`."""
 
     def create(self) -> RenameStrategy:
         raise NotImplementedError
 
     def samples(self) -> list[RenameInput]:
-        """用于检查的输入；策略只适用于特定输入时覆盖它。"""
+        """Inputs to check; override when a strategy only applies to specific ones."""
         media = RenameInput(
             kind="media",
             media_path="[Group] Sample - 05 [1080p].mkv",
@@ -261,7 +265,7 @@ class RenameStrategyContract:
             try:
                 names.append((f, strategy.target_name(f)))
             except RenameSkipped:
-                continue  # 明确放弃该文件是契约允许的结果
+                continue  # giving up on a file is allowed by the contract
         return names
 
     def test_target_name_is_relative_path_inside_torrent(self) -> None:
@@ -273,15 +277,17 @@ class RenameStrategyContract:
 
     def test_target_name_keeps_file_suffix(self) -> None:
         for f, name in self._names():
-            assert name.endswith(f.suffix), f"{name!r} 丢失了扩展名 {f.suffix}"
+            assert name.endswith(f.suffix), f"{name!r} lost its extension {f.suffix}"
 
     def test_target_name_is_deterministic(self) -> None:
         assert self._names() == self._names()
 
 
 class NotifierContract:
-    """通知渠道契约。``create()`` 返回后端接受消息的渠道；能构造出后端拒绝消息
-    的渠道时覆盖 ``create_failing()``，会额外检查失败以返回值而非异常表达。"""
+    """Notification channel contract. ``create()`` returns a channel whose backend
+    accepts messages; if you can build one whose backend rejects them, override
+    ``create_failing()`` to also check failure is reported by return value, not an
+    exception."""
 
     def create(self) -> Notifier:
         raise NotImplementedError
@@ -302,7 +308,7 @@ class NotifierContract:
 
     @staticmethod
     def event_message() -> NotificationMessage:
-        return NotificationMessage(kind="event", title="RSS 失败", body="详情")
+        return NotificationMessage(kind="event", title="RSS failure", body="details")
 
     def test_send_episode_message_returns_true(self) -> None:
         notifier = self.create()
@@ -328,7 +334,8 @@ class NotifierContract:
 
 
 class SearchSiteContract:
-    """搜索站点契约：URL 模板含 ``%s``，解析器为 ``mikan`` 或 ``tmdb``。"""
+    """Search site contract: URL template contains ``%s``; parser is ``mikan`` or
+    ``tmdb``."""
 
     def create(self) -> SearchSite:
         raise NotImplementedError

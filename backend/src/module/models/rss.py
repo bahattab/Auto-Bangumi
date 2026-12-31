@@ -11,7 +11,7 @@ class RSSItem(SQLModel, table=True):
     connection_status: str | None = Field(default=None, alias="connection_status")
     last_checked_at: str | None = Field(default=None, alias="last_checked_at")
     last_error: str | None = Field(default=None, alias="last_error")
-    # 由此订阅新建的规则继承；为空时用默认下载器实例
+    # Inherited by rules created from this feed; empty means the default instance
     downloader_id: str | None = Field(default=None, alias="downloader_id")
 
 

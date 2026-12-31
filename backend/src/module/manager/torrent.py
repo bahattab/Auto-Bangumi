@@ -15,8 +15,9 @@ logger = logging.getLogger(__name__)
 
 
 def _save_paths(data: Bangumi | BangumiUpdate, root: str) -> set[str]:
-    """番剧的种子在某个实例上可能所在的目录：已存的目录（与之前相同），
-    以及按该实例下载目录生成的目录（种子投递到了另一个实例）。"""
+    """Directories where a bangumi's torrents may be on an instance: the stored
+    directory (same as before), plus the one generated from that instance's download
+    directory (the torrent was delivered to another instance)."""
     paths = {data.save_path, save_path_for(data, root)}
     return {normalize_save_path(p) for p in paths if p}
 
@@ -39,9 +40,11 @@ class TorrentManager:
         ]
 
     async def _torrent_instances(self, data: Bangumi) -> list[str]:
-        """番剧的种子所在的下载器实例：种子行记录的实例，加上规则当前的实例。
+        """Downloader instances holding this bangumi's torrents: those recorded on
+        torrent rows, plus the rule's current instance.
 
-        规则换过下载器时，旧种子仍在原实例上，删除要逐个实例处理。
+        After a rule switched downloader, old torrents remain on the original
+        instance, so deletion must handle each instance.
         """
         rows = await self.db.torrent.search_by_bangumi_id(data.id)
         ids = {r.downloader_id for r in rows}
@@ -51,7 +54,8 @@ class TorrentManager:
     async def delete_torrents(self, data: Bangumi, instance_ids: list[str]):
         found = False
         failed: list[str] = []
-        # 逐实例隔离：一个实例不可用或删除失败，其它实例照常清理
+        # Isolate per instance: one unavailable or failing instance does not stop
+        # cleanup on the others
         for instance_id in instance_ids:
             try:
                 hash_list = await self.__match_torrents_list(data, instance_id)
@@ -92,17 +96,21 @@ class TorrentManager:
             )
 
     async def _disable_orphan_sub_rss(self, data: Bangumi) -> None:
-        """停用该番剧独立订阅（aggregate=False）且不再被引用的 RSS 条目（#1053）。
+        """Disable RSS entries that are this bangumi's own subscription
+        (aggregate=False) and no longer referenced (#1053).
 
-        停用而非删除：无法区分搜索订阅与用户手动添加的独立订阅，删除还会
-        连带清掉该 rss_id 下可能属于其他番剧的种子去重记录。聚合订阅由多个
-        番剧共享，永不在此处停用；rss_link 可能是逗号拼接的多个链接
-        （见 BangumiDatabase.match_list），逐个拆分精确匹配。
+        Disable rather than delete: search subscriptions cannot be told apart from
+        standalone ones added manually by the user, and deleting would also remove
+        the torrent dedup records under that rss_id that may belong to other
+        bangumi. Aggregate subscriptions are shared by several bangumi and are never
+        disabled here; rss_link may be several comma-joined links (see
+        BangumiDatabase.match_list), split and matched exactly one by one.
         """
         urls = {u.strip() for u in (data.rss_link or "").split(",") if u.strip()}
         if not urls:
             return
-        # 含软删除（deleted=True）的番剧：其订阅需保留以便重新启用
+        # Include soft-deleted (deleted=True) bangumi: their subscriptions must be
+        # kept so they can be re-enabled
         still_referenced: set[str] = set()
         for bangumi in await self.db.bangumi.search_all():
             still_referenced.update(
@@ -128,8 +136,10 @@ class TorrentManager:
                     data, await self._torrent_instances(data)
                 )
                 if torrent_message.status_code == 500:
-                    # 种子行经外键引用番剧，且记录了种子所在的实例：两者都保留，
-                    # 实例恢复后重试删除（已删净的实例上匹配不到种子，直接跳过）
+                    # Torrent rows reference the bangumi by foreign key and record
+                    # the instance holding the torrent: keep both and retry deletion
+                    # once the instance recovers (instances already cleaned match no
+                    # torrents and are skipped)
                     return ResponseModel(
                         status_code=500,
                         status=False,
@@ -141,7 +151,8 @@ class TorrentManager:
             # Clean up torrent records so re-adding the same anime can re-download
             await self.db.torrent.delete_by_bangumi_id(int(_id))
             await self.db.bangumi.delete_one(int(_id))
-            # 番剧删除后停用其独立订阅的孤儿 RSS；聚合订阅不受影响
+            # After deleting a bangumi, disable its orphaned standalone RSS;
+            # aggregate subscriptions are unaffected
             await self._disable_orphan_sub_rss(data)
             logger.info(f"Delete rule for {data.official_title}")
             return ResponseModel(
@@ -208,7 +219,7 @@ class TorrentManager:
         old_data = await self.db.bangumi.search_id(bangumi_id)
         if old_data:
             old_instance = resolve_downloader_id(old_data.downloader_id)
-            # 部分更新（未带 downloader_id）保持规则原来的实例
+            # A partial update (no downloader_id) keeps the rule's original instance
             new_instance = resolve_downloader_id(
                 data.downloader_id
                 if "downloader_id" in data.model_fields_set
@@ -217,12 +228,14 @@ class TorrentManager:
             new_path = gen_save_path(
                 data, settings.downloader_instance(new_instance).path
             )
-            # 换了下载器实例：旧种子留在原实例原位置，之后的新种子进新实例。
-            # 没换：规则的种子可能经订阅进了别的实例，逐个实例按各自的
-            # 下载目录移动
+            # Downloader instance changed: old torrents stay where they are on the
+            # original instance, new ones go to the new instance. Unchanged: the
+            # rule's torrents may have landed on other instances via subscriptions,
+            # so move them per instance according to each one's download directory
             if new_instance == old_instance:
-                # 先在所有实例上匹配种子：任一实例不可用就什么都不改，
-                # 避免一部分实例已移动而规则仍记着旧目录
+                # Match torrents on all instances first: if any instance is
+                # unavailable change nothing, to avoid some instances having moved
+                # while the rule still records the old directory
                 moves = []
                 try:
                     for instance_id in await self._torrent_instances(old_data):
@@ -256,9 +269,10 @@ class TorrentManager:
                                 f"Moved torrents from {old_paths} to {moved_path}"
                             )
 
-                        # Update qBittorrent RSS rule if save_path changed。
-                        # 只改有这条规则种子的实例或规则自己的实例：setRule
-                        # 在别的 qB 上会新建一条启用的自动下载规则
+                        # Update qBittorrent RSS rule if save_path changed. Only on
+                        # instances holding this rule's torrents or the rule's own
+                        # instance: setRule on any other qB would create a new,
+                        # enabled auto-download rule
                         if old_data.rule_name and (
                             match_list or instance_id == old_instance
                         ):

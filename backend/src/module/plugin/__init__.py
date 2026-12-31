@@ -1,4 +1,4 @@
-"""插件运行时（宿主侧）。插件作者请使用 ``ab_sdk``，不要 import 本包。"""
+"""Plugin runtime (host side). Plugin authors: use ``ab_sdk``, do not import this."""
 
 from .manager import PluginManager, PluginStatus
 from .registry import ExtensionPoint, ExtensionRegistry, RegistryError

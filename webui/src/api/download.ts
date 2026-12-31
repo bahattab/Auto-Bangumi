@@ -4,8 +4,8 @@ import type { ApiSuccess } from '#/api';
 
 export const apiDownload = {
   /**
-   * 解析 RSS 链接
-   * @param rss_item - RSS 链接
+   * Parse an RSS link
+   * @param rss_item - RSS link
    */
   async analysis(rss_item: RSS) {
     const { data } = await axios.post<BangumiAPI>(
@@ -22,8 +22,8 @@ export const apiDownload = {
   },
 
   /**
-   * 旧番
-   * @param bangumiData - Bangumi 数据
+   * Old (finished-airing) anime
+   * @param bangumiData - Bangumi data
    */
   async collection(bangumiData: BangumiRule) {
     const postData: BangumiAPI = {
@@ -39,8 +39,8 @@ export const apiDownload = {
   },
 
   /**
-   * 新番
-   * @param bangumiData - Bangumi 数据
+   * Currently airing anime
+   * @param bangumiData - Bangumi data
    */
   async subscribe(bangumiData: BangumiRule, rss: RSS) {
     const bangumi: BangumiAPI = {

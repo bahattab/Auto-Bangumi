@@ -26,8 +26,9 @@ _SENSITIVE_KEYS = ("password", "api_key", "token", "secret")
 _MASK = "********"
 
 
-# 通知渠道模型声明的字段；其余字段是插件渠道自带的配置，没有 schema 可判断
-# 哪些是秘密，与无 schema 的插件选项一样全部按秘密处理
+# Fields declared by the notification channel model; other fields are a plugin
+# channel's own config, with no schema to tell which are secrets, so like schema-less
+# plugin options they are all treated as secrets
 _PROVIDER_FIELDS = frozenset(
     f.alias or k for k, f in NotificationProvider.model_fields.items()
 )
@@ -55,8 +56,9 @@ def _sanitize_dict(d: dict, sensitive: Sensitive = _is_sensitive) -> dict:
                 for item in v
             ]
         elif isinstance(v, str) and v and sensitive(k):
-            # 空值不打掩码：否则未设置密码的字段在前端永远显示一串幻影
-            # 掩码，用户误以为存了密码（并可能因此反复"删除保存"）。
+            # Do not mask empty values: otherwise fields with no password set would
+            # always show phantom masks in the frontend, and users would think a
+            # password was saved (and might repeatedly "delete and save" because of it).
             result[k] = _MASK
         else:
             result[k] = v
@@ -64,11 +66,13 @@ def _sanitize_dict(d: dict, sensitive: Sensitive = _is_sensitive) -> dict:
 
 
 class MaskRestoreError(ValueError):
-    """无法为掩码密钥可靠定位旧值来源（列表项被删/重排且身份字段同时被改）。"""
+    """The old value behind a masked secret cannot be reliably located (list items
+    deleted/reordered while identity fields were changed too)."""
 
 
 def _identity(d: dict, sensitive: Sensitive) -> tuple:
-    """列表项的身份 = 全部非敏感标量字段（敏感侧是掩码，无法参与匹配）。"""
+    """A list item's identity = all non-sensitive scalar fields (the sensitive ones are
+    masked and cannot take part in matching)."""
     return tuple(
         sorted(
             (k, v)
@@ -89,14 +93,17 @@ def _contains_mask(value) -> bool:
 def _restore_masked_list(
     incoming: list, current: list, sensitive: Sensitive = _is_sensitive
 ) -> None:
-    """按身份匹配列表项后再恢复各自的掩码密钥。
+    """Match list items by identity, then restore each one's masked secrets.
 
-    掩码恢复不能盲目按下标：删掉第 0 个通知渠道后，幸存渠道的 ``********``
-    会从被删渠道取值——密钥被静默写坏且原值永久丢失。只有含掩码的项才
-    需要配对（新增项带明文密钥，不参与、也不许抢占候选）。长度未变时视为
-    原地编辑：同下标同身份 → 唯一身份（识别重排）→ 按下标兜底；长度变了
-    （增/删）只接受唯一身份匹配——包括"两项身份完全相同、删了其中一个"
-    的场景在内，凡无法唯一定位来源的掩码项直接报错，绝不猜。
+    Restoring masks blindly by index is wrong: after deleting notification channel 0,
+    the ``********`` of the surviving channel would take its value from the deleted
+    one, silently corrupting the secret and losing the original forever. Only items
+    containing masks need pairing (new items carry plaintext secrets; they neither
+    take part nor may claim candidates). An unchanged length is treated as an in-place
+    edit: same index with same identity -> unique identity (detects reordering) ->
+    fall back to index. A changed length (add/delete) accepts only unique identity
+    matches: any masked item whose source cannot be uniquely located, including "two
+    items with identical identity, one of them deleted", raises an error; never guess.
     """
     masked = [
         i
@@ -245,13 +252,14 @@ class LLMModelsResponse(BaseModel):
     response_model=LLMModelsResponse,
 )
 async def list_llm_models(req: LLMModelsRequest):
-    """拉取所选 LLM 提供商的可用模型列表。
+    """Fetch the list of available models for the selected LLM provider.
 
-    表单里的密钥若是掩码（用户未改动已保存的密钥），回退到已保存值。
+    If the key in the form is masked (the user did not change the saved key), fall
+    back to the saved value.
     """
     api_key = req.api_key
     if not api_key or api_key == _MASK:
-        # 按提供商取已保存密钥（providers[id] 覆盖 → 扁平字段兜底）
+        # Get the saved key per provider (providers[id] override -> flat field fallback)
         api_key, _, _ = settings.llm.effective(req.provider)
     if not api_key:
         raise HTTPException(status_code=400, detail="LLM API key is required")
@@ -267,7 +275,8 @@ async def list_llm_models(req: LLMModelsRequest):
     try:
         models = await parser.list_models()
     except Exception as e:
-        # SDK 异常类型因提供商而异；细节进日志，响应保持通用文案
+        # SDK exception types vary by provider; details go to the log, the response
+        # keeps generic wording
         logger.warning("LLM model list fetch failed (%s): %s", req.provider, e)
         raise HTTPException(
             status_code=502,

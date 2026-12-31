@@ -17,7 +17,7 @@ async def first_run():
 
 
 async def run_migrations():
-    """补建缺失的表，再执行待应用的 schema 迁移；两步都是幂等的。"""
+    """Create missing tables, then apply pending schema migrations; both idempotent."""
     async with Database() as db:
         await db.create_table()
         await db.run_migrations()

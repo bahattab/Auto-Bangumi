@@ -1,7 +1,8 @@
-"""内置插件：种子过滤（``torrent.filter``）。
+"""Builtin plugin: torrent filtering (``torrent.filter``).
 
-规则自带的「排除过滤」由宿主执行；本插件补充「包含过滤」：配置后，只有
-名称匹配任一表达式的种子才会被下载。未配置时不过滤任何种子。
+The rule's own "exclude filter" is applied by the host; this plugin adds an "include
+filter": when configured, only torrents whose name matches any expression are
+downloaded. Nothing is filtered when unconfigured.
 """
 
 import logging
@@ -18,23 +19,27 @@ logger = logging.getLogger(__name__)
 class Options(BaseModel):
     include: list[str] = Field(
         default_factory=list,
-        title="包含过滤",
+        title="Include filter",
         description=(
-            "只下载名称匹配任一表达式的种子（正则，忽略大小写），"
-            "例如 1080p、简体。留空表示不限制。对所有订阅生效。"
+            "Only download torrents whose name matches any expression (regex, "
+            "case-insensitive), e.g. 1080p, 简体. Empty means no restriction. Applies "
+            "to all subscriptions."
         ),
     )
 
 
 def compile_terms(terms: list[str]) -> re.Pattern | None:
-    """把多个表达式合并为一个模式；非法正则按字面匹配（与排除过滤一致）。"""
+    """Combine expressions into one pattern; invalid regexes match literally (as the
+    exclude filter does)."""
     cleaned = [t.strip() for t in terms if t.strip()]
     if not cleaned:
         return None
     try:
         return re.compile("|".join(cleaned), re.IGNORECASE)
     except re.error:
-        logger.warning("包含过滤 %s 不是合法正则，按字面匹配", cleaned)
+        logger.warning(
+            "include filter %s is not a valid regex; matching literally", cleaned
+        )
         return re.compile("|".join(re.escape(t) for t in cleaned), re.IGNORECASE)
 
 
@@ -54,4 +59,4 @@ class IngestFilters(Plugin[Options]):
     ) -> Verdict:
         if self._include is None or self._include.search(torrent.name):
             return Verdict.ok()
-        return Verdict.reject("不匹配包含过滤")
+        return Verdict.reject("does not match the include filter")

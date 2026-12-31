@@ -27,7 +27,8 @@ function stopPolling() {
   }
 }
 
-// 内容留到下次打开再清空，弹窗淡出时不切换成等待文字
+// Content is cleared only on the next open, so the fading modal doesn't switch to the
+// waiting text
 function close() {
   stopPolling();
   show.value = false;
@@ -39,7 +40,8 @@ async function begin() {
   loading.value = true;
   try {
     const result = await apiLLM.beginAuth(props.providerId);
-    // 请求返回前弹窗已关闭：丢弃结果，不在隐藏的弹窗里轮询
+    // The modal was closed before the request returned: discard the result and don't
+    // poll in a hidden modal
     if (!show.value) return;
     challenge.value = result;
     if (result.method === 'device_code') startPolling();
@@ -65,12 +67,13 @@ function startPolling() {
         close();
       }
     } catch {
-      // 轮询失败静默重试
+      // Retry silently on polling failure
     }
   }, 3000);
 }
 
-// redirect_paste：用户在自己设备打开授权链接，把回调 code/URL 粘回来
+// redirect_paste: the user opens the authorization link on their own device and pastes
+// back the callback code/URL
 async function submitCode() {
   if (!challenge.value) return;
   loading.value = true;
@@ -91,7 +94,8 @@ async function submitCode() {
   }
 }
 
-// ab-modal 的 X/遮罩/Esc/抽屉下滑只改 show，关闭时在这里统一清理
+// ab-modal's X/mask/Esc/sheet swipe-down only change show; clean up here in one place
+// on close
 watch(show, (visible) => {
   if (visible) begin();
   else close();
@@ -201,7 +205,7 @@ onUnmounted(stopPolling);
 }
 
 .auth-textarea {
-  // Soft Ink 填充式多行输入（与 config-notification 的 .field-textarea 一致）
+  // Soft Ink filled multiline input (same as .field-textarea in config-notification)
   width: 100%;
   padding: 8px 11px;
   border: 1px solid transparent;

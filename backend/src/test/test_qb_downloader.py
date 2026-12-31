@@ -602,7 +602,9 @@ class TestAuthQb52Compat:
         assert result is False
 
     async def test_auth_sets_last_auth_error_credentials_on_fails_body(self):
-        """密码错误后 last_auth_error 标记为 credentials，供上层区分故障类型。"""
+        """After a wrong password, last_auth_error is marked credentials so upper layers
+        can tell failure types apart.
+        """
         qb = QbDownloader(
             host="localhost:8080", username="admin", password="wrong", ssl=False
         )
@@ -793,13 +795,15 @@ class TestAddTorrents:
             category="Bangumi",
         )
 
-        # 磁力 hash 已存在于 qB：确认是重复
+        # the magnet hash already exists in qB: confirmed duplicate
         assert result is AddResult.DUPLICATE
 
     async def test_add_fails_body_with_existing_torrent_file_is_duplicate(self):
-        """qB ≤5.1 对 .torrent 文件上传回 'Fails.' 时，用文件字节算 infohash
-        并到 qB 里确认——已存在即重复，不能永远按失败重试（用户日志里的
-        '200 Fails. and no matching torrent found' 无限循环）。"""
+        """When qB ≤5.1 answers a .torrent file upload with 'Fails.', compute the
+        infohash from the file bytes and confirm in qB — if present it is a duplicate,
+        not a failure to retry forever (the endless '200 Fails. and no matching torrent
+        found' loop in user logs).
+        """
         import hashlib
 
         raw = (
@@ -826,7 +830,9 @@ class TestAddTorrents:
         assert result is AddResult.DUPLICATE
 
     async def test_add_fails_body_with_unknown_torrent_file_raises(self):
-        """文件 hash 不在 qB 中（真失败，如种子损坏）时仍按失败抛出。"""
+        """When the file hash is not in qB (a real failure, e.g. a corrupt torrent),
+        still raise as failure.
+        """
         raw = (
             b"d4:infod6:lengthi1e4:name3:foo12:piece lengthi16384e6:pieces20:"
             + b"\x00" * 20
@@ -848,7 +854,7 @@ class TestAddTorrents:
             )
 
     def test_torrent_infohash_extraction(self):
-        """infohash = bencoded info 字典的 SHA-1；损坏输入返回 None。"""
+        """infohash = SHA-1 of the bencoded info dict; corrupt input returns None."""
         import hashlib
 
         announce = b"http://tracker.example/announce"
@@ -871,8 +877,9 @@ class TestAddTorrents:
         assert _torrent_infohash(b"d4:infoi3e") is None  # truncated/no dict end
 
     async def test_add_fails_body_without_confirmed_duplicate_raises(self):
-        # "Fails." 也可能是种子损坏/无法解析——无法确认重复时必须按失败抛出，
-        # 让上层保留重试机会，而不是记成已下载
+        # "Fails." may also mean a corrupt/unparseable torrent — if a duplicate cannot
+        # be confirmed it must raise as failure,
+        # so upper layers can retry instead of recording it as downloaded
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock(status_code=200, text="Fails.")
@@ -901,7 +908,7 @@ class TestAddTorrents:
             )
 
     async def test_add_returns_added_on_json_success_body(self):
-        # qBittorrent >= 5.2 返回逐种子 JSON 结果而非 "Ok."
+        # qBittorrent >= 5.2 returns a per-torrent JSON result instead of "Ok."
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         body = (
@@ -922,8 +929,8 @@ class TestAddTorrents:
         assert result is AddResult.ADDED
 
     async def test_add_returns_added_on_202_json_pending_body(self):
-        # URL 形式的 add 是异步下载：qB 5.2 回 202 + pending_count>0——
-        # 已受理，同样视为成功
+        # URL adds download asynchronously: qB 5.2 returns 202 + pending_count>0 --
+        # accepted, so also success
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         body = (
@@ -986,8 +993,10 @@ class TestAddTorrents:
             )
 
     async def test_add_409_with_torrent_file_is_duplicate(self):
-        # qBittorrent >= 5.2 对已存在的种子回 409 Conflict (qbittorrent#18361)。
-        # 文件上传是同步解析的：损坏文件走 415，所以文件的 409 就是重复。
+        # qBittorrent >= 5.2 answers 409 Conflict for an existing torrent
+        # (qbittorrent#18361).
+        # File uploads are parsed synchronously: corrupt files get 415, so a file 409 is
+        # a duplicate.
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock(status_code=409, text="Conflict")
@@ -1021,8 +1030,9 @@ class TestAddTorrents:
         assert result is AddResult.DUPLICATE
 
     async def test_add_409_with_unconfirmed_url_raises(self):
-        # URL 形式在 5.2 走异步（202），几乎不会 409；真出现且无法用 hash
-        # 确认时按失败抛出，避免把损坏的 add 记成已下载
+        # URL adds are asynchronous in 5.2 (202) and rarely 409; if one does and the
+        # hash cannot
+        # confirm it, raise as failure so a corrupt add is not recorded as downloaded
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock(status_code=409, text="Conflict")
@@ -1037,8 +1047,9 @@ class TestAddTorrents:
             )
 
     async def test_add_json_partial_success_is_added(self):
-        # 批量投递部分成功：与旧版 "Ok."（>=1 成功即 Ok.）和 aria2 客户端
-        # 的约定一致，按 ADDED 处理，不能把整批记成失败
+        # A partially successful batch: consistent with the old "Ok." (>=1 success means
+        # Ok.) and the
+        # aria2 client, treat as ADDED; the whole batch must not count as failed
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         body = (
@@ -1059,7 +1070,7 @@ class TestAddTorrents:
         assert result is AddResult.ADDED
 
     async def test_add_json_all_zero_counts_raises(self):
-        # 三个计数全 0：什么都没加进去，不能算 ADDED
+        # all three counts are 0: nothing was added, so it cannot be ADDED
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         body = (
@@ -1079,8 +1090,8 @@ class TestAddTorrents:
             )
 
     async def test_add_sends_both_paused_and_stopped_params(self):
-        # qB 5.0 把 add 的 paused 参数改名为 stopped，双方都会静默忽略
-        # 未知参数——必须两个都发才能覆盖所有版本
+        # qB 5.0 renamed add's paused parameter to stopped, and both silently ignore the
+        # unknown one — both must be sent to cover all versions
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock(status_code=200, text="Ok.")
@@ -1104,8 +1115,10 @@ class TestAddTorrents:
 
 
 class TestPauseResumeCompat:
-    """qB 5.0 把 pause/resume 改名为 stop/start 且旧名 404；4.x 没有新名。
-    客户端先试新名，404 时回退旧名并记住选择。"""
+    """qB 5.0 renamed pause/resume to stop/start and the old names 404; 4.x lacks the
+    new names. The client tries the new name first, falls back on 404 and remembers the
+    choice.
+    """
 
     async def test_pause_uses_stop_endpoint_first(self):
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
@@ -1164,8 +1177,10 @@ class TestPauseResumeCompat:
 
 class TestTorrentsInfoPausedFilter:
     async def test_paused_filter_is_applied_client_side(self):
-        # 5.x 把 filter=paused 改名 stopped，且未知 filter 值静默等于 All——
-        # 服务端过滤不可跨版本，改为不带 filter 拉取后按 state 本地过滤
+        # 5.x renamed filter=paused to stopped, and unknown filter values silently mean
+        # All --
+        # server-side filtering is not portable, so fetch unfiltered and filter by state
+        # locally
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock(status_code=200)
@@ -1271,7 +1286,9 @@ class TestTorrentsDelete:
         assert result is False
 
     async def test_delete_accepts_204_empty_body(self):
-        """qB 5.2 回 204 表示成功（空响应体全局改为 204）。"""
+        """qB 5.2 returns 204 for success (empty response bodies changed to 204
+        everywhere).
+        """
         qb = QbDownloader(host="localhost:8080", username="u", password="p", ssl=False)
         qb._client = AsyncMock()
         mock_resp = MagicMock()
@@ -1327,7 +1344,9 @@ class TestRenameVerifyContract:
         assert result.outcome is RenameOutcome.DESTINATION_EXISTS
 
     async def test_rename_204_with_verified_new_path_is_true(self):
-        """qB 5.2 对成功的 renameFile 回 204；不能再用 ==200 判定失败。"""
+        """qB 5.2 returns 204 for a successful renameFile; failure can no longer be
+        judged by ==200.
+        """
         qb = self._make_qb([{"name": "new.mkv"}], post_code=204)
         result = await qb.torrents_rename_file("h", "old.mkv", "new.mkv")
         assert result.outcome is RenameOutcome.RENAMED

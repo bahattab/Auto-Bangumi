@@ -68,8 +68,9 @@ const emit = defineEmits<{
   }
 }
 
-// 复制成功只换图标并着成功色（标记，不填充）
-// 点击时指针仍悬停在按钮上（触屏 hover 会粘住），悬停态也保留成功色
+// A successful copy only swaps the icon and applies the success color (marker, no fill)
+// The pointer is still over the button when clicked (touch hover sticks), so the hover
+// state keeps the success color too
 .copy-btn.copied,
 .copy-btn.copied:hover:not(:disabled) {
   color: var(--color-success);

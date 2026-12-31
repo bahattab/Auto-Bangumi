@@ -3,10 +3,11 @@ import { createSharedComposable, useLocalStorage } from '@vueuse/core';
 import enUS from '@/i18n/en.json';
 import type { ApiSuccess } from '#/api';
 
-type Languages = 'en' | 'zh-CN';
+export type Languages = 'en' | 'ar' | 'zh-CN';
 
 function normalizeLocale(locale: string): Languages {
   if (locale.startsWith('zh')) return 'zh-CN';
+  if (locale.startsWith('ar')) return 'ar';
   return 'en';
 }
 
@@ -14,29 +15,40 @@ export const i18n = createI18n({
   legacy: false,
   locale: normalizeLocale(navigator.language),
   fallbackLocale: 'en',
-  // zh-CN 先放空壳以固定语言类型，真正的消息由 loadLocale 载入
-  messages: { en: enUS, 'zh-CN': {} },
+  // Empty shells fix the locale type; loadLocale fills in the messages
+  messages: { en: enUS, ar: {}, 'zh-CN': {} },
 });
 
-// 默认语言（en）静态打包；其它语言首次使用时才加载
+// The default language (en) is bundled; the others load on first use
 const loaded = new Set<Languages>(['en']);
 
 export async function loadLocale(locale: Languages) {
   if (loaded.has(locale)) return;
-  const { default: msgs } = await import('@/i18n/zh-CN.json');
+  const { default: msgs } =
+    locale === 'ar'
+      ? await import('@/i18n/ar.json')
+      : await import('@/i18n/zh-CN.json');
   i18n.global.setLocaleMessage(locale, msgs);
   loaded.add(locale);
 }
 
-/** 首次渲染前预载已保存的语言，避免先闪出英文 */
+/** Set `lang` and the writing direction of the page. */
+function applyDirection(locale: Languages) {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+}
+
+/** Preload the saved language before the first render, so English never flashes */
 export function loadSavedLocale() {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem('lang');
   } catch {
-    // 隐私模式等场景下读取会抛错，回退到浏览器语言
+    // Reading can throw (private mode): fall back to the browser language
   }
-  return loadLocale(normalizeLocale(saved ?? navigator.language));
+  const locale = normalizeLocale(saved ?? navigator.language);
+  applyDirection(locale);
+  return loadLocale(locale);
 }
 
 export const useMyI18n = createSharedComposable(() => {
@@ -47,33 +59,28 @@ export const useMyI18n = createSharedComposable(() => {
 
   i18n.global.locale.value = lang.value;
 
-  // 先加载语言包再切换，切换期间沿用旧语言
+  // Load the messages first and keep the old language meanwhile
   watch(lang, async (val) => {
     await loadLocale(val);
-    // 慢的导入返回时用户可能已切到别的语言，只应用最新一次
-    if (lang.value === val) i18n.global.locale.value = val;
+    // The user may have switched again during a slow import: apply the latest
+    if (lang.value !== val) return;
+    i18n.global.locale.value = val;
+    applyDirection(val);
   });
 
-  function changeLocale() {
-    if (lang.value === 'zh-CN') {
-      lang.value = 'en';
-    } else {
-      lang.value = 'zh-CN';
-    }
-  }
+  const isRtl = computed(() => i18n.global.locale.value === 'ar');
 
+  /** Backend and built-in texts exist in English and Chinese; Arabic is optional */
   function returnUserLangText(texts: {
-    [k in Languages]: string;
+    en: string;
+    'zh-CN': string;
+    ar?: string;
   }) {
     return texts[lang.value] ?? texts.en;
   }
 
   function returnUserLangMsg(res: ApiSuccess) {
-    const msg = returnUserLangText({
-      en: res.msg_en,
-      'zh-CN': res.msg_zh,
-    });
-    return msg;
+    return returnUserLangText({ en: res.msg_en, 'zh-CN': res.msg_zh });
   }
 
   return {
@@ -81,7 +88,7 @@ export const useMyI18n = createSharedComposable(() => {
     i18n,
     t: i18n.global.t,
     locale: i18n.global.locale,
-    changeLocale,
+    isRtl,
     returnUserLangText,
     returnUserLangMsg,
   };

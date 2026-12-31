@@ -1,6 +1,6 @@
-// ponytail: 自毁 SW，清理 2023-09 前注册的旧 SW；4.1 删除本文件
-// 旧版 vite-plugin-pwa 注册的 SW 仍会按 /sw.js 检查更新，取到本文件后：
-// 清空它留下的缓存、注销自己，再让它控制的页面重新加载，回到无 SW 的普通请求
+// ponytail: self-destroying SW that removes old SWs registered before 2023-09; delete this file in 4.1
+// SWs registered by the old vite-plugin-pwa still check /sw.js for updates. After fetching this file:
+// clear the caches it left, unregister itself, then reload the pages it controls, back to plain requests without a SW
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {

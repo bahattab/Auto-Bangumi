@@ -41,7 +41,8 @@ describe('plugin-schema-form', () => {
 });
 
 describe('plugin-schema-form number clear', () => {
-  // 清空后保持空白以便重新输入，不立刻填回默认值；Optional 字段清空为 null
+  // Stays blank after clearing so it can be retyped, without refilling the default at
+  // once; clearing an Optional field yields null
   it.each([
     [{ type: 'integer' as const, default: 5 }, false, undefined],
     [{ type: 'integer' as const }, false, undefined],
@@ -83,7 +84,7 @@ describe('plugin-schema-form row removal', () => {
   beforeEach(() => confirmMock.mockReset());
 
   it.each([
-    // [行内容, 确认结果, 是否询问, 删除后的行数]
+    // [row content, confirm result, whether asked, row count after deletion]
     [{ url: '' }, undefined, false, 0],
     [{ url: 'http://a' }, true, true, 0],
     [{ url: 'http://a' }, false, true, 1],

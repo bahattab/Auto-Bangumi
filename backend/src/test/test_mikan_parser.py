@@ -50,7 +50,9 @@ async def _parse_with_style(style: str):
 
 
 async def test_poster_url_without_quotes_is_parsed():
-    """url() 不带引号时也能取到海报地址，不再因 split 越界抛 IndexError。"""
+    """url() without quotes still yields the poster URL instead of raising IndexError on
+    an out-of-range split.
+    """
     result, req = await _parse_with_style(
         "background-image: url(/images/Bangumi/1.jpg?width=400)"
     )
@@ -100,13 +102,17 @@ async def test_new_page_keeps_title_when_api_unavailable():
 
 
 async def test_new_page_without_bangumi_raises_attribute_error():
-    """未关联番剧的种子与旧版一致：抛 AttributeError，由元数据源跳过补全。"""
+    """A torrent not linked to a bangumi behaves as before: raises AttributeError and
+    the metadata source skips enrichment.
+    """
     with pytest.raises(AttributeError):
         await _parse_new_page(None, None, None)
 
 
 async def test_redirected_mirror_uses_target_host():
-    """mikanime.tv 跳转到主站后，页面、API 与海报都改用主站域名请求。"""
+    """After mikanime.tv redirects to the main site, the page, API and poster requests
+    all use the main site's domain.
+    """
     _, req = await _parse_new_page(
         3060,
         "青之箱",

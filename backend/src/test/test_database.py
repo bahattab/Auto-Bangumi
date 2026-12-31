@@ -12,7 +12,9 @@ from module.models import Bangumi, Movie, RSSItem, Torrent
 
 
 async def _ensure_bangumi(session, bangumi_id: int):
-    """确保 bangumi 表中存在指定 id 的记录，满足外键约束。"""
+    """Ensure the bangumi table has a record with the given id, to satisfy the foreign
+    key.
+    """
     if await session.get(Bangumi, bangumi_id) is None:
         session.add(
             Bangumi(
@@ -109,7 +111,9 @@ async def test_rss_database(db_session):
 
 
 async def test_rss_add_reenables_disabled_duplicate(db_session):
-    """重新订阅已存在但被停用的 RSS（删除番剧后孤儿停用，#1095）应重新启用。"""
+    """Re-subscribing to an existing but disabled RSS (orphan disabled after deleting a
+    bangumi, #1095) re-enables it.
+    """
     rss_url = "https://mikanani.me/RSS/Bangumi?bangumiId=4020&subgroupid=583"
     db = RSSDatabase(db_session)
 
@@ -125,8 +129,10 @@ async def test_rss_add_reenables_disabled_duplicate(db_session):
 
 
 async def test_bangumi_delete_all_with_fk_references_succeeds(db_session):
-    """reset/all 全表重置：torrent/aria2_gid 行经外键引用 bangumi 时，
-    必须先清理引用，否则 PRAGMA foreign_keys=ON 下整个删除直接回滚。"""
+    """reset/all clearing the whole table: torrent/aria2_gid rows referencing bangumi by
+    foreign key must have the references cleared first, or the delete rolls back under
+    PRAGMA foreign_keys=ON.
+    """
     from sqlalchemy import text
     from sqlmodel import select as sql_select
 
@@ -190,7 +196,7 @@ async def test_torrent_with_bangumi_id(db_session):
     """Test torrent with bangumi_id for offset lookup."""
     db = TorrentDatabase(db_session)
 
-    # 父记录满足外键约束
+    # parent record satisfies the foreign key
     await _ensure_bangumi(db_session, 42)
 
     # Create torrent linked to a bangumi
@@ -528,12 +534,13 @@ def test_numeric_mixed_collection_does_not_fall_through_to_title_matching(
 @pytest.mark.parametrize(
     ("title_raw", "raw"),
     (
-        # #1103: 集数从标题中间被剔除，title_raw 不再是种子名的子串
+        # #1103: the episode number is cut from mid-title, so title_raw is no longer a
+        # substring of the torrent name
         (
             "攻壳机动队「攻壳机动队 THE GHOST IN THE SHELL」 日英双语-多国字幕",
             "攻壳机动队「攻壳机动队 THE GHOST IN THE SHELL」 S01E03 1080p 日英双语-多国字幕",
         ),
-        # #1114: " / " 分隔的多个英文名被拼接成一个 title_raw
+        # #1114: several " / "-separated English names joined into one title_raw
         (
             "20 Seiki Denki Mokuroku Nijusseiki Denki Mokuroku",
             "[喵萌奶茶屋&LoliHouse] 二十世纪电气目录 / 20 Seiki Denki Mokuroku / "
@@ -947,7 +954,9 @@ class TestSearchByBangumiId:
 
 
 async def test_get_needs_review_excludes_archived(db_session):
-    """已归档的番剧不再参与偏移扫描，旧的检查标记不应继续列出。"""
+    """Archived bangumi no longer take part in offset scans, so old check flags must not
+    stay listed.
+    """
     db = BangumiDatabase(db_session)
     for title, archived in (("Active Review", False), ("Archived Review", True)):
         db_session.add(
@@ -1149,11 +1158,13 @@ class TestRSSDeleteWithTorrents:
     """Regression tests: deleting RSSItem must cascade-delete referencing torrents."""
 
     async def test_delete_rss_with_torrents(self, db_session):
-        """删除 RSSItem 时应自动清除引用它的 torrent 记录。"""
+        """Deleting an RSSItem automatically clears the torrent records that reference
+        it.
+        """
         rss_db = RSSDatabase(db_session)
         torrent_db = TorrentDatabase(db_session)
 
-        # 创建 RSS 和关联的 torrent
+        # create the RSS and linked torrents
         rss = RSSItem(url="https://mikanani.me/RSS/test", name="Test RSS")
         await rss_db.add(rss)
 
@@ -1163,25 +1174,25 @@ class TestRSSDeleteWithTorrents:
         await torrent_db.add(
             Torrent(name="ep02", url="https://example.com/2", rss_id=rss.id)
         )
-        # 不关联此 RSS 的 torrent
+        # a torrent not linked to this RSS
         await torrent_db.add(
             Torrent(name="other", url="https://example.com/3", rss_id=None)
         )
 
         assert len(await torrent_db.search_rss(rss.id)) == 2
 
-        # 删除 RSS（不应报外键错误）
+        # delete the RSS (no foreign key error)
         result = await rss_db.delete(rss.id)
         assert result is True
 
-        # RSS 和关联 torrent 都应被删除
+        # both the RSS and its torrents are deleted
         assert await rss_db.search_id(rss.id) is None
         assert len(await torrent_db.search_rss(rss.id)) == 0
-        # 无关 torrent 不受影响
+        # the unrelated torrent is unaffected
         assert len(await torrent_db.search_all()) == 1
 
     async def test_delete_rss_without_torrents(self, db_session):
-        """删除没有关联 torrent 的 RSSItem 应正常工作。"""
+        """Deleting an RSSItem with no linked torrents works."""
         rss_db = RSSDatabase(db_session)
 
         rss = RSSItem(url="https://mikanani.me/RSS/empty", name="Empty RSS")
@@ -1192,7 +1203,9 @@ class TestRSSDeleteWithTorrents:
         assert await rss_db.search_id(rss.id) is None
 
     async def test_delete_rss_cascades_in_transaction(self, db_session):
-        """验证删除操作在同一事务中完成，要么全成功要么全回滚。"""
+        """The delete runs in one transaction: it either fully succeeds or fully rolls
+        back.
+        """
         rss_db = RSSDatabase(db_session)
         torrent_db = TorrentDatabase(db_session)
 
@@ -1210,12 +1223,12 @@ class TestRSSDeleteWithTorrents:
 
         await rss_db.delete(rss.id)
 
-        # 全部清理干净
+        # everything cleaned up
         assert await rss_db.search_id(rss.id) is None
         assert len(await torrent_db.search_rss(rss.id)) == 0
 
     async def test_delete_all_rss_with_torrents(self, db_session):
-        """delete_all 应删除所有 RSS 及其关联 torrent。"""
+        """delete_all removes every RSS and its linked torrents."""
         rss_db = RSSDatabase(db_session)
         torrent_db = TorrentDatabase(db_session)
 
@@ -1230,7 +1243,7 @@ class TestRSSDeleteWithTorrents:
         await torrent_db.add(
             Torrent(name="t2", url="https://example.com/2", rss_id=rss2.id)
         )
-        # rss_id 为 None 的 torrent 应不受影响
+        # torrents with rss_id None are unaffected
         await torrent_db.add(
             Torrent(name="orphan", url="https://example.com/3", rss_id=None)
         )
@@ -1238,13 +1251,13 @@ class TestRSSDeleteWithTorrents:
         await rss_db.delete_all()
 
         assert len(await rss_db.search_all()) == 0
-        # 只剩 rss_id 为 None 的
+        # only the rss_id None ones remain
         remaining = await torrent_db.search_all()
         assert len(remaining) == 1
         assert remaining[0].name == "orphan"
 
     async def test_delete_nonexistent_rss(self, db_session):
-        """删除不存在的 RSS 不应报错。"""
+        """Deleting a nonexistent RSS raises no error."""
         rss_db = RSSDatabase(db_session)
         result = await rss_db.delete(999)
         assert result is True
@@ -1269,7 +1282,9 @@ class TestRSSSearchUrl:
     async def test_search_url_duplicate_urls_returns_one_without_raising(
         self, db_session
     ):
-        """URL 无数据库唯一约束，遗留库可能有重复行；不应抛 MultipleResultsFound。"""
+        """The URL has no DB unique constraint and legacy DBs may hold duplicate rows;
+        must not raise MultipleResultsFound.
+        """
         url = "https://mikanani.me/RSS/dup"
         db_session.add(RSSItem(url=url, name="A"))
         db_session.add(RSSItem(url=url, name="B"))

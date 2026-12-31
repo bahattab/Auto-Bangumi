@@ -1,12 +1,12 @@
 name: Plugin Registry
 
-# 插件市场：plugins/registry/<id>.toml 指向作者仓库的固定 commit。
-# - check：PR 上运行作者的代码（测试、pnpm 构建），只读权限、不读 secret。
-#   检查脚本与 ab_sdk 取自 base 分支，PR 不能改掉检查规则。
-# - plan / build：合并后。build 每个插件一个 job（会运行作者的前端构建，没有密钥），
-#   一个插件的构建篡改不到别的插件。
-# - sign：唯一读 PLUGIN_SIGNING_KEY 的 job，不运行作者代码。它自己下载复用的 zip
-#   并校验 sha256，核对每个新 zip 的 id 与来源，再签名发布。
+# Plugin marketplace: plugins/registry/<id>.toml points at a pinned commit of the author repo.
+# - check: runs the author's code on PRs (tests, pnpm build), read-only, reads no secrets.
+#   The check script and ab_sdk come from the base branch, so a PR cannot change the rules.
+# - plan / build: after merge. build is one job per plugin (runs the author's frontend build,
+#   no keys), so one plugin's build cannot tamper with another.
+# - sign: the only job reading PLUGIN_SIGNING_KEY; runs no author code. It downloads reused zips
+#   itself, checks sha256, verifies each new zip's id and source, then signs and publishes.
 on:
   pull_request:
     branches: ["main"]
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       rebuild:
-        description: "忽略已发布的 zip，全部重新打包（打包逻辑变更后使用）"
+        description: "Ignore published zips and rebuild all (use after changing packaging logic)"
         type: boolean
         default: false
 
@@ -44,11 +44,11 @@ jobs:
       - name: Fetch PR head
         run: |
           git fetch -q origin "refs/pull/${{ github.event.number }}/head"
-          # 固定为 SHA：作者代码在检查过程中可以改写 .git/FETCH_HEAD
+          # Pinned to a SHA: author code can rewrite .git/FETCH_HEAD during the check
           echo "HEAD_SHA=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
-          # 引入本脚本的那个 PR 时 base 上还没有它，只能用 PR 自己的版本
+          # The PR introducing this script has no copy on base yet, so only the PR's version works
           if [ ! -f scripts/plugin_registry.py ]; then
-            echo "::warning::base 分支没有 scripts/plugin_registry.py，使用 PR 中的版本"
+            echo "::warning::Base branch has no scripts/plugin_registry.py; using the PR version"
             git checkout "$(git rev-parse FETCH_HEAD)" -- scripts/plugin_registry.py
           fi
       - &python
@@ -75,7 +75,7 @@ jobs:
         name: Download published catalog
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download plugins -p catalog.json -p catalog.json.sig -D old || echo "release plugins 还不存在"
+        run: gh release download plugins -p catalog.json -p catalog.json.sig -D old || echo "release plugins does not exist yet"
       - name: Check changed entries
         run: |
           set -o pipefail
@@ -84,7 +84,7 @@ jobs:
             --catalog old/catalog.json --out dist | tee -a "$GITHUB_STEP_SUMMARY"
 
   plan:
-    # 带着签名密钥的发布只从 main 运行
+    # Publishing with the signing key runs only from main
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
@@ -160,7 +160,7 @@ jobs:
           fi
           umask 077
           printf '%s\n' "$PLUGIN_SIGNING_KEY" > "$RUNNER_TEMP/key.pem"
-          shopt -s nullglob  # 全部下架时没有 zip，签一个空目录
+          shopt -s nullglob  # no zips when all are delisted: sign an empty catalog
           zips=(stage/*.zip)
           uv run --no-project --with cryptography python scripts/build_plugin_catalog.py \
             --key "$RUNNER_TEMP/key.pem" --sources stage/sources.json --out release-assets "${zips[@]}"
@@ -169,12 +169,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # tag 名不含 beta / alpha，不会触发 build.yml 的镜像构建
+          # the tag name has no beta / alpha, so it does not trigger build.yml image builds
           gh release view plugins >/dev/null 2>&1 || gh release create plugins \
             --target "${{ github.sha }}" --latest=false --title "Plugin catalog" \
-            --notes "AutoBangumi 插件市场的签名目录，由 plugin-registry 工作流维护。"
+            --notes "Signed catalog of the AutoBangumi plugin marketplace, maintained by the plugin-registry workflow."
           gh release upload plugins release-assets/* --clobber
-          # 下架：删除不在新目录中的旧 zip 与签名
+          # Delisting: delete old zips and signatures not in the new catalog
           for asset in $(gh release view plugins --json assets -q '.assets[].name'); do
             [ -e "release-assets/$asset" ] || gh release delete-asset plugins "$asset" -y
           done

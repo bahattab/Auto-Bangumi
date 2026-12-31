@@ -1,4 +1,6 @@
-"""前端挂载点的实物：内置插件声明的 web/ 文件齐全，示例插件「手动选种」可用。"""
+"""Real artifacts of the frontend mount points: the web/ files declared by built-in
+plugins are all present, and the example plugin "manual torrent pick" works.
+"""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -97,8 +99,9 @@ async def test_manual_pick_routes_store_pick_and_publish_event(manager):
 
 
 async def test_all_examples_load_in_host_with_expected_providers(tmp_path):
-    """每个示例都能在真实宿主里加载并登记预期的扩展（SDK 侧的契约套件在
-    ``scripts/test_example_plugins.sh`` 里跑）。"""
+    """Every example loads in a real host and registers the expected extensions (the
+    SDK-side contract suite runs in ``scripts/test_example_plugins.sh``).
+    """
     from module.plugin.host import POINTS
 
     ids = sorted(p.name for p in EXAMPLES.iterdir() if (p / "plugin.toml").is_file())

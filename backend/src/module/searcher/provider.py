@@ -16,9 +16,10 @@ def _valid_site(site: object) -> bool:
 
 
 def available_sites() -> dict[str, ProviderConfig]:
-    """可用搜索站点：插件提供的站点 + 用户配置的站点（同名时用户配置优先）。
+    """Available search sites: plugin-provided plus user-configured (user config wins
+    on name clash).
 
-    每次调用都重新读取，用户保存的站点与插件启停都能立即生效。
+    Re-read on every call, so saved sites and plugin enable/disable apply at once.
     """
     sites: dict[str, ProviderConfig] = {}
     site: SearchSite
@@ -29,7 +30,7 @@ def available_sites() -> dict[str, ProviderConfig]:
 
 
 def encode_keywords(keywords: list[str]) -> str:
-    """把关键词拼成搜索 URL 里的查询串：非单词字符都换成 ``+``。"""
+    """Join keywords into the search URL query: non-word characters become ``+``."""
     return re.sub(r"[\W_ ]", "+", "+".join(keywords))
 
 

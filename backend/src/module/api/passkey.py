@@ -1,6 +1,6 @@
 """
-Passkey 管理 API
-用于注册、列表、删除 Passkey 凭证
+Passkey management API
+Register, list and delete Passkey credentials
 """
 
 import logging
@@ -47,22 +47,23 @@ def _require_user_id(user: User) -> int:
 
 def _get_webauthn_from_request(request: Request):
     """
-    从请求中构造 WebAuthnService
+    Build a WebAuthnService from the request
 
-    若配置了 settings.security.webauthn_rp_id / webauthn_origin（非空），
-    直接使用它们；否则回退到从请求头推断（Origin -> Referer -> Host），
-    这些请求头在反向代理场景下可能被客户端伪造，因此建议生产环境显式配置。
+    If settings.security.webauthn_rp_id / webauthn_origin are set (non-empty), use
+    them directly; otherwise infer from request headers (Origin -> Referer -> Host).
+    These headers can be spoofed by the client behind a reverse proxy, so explicit
+    configuration is recommended in production.
     """
     from urllib.parse import urlparse
 
-    # webauthn 库较重（约 11 MB），只在用到 Passkey 时导入
+    # The webauthn library is heavy (about 11 MB); import only when Passkey is used
     from module.security.webauthn import get_webauthn_service
 
     origin = settings.security.webauthn_origin
     if not origin:
         origin = request.headers.get("origin", "")
         if not origin:
-            # Fallback: 从 Referer 或 Host 推断
+            # Fallback: infer from Referer or Host
             referer = request.headers.get("referer", "")
             if referer:
                 parsed = urlparse(referer)
@@ -80,7 +81,7 @@ def _get_webauthn_from_request(request: Request):
     return get_webauthn_service(rp_id, "AutoBangumi", origin)
 
 
-# ============ 注册流程 ============
+# ============ Registration flow ============
 
 
 @router.post("/register/options", response_model=dict)
@@ -89,8 +90,8 @@ async def get_registration_options(
     principal: SessionPrincipal,
 ):
     """
-    生成 Passkey 注册选项
-    前端调用 navigator.credentials.create() 时使用
+    Generate Passkey registration options
+    Used when the frontend calls navigator.credentials.create()
     """
     webauthn = _get_webauthn_from_request(request)
     user = principal.user
@@ -127,7 +128,7 @@ async def verify_registration(
     principal: SessionPrincipal,
 ):
     """
-    验证 Passkey 注册响应并保存
+    Verify the Passkey registration response and save it
     """
     webauthn = _get_webauthn_from_request(request)
     user = principal.user
@@ -138,14 +139,14 @@ async def verify_registration(
 
     async with async_session_factory() as session:
         try:
-            # 验证 WebAuthn 响应
+            # Verify the WebAuthn response
             passkey = webauthn.verify_registration(
                 username=username,
                 credential=passkey_data.attestation_response,
                 device_name=passkey_data.name,
             )
 
-            # 设置 user_id 并保存
+            # Set user_id and save
             passkey.user_id = user_id
             passkey_db = PasskeyDatabase(session)
             await passkey_db.create_passkey(passkey)
@@ -168,7 +169,7 @@ async def verify_registration(
             raise HTTPException(status_code=500, detail=_GENERIC_ERROR) from e
 
 
-# ============ 认证流程 ============
+# ============ Authentication flow ============
 
 
 @router.post(
@@ -181,11 +182,12 @@ async def get_passkey_login_options(
     request: Request,
 ):
     """
-    生成 Passkey 登录选项（challenge）
-    前端先调用此接口，再调用 navigator.credentials.get()
+    Generate Passkey login options (challenge)
+    The frontend calls this endpoint first, then navigator.credentials.get()
 
-    如果提供 username，返回该用户的 passkey 列表（allowCredentials）
-    如果不提供 username，返回可发现凭证选项（浏览器显示所有可用 passkey）
+    If username is given, return that user's passkey list (allowCredentials)
+    If not, return discoverable credential options (the browser shows all available
+    passkeys)
     """
     webauthn = _get_webauthn_from_request(request)
 
@@ -246,10 +248,10 @@ async def login_with_passkey(
     service: AuthService,
 ):
     """
-    使用 Passkey 登录（替代密码登录）
+    Log in with a Passkey (instead of password login)
 
-    如果提供 username，验证 passkey 属于该用户
-    如果不提供 username（可发现凭证模式），从 credential 中提取用户信息
+    If username is given, verify the passkey belongs to that user
+    If not (discoverable credential mode), extract user info from the credential
     """
     webauthn = _get_webauthn_from_request(request)
 
@@ -283,12 +285,12 @@ async def login_with_passkey(
     raise HTTPException(status_code=resp.status_code, detail=resp.msg_en)
 
 
-# ============ Passkey 管理 ============
+# ============ Passkey management ============
 
 
 @router.get("/list", response_model=list[PasskeyList])
 async def list_passkeys(principal: SessionPrincipal):
-    """获取用户的所有 Passkey"""
+    """Get all Passkeys of the user"""
     user = principal.user
     if user is None:
         raise HTTPException(status_code=403, detail="A browser session is required")
@@ -311,7 +313,7 @@ async def delete_passkey(
     delete_data: PasskeyDelete,
     principal: SessionPrincipal,
 ):
-    """删除 Passkey"""
+    """Delete a Passkey"""
     user = principal.user
     if user is None:
         raise HTTPException(status_code=403, detail="A browser session is required")

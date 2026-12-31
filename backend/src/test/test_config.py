@@ -131,7 +131,7 @@ class TestPluginInstances:
         )
         assert (config.downloader.id, config.downloader.type) == ("nas", "aria2")
         assert config.downloader.host == "nas:6800"
-        # 未填写的字段取默认值
+        # unset fields take defaults
         assert config.downloader.path == "/downloads/Bangumi"
 
 
@@ -140,7 +140,7 @@ class TestConfigSerialization:
         """Config.model_dump() uses field aliases (by_alias=True)."""
         config = Config()
         d = config.model_dump()
-        # 下载器实例的 options 用别名 host 而不是 host_
+        # downloader instance options use the alias host, not host_
         options = d["plugins"]["instances"][0]["options"]
         assert "host" in options
         assert "host_" not in options
@@ -233,12 +233,14 @@ class TestSettingsLoad:
         assert "program" in data
         assert "downloader" not in data
         assert data["plugins"]["instances"][0]["provider"] == "qbittorrent"
-        # 新配置文件包含 llm 段
+        # the new config file contains the llm section
         assert "llm" in data
         assert data["rss_parser"]["engine"] == "classic"
 
     def test_removed_legacy_sections_are_dropped_on_save(self, tmp_path):
-        """3.3 遗留的 experimental_openai / 通知旧字段不再进入运行时，也不会被写回。"""
+        """The leftover 3.3 experimental_openai / old notification fields no longer
+        reach runtime and are not written back.
+        """
         config_data = Config().model_dump()
         config_data["experimental_openai"] = {"enable": True, "api_key": "sk-old"}
         config_data["notification"].update({"type": "telegram", "token": "t"})
@@ -264,7 +266,9 @@ class TestSettingsLoad:
 
 class TestEnvOverrides:
     def test_downloader_env_maps_onto_default_instance(self, tmp_path):
-        """AB_DOWNLOADER_* / AB_DOWNLOAD_PATH / AB_METHOD 写入默认下载器实例与 slots。"""
+        """AB_DOWNLOADER_* / AB_DOWNLOAD_PATH / AB_METHOD write the default downloader
+        instance and slots.
+        """
         config_file = tmp_path / "config.json"
 
         env = {
@@ -493,7 +497,9 @@ class TestDownloaderEnvExpansion:
 
 
 class TestDefaultSettings:
-    """出厂默认值来自 Config 模型本身（首次运行由 Settings.init() 写出）。"""
+    """Factory defaults come from the Config model itself (written by Settings.init() on
+    first run).
+    """
 
     def test_security_default_tokens_empty(self):
         assert Config().security.login_tokens == []
@@ -565,13 +571,15 @@ class TestNetworkBaseUrls:
 
 
 # ---------------------------------------------------------------------------
-# Settings._migrate_old_config: 掩码哨兵清洗
+# Settings._migrate_old_config: cleanup of mask sentinels
 # ---------------------------------------------------------------------------
 
 
 class TestScrubCorruptedMasks:
-    """3.2.3/3.2.4 只掩码不恢复，保存过配置的用户把字面 ******** 写进了
-    密码/密钥字段（代理认证因此失败，TG 报告）。加载时按空值清洗。"""
+    """3.2.3/3.2.4 masked without restoring, so users who saved the config had a literal
+    ******** written into password/key fields (proxy auth failed, Telegram report).
+    Cleared as empty on load.
+    """
 
     def test_literal_mask_in_sensitive_field_is_scrubbed(self):
         config = {

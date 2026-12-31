@@ -1,11 +1,12 @@
 """MCP server assembly for AutoBangumi.
 
-``mcp`` 是 :class:`AutoBangumiMCP`（``MCPServer`` 子类）的单例：内置工具与资源
-在 ``tools.py`` / ``resources.py`` 中用 ``@mcp.tool()`` / ``@mcp.resource()``
-注册，插件提供的工具与资源在本类的 list / call / read 中追加与分发。
+``mcp`` is the singleton :class:`AutoBangumiMCP` (an ``MCPServer`` subclass):
+built-in tools and resources are registered in ``tools.py`` / ``resources.py`` with
+``@mcp.tool()`` / ``@mcp.resource()``; plugin-provided ones are appended and
+dispatched in this class's list / call / read.
 
-``create_mcp_starlette_app`` 返回 Streamable HTTP 传输的 Starlette 应用，
-由 ``main.py`` 以 ``/mcp`` 路由挂载。
+``create_mcp_starlette_app`` returns a Starlette app for the Streamable HTTP
+transport, mounted by ``main.py`` at the ``/mcp`` route.
 """
 
 import json
@@ -39,7 +40,8 @@ def _text(value: Any) -> types.TextContent:
 
 
 class AutoBangumiMCP(MCPServer):
-    """内置工具与资源走 MCPServer 的注册表，插件的从扩展注册表现取。"""
+    """Built-in tools and resources use MCPServer's registry; plugin ones are read
+    from the extension registry each time."""
 
     async def list_tools(self) -> list[types.Tool]:
         return await super().list_tools() + list_plugin_tools()
@@ -50,8 +52,8 @@ class AutoBangumiMCP(MCPServer):
         arguments: dict[str, Any],
         context: Context | None = None,
     ) -> types.CallToolResult:
-        # 结果统一序列化为一段 JSON 文本；内置工具注册时关闭 structured_output，
-        # 不声明 outputSchema
+        # Results are serialized uniformly as one piece of JSON text; built-in tools
+        # are registered with structured_output off and declare no outputSchema
         logger.debug("Tool called: %s", name)
         try:
             handled, result = await call_plugin_tool(name, arguments)
@@ -61,7 +63,8 @@ class AutoBangumiMCP(MCPServer):
                 )
         except Exception as e:
             logger.exception("Tool %s failed", name)
-            # MCPServer 把工具抛出的异常包成 ToolError，原始异常在 __cause__
+            # MCPServer wraps exceptions raised by tools in ToolError; the original
+            # is in __cause__
             error = e.__cause__ or e
             return types.CallToolResult(
                 content=[_text({"error": str(error)})], is_error=True
@@ -93,19 +96,22 @@ mcp = AutoBangumiMCP("autobangumi")
 def create_mcp_starlette_app(ctx=None) -> Starlette:
     """Build and return the MCP Starlette sub-application.
 
-    只有一个 Streamable HTTP 端点 ``/mcp``（GET / POST / DELETE）。每次调用都
-    新建会话管理器，调用方须在应用 lifespan 中运行 ``mcp.session_manager.run()``。
+    There is a single Streamable HTTP endpoint ``/mcp`` (GET / POST / DELETE). Each
+    call creates a new session manager; the caller must run
+    ``mcp.session_manager.run()`` in the app lifespan.
 
     ``ctx`` is the application :class:`AppContext`; it is stored so status
-    tools/resources can report live program state. 访问控制
-    （``McpAccessMiddleware``）由 ``main.py`` 套在 /mcp 路由外层，先于本函数生效。
+    tools/resources can report live program state. Access control
+    (``McpAccessMiddleware``) is wrapped around the /mcp route by ``main.py`` and
+    takes effect before this function.
     """
     set_context(ctx)
     app = mcp.streamable_http_app(
         streamable_http_path="/mcp",
-        # 默认 host=127.0.0.1 会开启 DNS rebinding 防护并只放行 localhost 的
-        # Host 头，局域网地址与反向代理域名都会被拒（421）。访问控制由
-        # McpAccessMiddleware 的 IP 白名单与令牌负责，与原 SSE 端点一致
+        # The default host=127.0.0.1 enables DNS rebinding protection and only
+        # allows localhost Host headers, so LAN addresses and reverse proxy domains
+        # would be rejected (421). Access control is handled by McpAccessMiddleware's
+        # IP allowlist and token, same as the former SSE endpoint
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=False
         ),

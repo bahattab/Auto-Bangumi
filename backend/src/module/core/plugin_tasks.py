@@ -1,4 +1,4 @@
-"""把插件以 points.SCHEDULED_TASK 登记的任务同步进调度器。"""
+"""Sync tasks registered by plugins via points.SCHEDULED_TASK into the scheduler."""
 
 import logging
 
@@ -25,10 +25,12 @@ class PluginTasks:
         self._current: dict[str, tuple[ProviderEntry, PeriodicTask]] = {}
 
     async def sync(self) -> None:
-        """插件加载/重载/停用后调用：移除已失效的任务，登记新任务。
+        """Called after plugins are loaded/reloaded/disabled: remove stale tasks and
+        register new ones.
 
-        以 ProviderEntry 对象身份判断变化——插件因配置变更重载后会登记新的
-        entry，旧任务随之替换为绑定新插件实例的任务。
+        Change is detected by ProviderEntry object identity: a plugin reloaded due to
+        a config change registers new entries, and the old tasks are replaced by
+        tasks bound to the new plugin instance.
         """
         entries = self._registry.providers(points.SCHEDULED_TASK)
         for task_id, (entry, task) in list(self._current.items()):
@@ -57,18 +59,22 @@ class PluginTasks:
                     return float(src)
                 return float(src())
 
-            # 间隔由插件代码给出，只在受保护的 run() 里读取；调度器拿到的是
-            # 已校验的值，插件出错不会打断调度循环
+            # The interval is supplied by plugin code and read only inside the
+            # guarded run(); the scheduler gets a validated value, so plugin errors
+            # do not break the scheduling loop
             interval = read_interval()
         except Exception as e:
             reason = f"{points.SCHEDULED_TASK} {entry.id}: {type(e).__name__}: {e}"
-            logger.warning("[Plugin:%s] 定时任务创建失败：%s", plugin_id, reason)
+            logger.warning(
+                "[Plugin:%s] Failed to create scheduled task: %s", plugin_id, reason
+            )
             self._breaker.record_failure(plugin_id, reason)
             return None
 
         async def run() -> None:
-            # enabled 与 interval 每轮重新读取（ScheduledTask 契约）；调度器只在
-            # 启动时读 enabled，故任务总是启动，停用时空转跳过
+            # enabled and interval are re-read every round (ScheduledTask contract);
+            # the scheduler reads enabled only at startup, so the task is always
+            # started and idles when disabled
             nonlocal interval
             try:
                 ran = enabled()
@@ -76,7 +82,7 @@ class PluginTasks:
                     await spec_run()
                 interval = read_interval()
             except Exception as e:
-                reason = f"定时任务 {entry.id}: {type(e).__name__}: {e}"
+                reason = f"scheduled task {entry.id}: {type(e).__name__}: {e}"
                 logger.warning("[Plugin:%s] %s", plugin_id, reason)
                 self._breaker.record_failure(plugin_id, reason)
                 return

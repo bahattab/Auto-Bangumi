@@ -10,7 +10,7 @@ const providers = ref<PluginProviders>({
 });
 let loaded = false;
 
-/** 重新拉取插件 Provider id；插件启停或配置变更后调用。 */
+/** Re-fetch plugin Provider ids; call after enabling/disabling or configuring plugins. */
 export async function refreshPluginProviders() {
   loaded = true;
   try {
@@ -21,8 +21,8 @@ export async function refreshPluginProviders() {
 }
 
 /**
- * 插件提供的下载器 / 通知渠道 / 搜索站点 / 元数据源 / 重命名方式 id，供设置页下拉框合并候选。
- * 首次使用时请求；请求失败（如未登录）时保持空列表，不影响内置选项。
+ * Downloader / notification channel / search site / metadata source / renaming method ids from plugins, merged into settings dropdowns.
+ * Fetched on first use; on failure (e.g. not logged in) stays empty without affecting built-in options.
  */
 export function usePluginProviders() {
   if (!loaded) refreshPluginProviders();

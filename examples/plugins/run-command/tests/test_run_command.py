@@ -22,7 +22,8 @@ RENAMED = FileRenamed(
     bangumi_id=7, old_path="/dl/a.mkv", new_path="/dl/b.mkv", file_kind="media"
 )
 
-# 子进程把收到的参数与 AB_* 环境变量写进 argv[1] 指定的文件
+# The child writes its arguments and AB_* environment variables to the file
+# named by argv[1]
 DUMP = (
     "import json, os, sys; "
     "json.dump({'argv': sys.argv[2:], "
@@ -39,7 +40,7 @@ def run(options: dict, event=ORGANIZED) -> None:
 def test_on_event_organized_passes_env_and_placeholders_without_shell(
     tmp_path, monkeypatch
 ):
-    # 宿主自己的 AB_* 凭据不传给命令
+    # The host's own AB_* credentials are not passed to the command
     monkeypatch.setenv("AB_DOWNLOADER_PASSWORD", "s3cret")
     out = tmp_path / "out.json"
     command = [
@@ -48,8 +49,8 @@ def test_on_event_organized_passes_env_and_placeholders_without_shell(
     ]
     run({"command": command})
     got = json.loads(out.read_text())
-    # $HOME 与 ; 按字面传入：没有经过 shell；未知占位符与夹在参数里的占位符原样保留；
-    # {files} 展开为每个文件一个参数
+    # $HOME and ; arrive literally: no shell involved; unknown and embedded
+    # placeholders are kept as is; {files} expands to one argument per file
     assert got["argv"] == [
         "abc",
         "$HOME; {x}",
@@ -96,22 +97,24 @@ def test_on_event_timeout_kills_command(caplog):
     with caplog.at_level(logging.WARNING):
         asyncio.run(plugin.on_event(ORGANIZED))
     assert time.monotonic() - start < 10
-    assert "已终止" in caplog.text
+    assert "terminated" in caplog.text
 
 
 def test_on_event_background_child_does_not_delay_success(caplog):
-    # 后台进程继承了 stderr；命令本身已退出，不应等到后台进程结束
+    # A background process inherited stderr; the command has exited, so there is
+    # no waiting for the background process
     command = ["sh", "-c", "sleep 5 & exit 0"]
     plugin, _ = create_plugin(RunCommand, {"command": command, "timeout": 2})
     start = time.monotonic()
     with caplog.at_level(logging.INFO):
         asyncio.run(plugin.on_event(ORGANIZED))
     assert time.monotonic() - start < 2
-    assert "已完成" in caplog.text and "已终止" not in caplog.text
+    assert "finished" in caplog.text and "terminated" not in caplog.text
 
 
 def test_on_event_files_placeholder_keeps_newline_in_path(tmp_path):
-    # {files} 取原始路径列表：含换行的路径仍是一个参数（AB_FILES 只能按行拼接）
+    # {files} uses the original path list: a path with a newline stays one argument
+    # (AB_FILES can only join by line)
     out = tmp_path / "out.json"
     event = TorrentOrganized(
         torrent_hash="abc",
@@ -123,7 +126,8 @@ def test_on_event_files_placeholder_keeps_newline_in_path(tmp_path):
 
 
 def test_on_event_huge_stderr_keeps_only_tail(caplog):
-    # 输出远超管道缓冲：边读边丢，命令不会卡到超时，日志只带最后 2000 字节
+    # Output far beyond the pipe buffer: discarded while reading, so the command
+    # does not stall until the timeout and the log has only the last 2000 bytes
     script = (
         "import sys; sys.stderr.write('x' * 5_000_000 + 'END'); sys.stderr.flush(); "
         "sys.exit(3)"
@@ -133,7 +137,7 @@ def test_on_event_huge_stderr_keeps_only_tail(caplog):
         run({"command": [sys.executable, "-c", script], "timeout": 10})
     assert time.monotonic() - start < 5
     [record] = caplog.records
-    assert "退出码 3" in record.getMessage()
+    assert "exit code 3" in record.getMessage()
     assert record.args[-1] == "x" * 1997 + "END"
 
 
@@ -141,10 +145,10 @@ def test_on_event_nonzero_exit_logs_code_and_stderr(caplog):
     script = "import sys; sys.stderr.write('boom'); sys.exit(3)"
     with caplog.at_level(logging.WARNING):
         run({"command": [sys.executable, "-c", script]})
-    assert "退出码 3" in caplog.text and "boom" in caplog.text
+    assert "exit code 3" in caplog.text and "boom" in caplog.text
 
 
 def test_on_event_missing_program_is_logged_not_raised(caplog):
     with caplog.at_level(logging.WARNING):
         run({"command": ["/nonexistent/ab-run-command-test"]})
-    assert "无法启动命令" in caplog.text
+    assert "Could not start command" in caplog.text

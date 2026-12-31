@@ -45,7 +45,7 @@ export function useTorrentList(loadFn: () => Promise<Torrent[]>) {
     } catch {
       message.error(t('homepage.torrents.delete_failed'));
     } finally {
-      // 部分失败（Promise.all 扇出）时也要刷新，避免已删除的行残留
+      // Refresh on partial failure (Promise.all fan-out) too, so deleted rows do not linger
       await load();
     }
   }

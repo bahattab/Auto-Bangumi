@@ -1,8 +1,10 @@
 """Tests for TorrentManager rule management.
 
-删除番剧时应停用其独立订阅（aggregate=False）的孤儿 RSS 条目（停用而非删除：
-无法区分搜索订阅与用户手动添加的独立订阅，删除会连带清掉其他番剧的种子
-去重记录）；聚合订阅与仍被其他番剧引用的订阅不受影响。
+Deleting a bangumi should disable the orphaned RSS items of its independent
+subscriptions (aggregate=False) (disable rather than delete: search subscriptions cannot
+be told apart from manually added ones, and deleting would also wipe other bangumi's
+torrent dedup records); aggregate subscriptions and subscriptions still referenced by
+other bangumi are unaffected.
 """
 
 from unittest.mock import AsyncMock, patch
@@ -100,7 +102,9 @@ class TestDeleteRuleRSSCleanup:
                 assert rss_item.enabled is False
 
     async def test_delete_rule_keeps_orphan_feed_torrent_history(self, db_engine):
-        """停用而非删除：不应连带清掉该 RSS 关联的种子去重记录。"""
+        """Disable rather than delete: the torrent dedup records tied to this RSS must
+        not be wiped too.
+        """
         from module.models import Torrent
 
         async with Database(engine=db_engine) as db:

@@ -28,7 +28,8 @@ describe('ab-tags-input', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([['b']]);
   });
 
-  // blur 不冒泡，组件根节点上的监听收不到；focusout 才会从 input 冒泡上来
+  // blur does not bubble, so a listener on the component root never gets it; only
+  // focusout bubbles up from the input
   it('should add the typed tag when the input loses focus', async () => {
     const wrapper = mount(AbTagsInput, {
       props: { modelValue: [] },

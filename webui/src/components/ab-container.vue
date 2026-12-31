@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 const { title = 'title', flush = false } = defineProps<{
   title: string;
-  /** 去掉 body 内边距（内容自带布局时，如列表/表格贴边） */
+  /** Removes body padding (when the content has its own layout, e.g. edge-to-edge
+      lists/tables) */
   flush?: boolean;
 }>();
 </script>
@@ -31,8 +32,10 @@ const { title = 'title', flush = false } = defineProps<{
   border: 1px solid var(--color-border);
   transition: border-color var(--transition-normal);
 
-  // 正文/页脚的方角底色会盖住圆角描边：最后一块跟着卡片圆角。
-  // 不用 overflow: hidden，否则卡片边缘的焦点环和定位元素会被裁掉
+  // The square-cornered background of the body/footer would cover the rounded border:
+  // the last block follows the card radius.
+  // overflow: hidden is not used, otherwise focus rings and positioned elements at the
+  // card edge would be clipped
   > :last-child {
     border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
   }
@@ -52,7 +55,8 @@ const { title = 'title', flush = false } = defineProps<{
     color var(--transition-normal),
     border-color var(--transition-normal);
 
-  // 触屏按钮 44px 高，上下留白，不贴住头部边框
+  // Touch buttons are 44px tall; keep vertical padding so they don't touch the header
+  // border
   @include forTouch {
     padding-block: 6px;
   }
@@ -61,7 +65,8 @@ const { title = 'title', flush = false } = defineProps<{
 .container-title {
   font-size: 15px;
   font-weight: 600;
-  // 卡片标题不应比正文更浅（层级倒挂），用主文本色，靠字重区分
+  // The card title must not be lighter than the body text (inverted hierarchy): use the
+  // primary text color and distinguish by weight
   color: var(--color-text);
 }
 

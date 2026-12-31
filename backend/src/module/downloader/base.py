@@ -1,4 +1,5 @@
-"""下载器契约的宿主侧入口：定义已移至 ``ab_sdk.downloader``，此处重新导出。"""
+"""Host-side entry to the downloader contract, now defined in ``ab_sdk.downloader``
+and re-exported here."""
 
 from ab_sdk.downloader import (
     AddResult,

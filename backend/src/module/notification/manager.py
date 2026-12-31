@@ -120,9 +120,11 @@ class NotificationManager:
     async def send_event(self, event: SystemEvent):
         """Persist a system event to the in-app inbox, then broadcast it.
 
-        顺序：写入站内通知中心 → 发布到插件事件总线 → 推送到外部渠道。
-        持久化与总线发布不受 ``settings.notification.enable`` 影响（该开关只管
-        外部推送），持久化失败也不阻塞后两步。
+        Order: write to the in-app inbox → publish to the plugin event bus → push to
+        external channels.
+        Persistence and publishing ignore ``settings.notification.enable`` (that switch
+        only governs external push); a persistence failure doesn't block the other
+        steps.
 
         Args:
             event: The system event to send.
@@ -135,7 +137,7 @@ class NotificationManager:
                 type(event).__name__,
                 exc_info=True,
             )
-        # 插件 @subscribe(event.kind) 的订阅者在各自队列中异步处理，不阻塞这里
+        # Plugin @subscribe(event.kind) subscribers run async in own queues, no blocking
         publish(event)
         if not settings.notification.enable:
             return
@@ -149,11 +151,12 @@ class NotificationManager:
         await self._broadcast("system event", send_one)
 
     async def test_provider(self, index: int) -> tuple[bool, str]:
-        """按下标测试已保存的渠道。
+        """Test a saved provider by index.
 
-        下标对应 ``settings.notification.providers`` 的完整列表（含停用项），
-        与前端列表一致；``self.providers`` 只含已启用且构造成功的渠道，不能
-        按它取下标。使用保存的配置，密钥是真实值而非前端拿到的掩码。
+        The index refers to the full ``settings.notification.providers`` list (disabled
+        ones included), as in the frontend; ``self.providers`` holds only enabled,
+        successfully constructed ones, so it can't be indexed with it. The saved config
+        is used, so secrets are real values, not the masks the frontend receives.
         """
         providers = settings.notification.providers
         if index < 0 or index >= len(providers):

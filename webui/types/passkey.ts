@@ -1,8 +1,8 @@
 /**
- * Passkey 类型定义
+ * Passkey type definitions
  */
 
-// Passkey 列表项
+// Passkey list item
 export interface PasskeyItem {
   id: number;
   name: string;
@@ -12,7 +12,7 @@ export interface PasskeyItem {
   aaguid: string | null;
 }
 
-// 注册选项（从后端返回）
+// Registration options (returned by the backend)
 export interface RegistrationOptions {
   challenge: string;
   rp: { name: string; id: string };
@@ -34,7 +34,7 @@ export interface RegistrationOptions {
   };
 }
 
-// 认证选项
+// Authentication options
 export interface AuthenticationOptions {
   challenge: string;
   timeout?: number;
@@ -47,23 +47,23 @@ export interface AuthenticationOptions {
   userVerification?: string;
 }
 
-// 注册请求
+// Registration request
 export interface PasskeyCreateRequest {
   name: string;
   attestation_response: unknown;
 }
 
-// 删除请求
+// Delete request
 export interface PasskeyDeleteRequest {
   passkey_id: number;
 }
 
-// 认证开始请求
+// Authentication start request
 export interface PasskeyAuthStartRequest {
   username?: string; // Optional for discoverable credentials
 }
 
-// 认证完成请求
+// Authentication finish request
 export interface PasskeyAuthFinishRequest {
   username?: string; // Optional for discoverable credentials
   credential: unknown;

@@ -1,5 +1,8 @@
 export interface SetupStatus {
   need_setup: boolean;
+  /** Values to start the wizard with (Windows executable), otherwise empty */
+  downloader_host?: string;
+  download_path?: string;
   version: string;
 }
 

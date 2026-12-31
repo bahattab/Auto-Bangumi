@@ -1,10 +1,12 @@
-"""示例插件：手动选种（前端挂载点 ``bangumi.detail.tab`` 的验收演示）。
+"""Example plugin: manual torrent pick (acceptance demo for the frontend slot
+``bangumi.detail.tab``).
 
-前端组件（``web/index.js``）经宿主的只读 API 列出规则的种子，选择结果经本插件
-自己的路由 ``/api/v1/plugins/manual-pick/picks/<bangumi_id>`` 保存到插件的键值
-存储，并发布 ``manual-pick.picked`` 事件；打开着的详情页通过 ``host.events.on``
-收到事件后刷新。SDK 0.x 没有「让下载器下载指定种子」的接口，所以这里只记录
-选择，不触发下载。
+The frontend component (``web/index.js``) lists the torrents of a rule through the
+host's read-only API. The pick is saved to the plugin's key-value store through this
+plugin's own route ``/api/v1/plugins/manual-pick/picks/<bangumi_id>``, which then
+publishes the ``manual-pick.picked`` event; open detail pages receive it through
+``host.events.on`` and refresh. SDK 0.x has no API to make the downloader download a
+specific torrent, so this only records the pick and does not start a download.
 """
 
 from dataclasses import dataclass

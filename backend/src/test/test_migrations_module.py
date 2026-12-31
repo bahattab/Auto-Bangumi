@@ -137,7 +137,8 @@ def _make_v19_auth_engine() -> Engine:
     engine = create_engine("sqlite://")
     with engine.begin() as conn:
         conn.execute(text("PRAGMA foreign_keys=ON"))
-        # 真实数据库总有 bangumi 表；v27 重建 aria2_gid 时外键检查要求它存在
+        # real databases always have a bangumi table; v27's aria2_gid rebuild needs it
+        # for the foreign key check
         conn.execute(text("CREATE TABLE bangumi (id INTEGER PRIMARY KEY)"))
         conn.execute(
             text(
@@ -699,8 +700,10 @@ class TestRunMigrations:
     def test_v26_downloader_id_existing_rows_follow_default(
         self, preexisting, monkeypatch
     ):
-        """v26：存量种子归属实例 default；番剧 / 电影 / 订阅为空（跟随默认实例）。
-        已有该列的表（如被 create_all 提前建出）跳过，其它表照常补列。"""
+        """v26: existing torrents belong to instance default; bangumi / movie /
+        subscriptions stay empty (follow the default instance). Tables that already have
+        the column (e.g. created early by create_all) are skipped; others still get it.
+        """
         engine = _make_v0_engine()
         with engine.begin() as conn:
             if preexisting:
@@ -730,8 +733,9 @@ class TestRunMigrations:
                 assert list(values) == [expected.get(table, "default")], table
 
     def test_v27_aria2_gid_existing_rows_scoped_to_default_instance(self, monkeypatch):
-        """v27：aria2_gid 主键加上实例 id，存量行归属 default，各列原样保留；
-        另一个实例可以有同一个 gid。"""
+        """v27: aria2_gid's primary key gains the instance id, existing rows belong to
+        default with all columns preserved; another instance may hold the same gid.
+        """
         engine = _make_v0_engine()
         _run_through_version(engine, 26, monkeypatch)
         with engine.begin() as conn:
@@ -939,7 +943,9 @@ class TestSearchKeywordEpisodeMigration:
     def test_strips_episode_from_search_subscription_once(
         self, monkeypatch, season_raw, url, expected
     ):
-        """旧版本搜索订阅关键词里的集号在启动时去掉一次，非搜索 URL 不变（#1138）。"""
+        """Episode numbers in search subscription keywords from old versions are removed
+        once at startup; non-search URLs are unchanged (#1138).
+        """
         from sqlmodel import Session
 
         from module.models import Bangumi, RSSItem
@@ -962,7 +968,7 @@ class TestSearchKeywordEpisodeMigration:
         run_migrations(engine)
         with engine.begin() as conn:
             assert get_schema_version(conn) == CURRENT_SCHEMA_VERSION
-            # 再跑一次不再改动
+            # running again changes nothing
             migration_module._strip_search_keyword_episodes(conn)
 
         with Session(engine) as session:

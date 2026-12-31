@@ -30,7 +30,7 @@ async def rss_engine(db_engine):
 
 
 # ---------------------------------------------------------------------------
-# 聚合订阅分析（refresh_rss 带 analyser，即 rss_tick）
+# Aggregate subscription analysis (refresh_rss with an analyser, i.e. rss_tick)
 # ---------------------------------------------------------------------------
 
 FEED_A = "https://mikanani.me/RSS/MyBangumi?token=a"
@@ -41,7 +41,9 @@ KNOWN_URL = "https://example.com/known.torrent"
 async def _tick_with_feeds(
     engine: RSSEngine, items: dict[str, list[Torrent]]
 ) -> AsyncMock:
-    """按订阅 URL 返回 items 跑一轮刷新，返回 HTTP 层 get_torrents 的替身。"""
+    """Run one refresh returning items by subscription URL; returns the HTTP-layer
+    get_torrents stand-in.
+    """
     client = AsyncMock()
     client.add_torrent = AsyncMock(return_value=AddResult.ADDED)
     get = AsyncMock(
@@ -61,7 +63,9 @@ async def _tick_with_feeds(
 
 class TestAggregateAnalysis:
     async def test_item_matched_for_same_feed_skips_matching(self, rss_engine):
-        """本订阅已匹配入库、番剧 rss_link 已含本订阅 URL 的种子不再匹配。"""
+        """Torrents already matched and stored for this subscription, on a bangumi whose
+        rss_link includes this URL, are not matched again.
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_A))
         await rss_engine.db.bangumi.add(
             make_bangumi(title_raw="Dungeon Meshi", filter="", rss_link=FEED_A)
@@ -91,8 +95,10 @@ class TestAggregateAnalysis:
         assert len(await rss_engine.db.bangumi.search_all()) == 1
 
     async def test_edited_feed_url_appends_to_rss_link(self, rss_engine):
-        """订阅改了 URL（rss_id 不变）：本订阅已匹配的种子仍要匹配，
-        把新 URL 追加到 rss_link，补下载才不会用过期链接（#1053）。"""
+        """The subscription changed URL (same rss_id): its previously matched torrents
+        must still match, appending the new URL to rss_link so backfill does not use the
+        stale link (#1053).
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_B))
         await rss_engine.db.bangumi.add(
             make_bangumi(title_raw="Mushoku Tensei", filter="", rss_link=FEED_A)
@@ -111,7 +117,9 @@ class TestAggregateAnalysis:
         assert bangumi.rss_link.split(",") == [FEED_A, FEED_B]
 
     async def test_orphan_for_same_feed_is_analysed_again(self, rss_engine):
-        """本订阅记录的未匹配种子（孤儿）每轮仍参与分析，新番能生成规则。"""
+        """Unmatched torrents recorded by this subscription (orphans) still enter
+        analysis every round, so new shows can create rules.
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_A))
         name = "[Sub] Dungeon Meshi - 01 [1080p].mkv"
         await rss_engine.db.torrent.add(
@@ -126,7 +134,9 @@ class TestAggregateAnalysis:
         assert [b.title_raw for b in rules] == ["Dungeon Meshi"]
 
     async def test_known_torrent_in_second_feed_appends_rss_link(self, rss_engine):
-        """其他订阅已知的种子出现在新聚合订阅里：仍把新订阅追加到 rss_link（#1053）。"""
+        """Torrents known to other subscriptions appearing in a new aggregate
+        subscription still append it to rss_link (#1053).
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_A))
         await rss_engine.db.rss.add(make_rss_item(url=FEED_B))
         await rss_engine.db.bangumi.add(
@@ -145,7 +155,9 @@ class TestAggregateAnalysis:
         assert bangumi.rss_link.split(",") == [FEED_A, FEED_B]
 
     async def test_each_feed_fetched_once_per_tick(self, rss_engine):
-        """聚合订阅不再单独请求：每轮每个订阅只有一次 HTTP GET。"""
+        """Aggregate subscriptions make no separate request: one HTTP GET per
+        subscription per round.
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_A))
         await rss_engine.db.rss.add(make_rss_item(url=FEED_B, aggregate=False))
         await rss_engine.db.bangumi.add(
@@ -388,7 +400,9 @@ class TestRefreshRss:
     async def test_track_orphans_off_skips_unmatched_persist(
         self, rss_engine, test_settings
     ):
-        """关闭 track_orphans 后未匹配种子不再入库；匹配的照常入库。"""
+        """With track_orphans off, unmatched torrents are no longer stored; matched ones
+        are.
+        """
         test_settings.bangumi_manage.track_orphans = False
         rss_item = make_rss_item(enabled=True)
         await rss_engine.db.rss.add(rss_item)
@@ -407,8 +421,9 @@ class TestRefreshRss:
             patch.object(
                 RSSEngine, "_get_torrents", new_callable=AsyncMock
             ) as mock_get,
-            # conftest 的 mock_settings 补丁的是 module.conf.settings，
-            # 不会重绑 engine 模块内的名字——必须补丁消费方模块
+            # conftest's mock_settings patches module.conf.settings and does not rebind
+            # the name
+            # inside the engine module -- the consumer module must be patched
             patch("module.rss.engine.settings", test_settings),
         ):
             mock_get.return_value = [matched, unmatched]
@@ -421,7 +436,9 @@ class TestRefreshRss:
         assert all_torrents[0].bangumi_id is not None
 
     async def test_track_orphans_on_persists_unmatched(self, rss_engine, test_settings):
-        """默认开启时行为不变：未匹配种子以 bangumi_id NULL 入库。"""
+        """Behaviour unchanged with the default on: unmatched torrents are stored with
+        bangumi_id NULL.
+        """
         rss_item = make_rss_item(enabled=True)
         await rss_engine.db.rss.add(rss_item)
         bangumi = make_bangumi(title_raw="Mushoku Tensei", filter="")
@@ -439,7 +456,8 @@ class TestRefreshRss:
             patch.object(
                 RSSEngine, "_get_torrents", new_callable=AsyncMock
             ) as mock_get,
-            # 同样补丁 engine 的 settings，避免开发机 config_dev.json 干扰
+            # also patch engine's settings to avoid interference from a dev machine's
+            # config_dev.json
             patch("module.rss.engine.settings", test_settings),
         ):
             mock_get.return_value = [matched, unmatched]
@@ -696,7 +714,9 @@ class TestRefreshRssRetry:
 
 class TestDownloadBangumi:
     async def test_success_persists_torrents_with_bangumi_id(self, rss_engine):
-        """成功下载后种子行必须关联 bangumi_id，否则会被记成孤儿。"""
+        """Torrent rows must link to bangumi_id after a successful download, or they are
+        recorded as orphans.
+        """
         bangumi = make_bangumi(
             official_title="Mushoku Tensei",
             rss_link="https://example.com/rss",
@@ -757,7 +777,9 @@ class TestDownloadBangumi:
         assert await rss_engine.db.torrent.search_all() == []
 
     async def test_skips_torrents_of_another_season(self, rss_engine):
-        """#1105: 搜索 RSS 同时返回第一季和第二季，第二季不能按第一季下载。"""
+        """#1105: the search RSS returns both season 1 and 2; season 2 must not be
+        downloaded as season 1.
+        """
         bangumi = make_bangumi(
             official_title="无职转生", rss_link="https://example.com/rss", filter=""
         )
@@ -958,7 +980,9 @@ class TestRefreshRssPerHostThrottle:
             assert item.connection_status == "healthy"
 
     async def test_dedup_error_marks_only_that_feed_failed(self, rss_engine):
-        """某订阅去重查库出错只把该订阅标为失败，其余订阅照常下载。"""
+        """A dedup query error in one subscription only marks that one failed; others
+        download as usual.
+        """
         await rss_engine.db.rss.add(make_rss_item(url=FEED_A, aggregate=False))
         await rss_engine.db.rss.add(make_rss_item(url=FEED_B, aggregate=False))
         await rss_engine.db.bangumi.add(
@@ -1529,7 +1553,9 @@ class TestPreferencePreload:
     async def test_downloaded_loaded_only_for_candidate_bangumi(
         self, rss_engine, name, expected_ids
     ):
-        """只为本批次有候选的偏好番剧加载已下载版本；没有候选时不查库。"""
+        """Load downloaded versions only for preferred bangumi with candidates in this
+        batch; no query without candidates.
+        """
         await rss_engine.db.rss.add(make_rss_item(aggregate=False))
         for title_raw, preferred_group in (
             ("Mushoku Tensei", "GroupA"),

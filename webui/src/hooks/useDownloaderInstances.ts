@@ -3,9 +3,9 @@ import type { DownloaderInstances } from '#/downloader';
 import { apiDownloader } from '@/api/downloader';
 
 /**
- * 下载器实例列表：规则 / 订阅的下载器选择与种子列表的实例标注。
- * 给出 ``open`` 时每次打开（变为 true）请求一次，否则组件创建时请求一次，
- * 设置页增删实例后无需刷新页面；失败时保持空列表，按单实例处理。
+ * Downloader instance list: downloader choice for rules / subscriptions and instance labels in the torrent list.
+ * With ``open``, fetch each time it opens (becomes true); otherwise fetch once on component creation,
+ * so adding/removing instances in settings needs no page reload; on failure keep an empty list, i.e. single instance.
  */
 export function useDownloaderInstances(open?: Ref<boolean>) {
   const data = ref<DownloaderInstances>({ default: '', instances: [] });

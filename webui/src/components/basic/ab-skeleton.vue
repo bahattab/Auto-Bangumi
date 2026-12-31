@@ -1,12 +1,12 @@
 <script lang="ts" setup>
-// 骨架屏（加载态用骨架，不在内容中放 spinner）。
-// preset 对应真实布局：lines（文本）/ row（列表行）/ card（卡片）。
+// Skeleton screen (use skeletons for loading states, no spinners inside content).
+// Presets mirror real layouts: lines (text) / row (list row) / card.
 const { preset = 'lines', count = 3 } = defineProps<{
   preset?: 'lines' | 'row' | 'card';
   count?: number;
 }>();
 
-// 行宽做点参差，避免整齐得像占位框
+// Vary the line widths slightly so it doesn't look like neat placeholder boxes
 const widths = ['62%', '88%', '40%', '75%', '55%'];
 </script>
 

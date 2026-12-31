@@ -1,4 +1,4 @@
-"""订阅提供商凭据仓储。读写以 TokenSet 为交换格式（extra 透明 JSON 编解码）。"""
+"""Subscription provider credential repo. Uses TokenSet (extra is JSON-coded)."""
 
 import json
 import logging

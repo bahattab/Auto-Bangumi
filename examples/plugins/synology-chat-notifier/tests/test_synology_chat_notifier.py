@@ -31,7 +31,7 @@ class TestChannel(NotifierContract):
         return channel(httpx2.Response(200, json={"success": True}))
 
     def create_failing(self):
-        # Chat 拒绝请求时仍返回 HTTP 200
+        # Chat still returns HTTP 200 when it rejects a request
         return channel(httpx2.Response(200, json={"success": False, "error": {}}))
 
 

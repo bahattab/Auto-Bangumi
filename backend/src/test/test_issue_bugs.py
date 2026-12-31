@@ -550,13 +550,14 @@ class TestIssue1005SearchOfficialTitle:
 
 
 # ---------------------------------------------------------------------------
-# Issue #1092: 字幕组未标记特别篇等字样时，无集数标题无法解析
+# Issue #1092: unmarked specials without an episode number cannot be parsed
 # https://github.com/EstrellaXD/Auto_Bangumi/issues/1092
 #
-# LoliHouse 发布的 TV 特别篇（如 ONE PIECE HEROINES）标题中没有集数也没有
-# 特别篇/剧场版标记。Preview 引擎的准入策略按 eps_collect 整理集接纳这类
-# 带发布证据的单发资源，但 classic 引擎的旧版兼容投影会整条拒绝，导致
-# 默认配置下订阅静默漏抓。
+# TV specials released by LoliHouse (e.g. ONE PIECE HEROINES) have neither an episode
+# number nor a special/movie marker in the title. The Preview engine admits such
+# single releases with release evidence as eps_collect collections, but the classic
+# engine's legacy-compatible projection rejects them entirely, so subscriptions
+# silently miss them under the default config.
 # ---------------------------------------------------------------------------
 
 

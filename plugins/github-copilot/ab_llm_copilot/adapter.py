@@ -1,15 +1,16 @@
-"""GitHub Copilot 订阅适配器（device flow → OpenAI 兼容端点）。
+"""GitHub Copilot subscription adapter (device flow -> OpenAI-compatible endpoint).
 
-⚠️ 自担风险：Copilot 内部端点仅供官方客户端使用，第三方调用可能违反
-GitHub 条款并触发滥用检测。低请求量降低但不消除风险。
+⚠️ Use at your own risk: Copilot's internal endpoint is for official clients only;
+third-party calls may violate GitHub's terms and trigger abuse detection. A low
+request volume reduces but does not remove the risk.
 
-流程（2026-07 核实）：
-1. device flow：POST github.com/login/device/code → 展示 user_code；
-   服务端轮询 login/oauth/access_token 换取长期 ``ghu_`` token。
-2. 每次调用前用 ``ghu_`` 换短命 Copilot token（~30min，主动刷新）：
-   GET api.github.com/copilot_internal/v2/token。
-3. 推理走 api.githubcopilot.com/chat/completions（OpenAI 兼容），
-   仿编辑器请求头。结构化输出用 tool-calling 兜底。
+Flow (verified 2026-07):
+1. Device flow: POST github.com/login/device/code -> show user_code; the server
+   polls login/oauth/access_token for a long-lived ``ghu_`` token.
+2. Before calls, exchange ``ghu_`` for a short-lived Copilot token (~30min,
+   proactively refreshed): GET api.github.com/copilot_internal/v2/token.
+3. Inference uses api.githubcopilot.com/chat/completions (OpenAI-compatible) with
+   editor-like headers. Structured output relies on tool-calling as a fallback.
 """
 
 import json
@@ -25,14 +26,15 @@ from module.parser.analyser.providers.base import (
 )
 from module.parser.analyser.providers.schema import DEFAULT_PROMPT, EPISODE_JSON_SCHEMA
 
-CLIENT_ID = "Iv1.b507a08c87ecfe98"  # VS Code Copilot 公开应用
+CLIENT_ID = "Iv1.b507a08c87ecfe98"  # Public VS Code Copilot application
 DEVICE_CODE_URL = "https://github.com/login/device/code"
 ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token"
 COPILOT_TOKEN_URL = "https://api.github.com/copilot_internal/v2/token"
 API_BASE = "https://api.githubcopilot.com"
 DEFAULT_MODEL = "gpt-4o"
 
-# 仿 VS Code Copilot 客户端的请求头（值会随版本漂移，保持可配置）。
+# Headers mimicking the VS Code Copilot client (values drift across versions; keep
+# them configurable).
 _EDITOR_HEADERS = {
     "Editor-Version": "vscode/1.95.0",
     "Editor-Plugin-Version": "copilot-chat/0.22.0",
@@ -63,7 +65,7 @@ class GithubCopilotAdapter(LLMProviderAdapter):
         super().__init__(ctx)
         self.model = ctx.model or DEFAULT_MODEL
         self._http_client = ctx.build_http_client(ctx.timeout)
-        # (copilot_token, expires_at) 短命缓存
+        # Short-lived cache of (copilot_token, expires_at)
         self._copilot_token: tuple[str, float] | None = None
 
     # ------------------------------------------------------------ device flow
@@ -76,7 +78,8 @@ class GithubCopilotAdapter(LLMProviderAdapter):
         )
         resp.raise_for_status()
         data = resp.json()
-        # device_code 是敏感态，藏进 state（服务端 pending 存储，不下发前端）
+        # device_code is sensitive, so it is kept in state (server-side pending
+        # storage, never sent to the frontend)
         state = json.dumps(
             {"device_code": data["device_code"], "interval": data.get("interval", 5)}
         )
@@ -89,7 +92,10 @@ class GithubCopilotAdapter(LLMProviderAdapter):
         )
 
     async def complete_auth(self, state: str, user_input: str = "") -> TokenSet:
-        """轮询一次 access_token 端点（服务端轮询循环每次调用一次本方法）。"""
+        """Poll the access_token endpoint once.
+
+        The server-side polling loop calls this method once per iteration.
+        """
         blob = json.loads(state)
         resp = await self._http_client.post(
             ACCESS_TOKEN_URL,
@@ -103,15 +109,16 @@ class GithubCopilotAdapter(LLMProviderAdapter):
         resp.raise_for_status()
         data = resp.json()
         if "access_token" not in data:
-            # authorization_pending / slow_down：告知调用方继续轮询
+            # authorization_pending / slow_down: tell the caller to keep polling
             raise AuthExpiredError(data.get("error", "authorization_pending"))
         return TokenSet(
-            access_token=data["access_token"],  # ghu_ 长期 token
+            access_token=data["access_token"],  # long-lived ghu_ token
             account_label="GitHub Copilot",
         )
 
     async def refresh(self, tokens: TokenSet) -> TokenSet:
-        # ghu_ token 本身长期有效；短命 Copilot token 在 _ensure_copilot_token 刷新
+        # The ghu_ token itself is long-lived; the short-lived Copilot token is
+        # refreshed in _ensure_copilot_token
         return tokens
 
     # ------------------------------------------------------------ inference

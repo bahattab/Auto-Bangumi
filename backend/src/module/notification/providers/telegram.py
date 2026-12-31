@@ -33,8 +33,9 @@ class TelegramProvider(NotificationProvider):
             "disable_notification": True,
         }
 
-        # 发图优先级：源 URL（Telegram 服务端拉图）→ 本地缓存 multipart 上传。
-        # 任一失败都降级发纯文本，通知内容不能因海报问题丢失（#1094）。
+        # Photo priority: source URL (Telegram fetches it) → multipart of local cache.
+        # Any failure falls back to plain text; a poster problem must not lose it
+        # (#1094).
         resp = None
         photo_url = await load_poster_url(notification.poster_path)
         if photo_url:
@@ -62,7 +63,7 @@ class TelegramProvider(NotificationProvider):
         """Test Telegram configuration by sending a test message."""
         data = {
             "chat_id": self.chat_id,
-            "text": "AutoBangumi 通知测试成功！\nNotification test successful!",
+            "text": "AutoBangumi: notification test successful!",
         }
         try:
             resp = await self.post_data(self.message_url, data)

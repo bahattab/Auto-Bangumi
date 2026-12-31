@@ -1,4 +1,4 @@
-/** 相对时间（刚刚 / N 分钟前 / N 小时前 / N 天前），一周以上显示日期 */
+/** Relative time (just now / N minutes ago / N hours ago / N days ago); shows the date beyond a week */
 export function relativeTime(
   t: (key: string, params?: Record<string, unknown>) => string,
   time: string | number,

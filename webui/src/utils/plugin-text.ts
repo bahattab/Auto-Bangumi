@@ -6,12 +6,12 @@ type Translate = (key: string) => string;
 type Plugin = Pick<PluginInfo, 'id' | 'source'>;
 
 /**
- * 内置插件的名称、描述与配置字段文案：清单和 config_model 里只有中文，前端在
- * `builtin_plugins.<id>` 下为它们各配一份翻译。没有收录的插件（第三方）原样显示
- * 后端给的文字。
+ * Names, descriptions and config field text of built-in plugins: the manifest and config_model have one language, so the
+ * frontend provides a translation for each under `builtin_plugins.<id>`. Plugins not listed (third-party) show
+ * the backend's text as is.
  */
 function root(plugin: Plugin): string | null {
-  // 按 id 查找会让同 id 的第三方插件借用内置插件的文案
+  // Looking up by id would let a third-party plugin with the same id borrow a built-in plugin's text
   return plugin.source === 'builtin'
     ? `builtin_plugins.${plugin.id.replaceAll('-', '_')}`
     : null;
@@ -37,7 +37,7 @@ export function pluginDescription(
   return pick(t, base && `${base}.description`, plugin.description);
 }
 
-/** 字段文案：`fields.<key>.title / description`，对象数组的子字段嵌套在父字段下 */
+/** Field text: `fields.<key>.title / description`; sub-fields of object arrays nest under the parent field */
 export function localizeFields(
   t: Translate,
   plugin: Plugin,
@@ -63,7 +63,7 @@ function localizeUnder(
   });
 }
 
-/** 后端 blocked 原因代码（如 not_enabled）的文案；其它错误原样显示 */
+/** Text for backend blocked reason codes (e.g. not_enabled); other errors are shown as is */
 export function pluginReason(t: Translate, error: string): string {
   return pick(t, `config.plugins_set.reason.${error}`, error);
 }

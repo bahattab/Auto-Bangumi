@@ -8,8 +8,10 @@ export interface AbSplitOption {
   value: string;
 }
 
-// 分体按钮：主区执行当前选项，箭头打开选项菜单（替代旧 ab-button-multi）。
-// 选中项通过 v-model:value 受控，不再内部私藏状态。
+// Split button: the main area runs the current option, the arrow opens the option menu
+// (replaces the old ab-button-multi).
+// The selected item is controlled via v-model:value; no private internal state any
+// more.
 const {
   loading = false,
   disabled = false,
@@ -137,7 +139,8 @@ function onMainClick() {
 .ab-split-arrow {
   width: 30px;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  border-left: 1px solid color-mix(in srgb, var(--color-white) 28%, transparent);
+  border-inline-start: 1px solid
+    color-mix(in srgb, var(--color-white) 28%, transparent);
 }
 
 .ab-split-spin {

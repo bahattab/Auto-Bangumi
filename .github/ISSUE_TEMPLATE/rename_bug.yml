@@ -1,28 +1,28 @@
-name: 重命名错误
+name: Rename bug
 description: Report parser bug
-title: "[重命名错误]"
+title: "[Rename Bug]"
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        描述问题前，请先更新到最新版本。
-        最新版本: [version](https://img.shields.io/docker/v/estrellaxd/auto_bangumi)
-        本模板仅限于重命名错误。目前 AB 并不能重命名合集，或者以文件夹形式下载的番剧，如果出现类似错误请等待版本更新！
+        Before describing the problem, please update to the latest version.
+        Latest version: [version](https://img.shields.io/docker/v/estrellaxd/auto_bangumi)
+        This template is only for rename errors. AB cannot yet rename collections or anime downloaded as folders; if you see such errors, please wait for a version update!
   - type: input
     id: version
     attributes:
-      label: 当前程序版本
-      description: 遇到问题时程序所在的版本号
+      label: Current program version
+      description: The version running when the problem occurred
     validations:
       required: true
   - type: dropdown
     id: language
     attributes:
-      label: 重命名设置
-      description: 你是用那重命名设置出现问题
+      label: Rename setting
+      description: Which rename setting were you using when the problem occurred
       options:
-        - 默认：pn
+        - "Default: pn"
         - normal
         - advance
     validations:
@@ -30,27 +30,27 @@ body:
   - type: input
     id: RawName
     attributes:
-      label: 种子名称
-      description: 原本种子的名称
+      label: Torrent name
+      description: The original name of the torrent
     validations:
       required: true
   - type: input
     id: path
     attributes:
-      label: 文件路径
-      description: 种子所在的目录，请以 AB 创建的文件夹为例子，如：`/Lycoris Recoil/Season 1/`，如果没有创建类似的文件夹请参考 [FAQ]() 中的排错指南。
+      label: File path
+      description: "The directory of the torrent, using a folder created by AB as the example, e.g. `/Lycoris Recoil/Season 1/`. If no such folder was created, see the troubleshooting guide in the [FAQ]()."
     validations:
       required: true
   - type: input
     id: ErrorName
     attributes:
-      label: 错误命名
-      description: 重命名错误的名称
+      label: Wrong name
+      description: The name produced by the wrong rename
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: 发生问题时系统日志
-      description: 如果有条件，请打开 Debug 模式复制针对错误命名的日志。
+      label: System log when the problem occurred
+      description: If possible, enable Debug mode and copy the log for the wrong naming.
       render: shell

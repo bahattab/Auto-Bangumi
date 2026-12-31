@@ -22,7 +22,7 @@ class BarkProvider(NotificationProvider):
         self.device_key = config.device_key
         server_url = config.server_url or self.DEFAULT_SERVER
         self.notification_url = f"{server_url.rstrip('/')}/push"
-        # 可选推送参数：只发送已设置的项，旧配置的请求体不变
+        # Optional push params: only set ones are sent; old configs' requests unchanged
         self.options = {
             "sound": config.sound,
             "group": config.group,
@@ -38,7 +38,7 @@ class BarkProvider(NotificationProvider):
             "device_key": self.device_key,
         }
         data.update({k: v for k, v in self.options.items() if v})
-        # 配置的图标优先，其次是调用方给的（单集通知的海报）
+        # The configured icon wins, then the caller's (episode notification poster)
         if self.icon or icon:
             data["icon"] = self.icon or icon
         return data
@@ -55,9 +55,7 @@ class BarkProvider(NotificationProvider):
 
     async def test(self) -> tuple[bool, str]:
         """Test Bark configuration by sending a test notification."""
-        data = self._payload(
-            "AutoBangumi", "通知测试成功！\nNotification test successful!"
-        )
+        data = self._payload("AutoBangumi", "Notification test successful!")
         try:
             resp = await self._post_json(self.notification_url, data)
             if resp.status_code == 200:

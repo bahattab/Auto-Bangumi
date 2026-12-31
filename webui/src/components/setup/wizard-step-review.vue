@@ -162,7 +162,7 @@ function maskPassword(pwd: string): string {
 .review-item {
   display: flex;
   justify-content: space-between;
-  // 长值换行时标签对齐值的首行
+  // When a long value wraps, the label aligns with the value's first line
   align-items: baseline;
   gap: 12px;
   padding: 4px 0;
@@ -184,8 +184,9 @@ function maskPassword(pwd: string): string {
   color: var(--color-text);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  text-align: right;
-  // 提交前要能看到完整地址，长值换行而不截断
+  text-align: end;
+  // The full address must be visible before submitting, so long values wrap instead of
+  // truncating
   overflow-wrap: anywhere;
 }
 

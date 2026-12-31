@@ -1,4 +1,5 @@
-"""按渠道 ``type`` 从扩展注册表构造通知渠道（内置与插件统一入口）。"""
+"""Build notification providers by ``type`` from the extension registry (single
+entry for built-ins and plugins)."""
 
 from typing import TYPE_CHECKING
 
@@ -14,9 +15,10 @@ if TYPE_CHECKING:
 
 
 class PluginNotifier(NotificationProvider):
-    """把插件的 :class:`ab_sdk.notify.Notifier` 适配为宿主的渠道接口。
+    """Adapt a plugin :class:`ab_sdk.notify.Notifier` to the host provider interface.
 
-    模板渲染与海报地址仍由宿主负责，插件拿到的是渲染好的消息。
+    The host still handles template rendering and the poster URL; the plugin gets the
+    rendered message.
     """
 
     def __init__(self, config: ProviderConfig, notifier: Notifier) -> None:
@@ -46,19 +48,21 @@ class PluginNotifier(NotificationProvider):
 
 
 def build_provider(config: ProviderConfig) -> NotificationProvider | None:
-    """构造渠道实例；``type`` 未登记时返回 None。"""
-    # 先按原样匹配（插件 id 可含大写），再按小写兼容内置渠道的旧配置
+    """Construct a provider instance; None if ``type`` isn't registered."""
+    # Match as-is first (plugin ids may have capitals), then lowercased for old
+    # built-in provider configs
     entries = get_registry().providers(points.NOTIFIER)
     entry = entries.get(config.type) or entries.get(config.type.lower())
     if entry is None:
         return None
     impl = entry.factory()
     if entry.plugin_id == CORE:
-        # 内置渠道：impl 是 NotificationProvider 子类，直接接收整条配置
+        # Built-in: impl is a NotificationProvider subclass taking the whole config
         return impl(config)
-    # extra = 未知字段 + 已填写的已声明字段（group、icon 等同时是 Bark 的字段，
-    # 声明后不在 model_extra 里）；type/enabled/template 由宿主处理，不放进去。
-    # 已声明字段按别名取同名属性（token、url 等），与内置渠道一样展开 $VAR
+    # extra = unknown fields + declared fields that were filled in (group, icon etc.
+    # are also Bark fields, so not in model_extra once declared); type/enabled/
+    # template are handled by the host and left out.
+    # Declared fields are read by alias (token, url...), expanding $VAR like built-ins
     unknown = config.model_extra or {}
     declared = config.model_dump(
         by_alias=True,

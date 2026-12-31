@@ -90,7 +90,7 @@ def make_passkey(**overrides) -> Passkey:
 
 
 class SingleClientPool(DownloaderPool):
-    """所有实例都返回同一个（模拟）客户端的下载器池。"""
+    """A downloader pool where every instance returns the same (mock) client."""
 
     def __init__(self, client) -> None:
         super().__init__()

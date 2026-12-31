@@ -40,7 +40,8 @@ class Checker:
 
     @staticmethod
     def check_version() -> semver.Version | None:
-        """返回上一次运行的版本；数据过旧时抛 UnsupportedUpgradeError。"""
+        """Return the previous version; raise UnsupportedUpgradeError if data is too
+        old."""
         return version_check()
 
     @staticmethod
@@ -50,11 +51,11 @@ class Checker:
 
     @staticmethod
     async def check_downloader_detail() -> tuple[bool, str | None]:
-        """下载器可达性检查，附失败原因。
+        """Downloader reachability check with the failure reason.
 
-        返回 ``(ok, reason)``；reason 取值 unreachable | credentials | banned，
-        成功时为 None。上层（启动等待循环）据此区分「等它启动」和「密码错误，
-        等也没用」两类故障。
+        Returns ``(ok, reason)``; reason is unreachable | credentials | banned, None on
+        success. The startup wait loop uses it to tell "wait for it to start" from
+        "wrong password, waiting is useless".
         """
         from module.downloader import DownloadClient
 
@@ -66,8 +67,8 @@ class Checker:
         # Delegate to the concrete client's own auth/capabilities instead of
         # grepping the downloader's homepage HTML (which only ever matches
         # qBittorrent, so aria2 and future backends could never pass).
-        # DownloadClient() 的构造本身可能抛（下载器类型无法识别），必须一并
-        # 纳入 try——否则一个配置错误会击穿启动等待循环。
+        # Constructing DownloadClient() itself can raise (unrecognized downloader
+        # type), so keep it inside try, or one config error breaks the startup wait.
         client = None
         try:
             client = DownloadClient()

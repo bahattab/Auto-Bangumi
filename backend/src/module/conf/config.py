@@ -13,17 +13,18 @@ from .const import ENV_TO_ATTR
 logger = logging.getLogger(__name__)
 CONFIG_ROOT = Path("config")
 
-# 与 api/config.py 的掩码约定保持一致（此处不 import，避免 conf ← api 循环）
+# Same masking convention as api/config.py (not imported: conf ← api would be a cycle)
 _MASK_SENTINEL = "********"
 _SENSITIVE_KEYS = ("password", "api_key", "token", "secret")
 
 
 def _scrub_corrupted_masks(config: dict, path: str = "") -> None:
-    """把字面写入配置的掩码哨兵按空值清洗。
+    """Replace mask sentinels that were written literally into the config by "".
 
-    3.2.3/3.2.4 的配置接口只掩码不恢复，期间保存过配置的用户把 ``********``
-    字面写进了密码/密钥字段（代理/下载器认证因此失败）。原值已不可恢复，
-    置空并告警，提示用户重新输入。
+    The config API of 3.2.3/3.2.4 masked secrets without restoring them, so users who
+    saved their config then wrote ``********`` into password/key fields (and proxy or
+    downloader authentication failed). The original value is lost: clear the field and
+    log a warning that asks the user to enter it again.
     """
     for k, v in config.items():
         key_path = f"{path}.{k}" if path else k
@@ -49,10 +50,11 @@ except ImportError:
     logger.info("Can't find version info, use DEV_VERSION instead")
     VERSION = "DEV_VERSION"
 
-# 镜像构建期写入的基线版本（见 Dockerfile 的 `RUN echo ... > /app/IMAGE_VERSION`）。
-# 覆盖层（在线自动更新）应用后，运行版本 VERSION 会变成覆盖层版本，而
-# IMAGE_VERSION 始终保持镜像自带的基线版本——用于判断“镜像 vs 覆盖层”谁更新，
-# 以及在线更新的 min_image_version 兼容性检查。仓库/开发环境无此文件时回退到 VERSION。
+# Base version written when the image is built (`RUN echo ... > /app/IMAGE_VERSION` in
+# the Dockerfile). Once an overlay (in-app update) is applied, VERSION is the overlay's
+# version while IMAGE_VERSION stays that of the image. It tells whether the image or the
+# overlay is newer and serves the min_image_version check of in-app updates. Without the
+# file (repository, development) it falls back to VERSION.
 IMAGE_VERSION_PATH = Path("/app/IMAGE_VERSION")
 try:
     IMAGE_VERSION = IMAGE_VERSION_PATH.read_text(encoding="utf-8").strip() or VERSION
@@ -79,7 +81,7 @@ class Settings(Config):
     def __init__(self):
         super().__init__()
         if CONFIG_PATH.exists():
-            # 必须先于 load / save：否则 3.3 的下载器等字段会被当作未知字段丢弃
+            # Before load / save, or 3.3 fields such as the downloader are dropped as unknown
             migrate_v3_config(CONFIG_PATH)
             self.load()
             self.save()
@@ -93,12 +95,12 @@ class Settings(Config):
         config = self._migrate_old_config(config)
         config_obj = Config.model_validate(config)
         self.__dict__.update(config_obj.__dict__)
-        # 每次 reload/重启都会触发 load，INFO 级别会在日志里反复刷屏
+        # Every reload/restart calls load: INFO would flood the log
         logger.debug("Config loaded")
 
     @staticmethod
     def _migrate_old_config(config: dict) -> dict:
-        """清洗字面写入的掩码哨兵（3.3 → 4.0 的字段迁移见 ``module.update.v4``）。"""
+        """Clean literal mask sentinels (``module.update.v4`` does the 3.3 → 4.0 fields)."""
         _scrub_corrupted_masks(config)
 
         return config
@@ -131,8 +133,9 @@ class Settings(Config):
                     else:
                         attr_name = attr[0] if isinstance(attr, tuple) else attr
                         section[attr_name] = self.__val_from_env(env, attr)
-        # ENV_TO_ATTR 按 3.3 的位置写入（AB_DOWNLOADER_* → downloader、
-        # AB_METHOD → bangumi_manage），再由迁移器移到默认下载器实例与 slots
+        # ENV_TO_ATTR writes to the 3.3 locations (AB_DOWNLOADER_* → downloader,
+        # AB_METHOD → bangumi_manage); the migrator then moves them to the default
+        # downloader instance and the slots
         migrate_v3_dict(config_dict)
         config_obj = Config.model_validate(config_dict)
         self.__dict__.update(config_obj.__dict__)

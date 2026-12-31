@@ -28,6 +28,7 @@ router.beforeEach(async (to) => {
     try {
       const status = await apiSetup.getStatus();
       needSetup = status.need_setup;
+      if (needSetup) useSetupStore().applyDefaults(status);
       setupChecked = true;
     } catch {
       // If check fails, retry on next navigation

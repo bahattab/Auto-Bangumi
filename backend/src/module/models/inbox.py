@@ -1,8 +1,9 @@
-"""站内通知（通知中心）消息模型。
+"""In-app notification (notification center) message model.
 
-一行 = 一条通知。``kind`` + JSON ``payload`` 供前端按语言渲染文案，
-``title``/``body`` 为 ``describe()`` 生成的中文兜底文案（未知 kind 时直接展示）。
-时间戳沿用 RSSItem 的约定：UTC ISO-8601 字符串（字典序即时间序）。
+One row = one notification. ``kind`` + JSON ``payload`` let the frontend render
+localized text; ``title``/``body`` hold the English fallback from ``describe()``
+(shown as-is for unknown kinds).
+Timestamps follow RSSItem: UTC ISO-8601 strings (lexical order = time order).
 """
 
 from datetime import UTC, datetime
@@ -20,9 +21,9 @@ class InboxMessage(SQLModel, table=True):
     severity: str = Field(default="info")  # info | warning | error
     title: str = Field(default="")
     body: str = Field(default="")
-    payload: str | None = Field(default=None)  # JSON 字符串
+    payload: str | None = Field(default=None)  # JSON string
     dedup_key: str | None = Field(default=None, index=True)
     read: bool = Field(default=False, index=True)
-    count: int = Field(default=1)  # 合并计数（同 dedup_key 未读重复出现的次数）
+    count: int = Field(default=1)  # Merge count (unread repeats of same dedup_key)
     created_at: str = Field(default_factory=utcnow_iso)
     updated_at: str = Field(default_factory=utcnow_iso)

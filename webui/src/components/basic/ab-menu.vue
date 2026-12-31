@@ -13,13 +13,16 @@ export interface AbMenuItem {
   handler?: () => void | Promise<void>;
 }
 
-// 下拉菜单：naive-ui NDropdown 负责定位与键盘导航（方向键/回车/Esc）；
-// 触发器放在 #trigger 插槽。NDropdown 不输出 aria，也不移动焦点：这里补上
-// menu/menuitem 角色、触发器的 aria-haspopup/aria-expanded，打开时把焦点
-// 移到菜单容器，并用 aria-activedescendant 指向高亮项，读屏才能读出当前项。
+// Dropdown menu: naive-ui NDropdown handles positioning and keyboard navigation
+// (arrows/Enter/Esc);
+// the trigger goes in the #trigger slot. NDropdown emits no aria and doesn't move
+// focus, so this adds
+// the menu/menuitem roles and the trigger's aria-haspopup/aria-expanded, moves focus
+// to the menu container on open, and points aria-activedescendant at the highlighted
+// item so screen readers can announce it.
 const { items, align = 'left' } = defineProps<{
   items: AbMenuItem[];
-  /** 菜单相对触发器的对齐边 */
+  /** Which edge of the menu aligns with the trigger */
   align?: 'left' | 'right';
 }>();
 
@@ -53,7 +56,8 @@ function Trigger() {
   });
 }
 
-// NDropdown 不暴露高亮项，只能从它的 --pending 类读出
+// NDropdown doesn't expose the highlighted item; it can only be read from its --pending
+// class
 let observer: MutationObserver | undefined;
 let opener: HTMLElement | null = null;
 
@@ -62,7 +66,8 @@ watch(open, async (isOpen) => {
   activeId.value = undefined;
   const list = document.getElementById(listId);
   if (!isOpen) {
-    // 焦点留在正在关闭的菜单里或已丢到 body 时，还给触发器
+    // If focus is still in the closing menu or has fallen to body, return it to the
+    // trigger
     const focused = document.activeElement;
     if (focused === document.body || list?.contains(focused)) opener?.focus();
     return;
@@ -115,8 +120,10 @@ function onSelect(key: string | number) {
   </NDropdown>
 </template>
 
-<!-- 不加 scoped：菜单项由 NDropdown 渲染并传送到 body，scoped 选择器命中不了。
-     改写 naive-ui 的颜色变量，悬停态也保持危险色。 -->
+<!-- Not scoped: menu items are rendered and teleported to body by NDropdown, so scoped
+     selectors can't reach them.
+     Override naive-ui's color variables so the hover state also stays in the danger
+     color. -->
 <style lang="scss">
 .ab-menu-item--danger {
   --n-option-text-color: var(--color-danger);
@@ -127,12 +134,13 @@ function onSelect(key: string | number) {
 .ab-menu-list {
   min-width: 180px;
 
-  // 焦点在容器上只为 aria-activedescendant，高亮项已经标出当前项
+  // Focus is on the container only for aria-activedescendant; the highlighted item
+  // already marks the current one
   &:focus {
     outline: none;
   }
 
-  // 触屏放大命中区域，与旧菜单一致
+  // Enlarge the hit area on touch, matching the old menu
   @include forTouch {
     .n-dropdown-option-body {
       --n-option-height: var(--touch-target);

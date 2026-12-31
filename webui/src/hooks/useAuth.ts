@@ -37,7 +37,7 @@ export const useAuth = createSharedComposable(() => {
   function login() {
     if (!formVerify()) return Promise.resolve();
 
-    // 返回 promise：登录页据此维持 loading 状态、等待跳转完成
+    // Return the promise: the login page keeps its loading state until navigation finishes
     return apiAuth
       .login(user.username, user.password)
       .then(() => {
@@ -58,8 +58,8 @@ export const useAuth = createSharedComposable(() => {
     onSuccess() {
       clearUser();
       isLoggedIn.value = false;
-      // 主动登出后登录页不要自动弹 passkey——反射式的指纹确认会把
-      // 用户直接又登回去；只压制紧接着的这一次
+      // After an explicit logout, the login page must not auto-prompt passkey: a reflexive fingerprint
+      // confirmation would log the user straight back in; suppress only the very next time
       sessionStorage.setItem('suppressPasskeyAutoPrompt', '1');
       router.replace({ name: 'Login' });
     },

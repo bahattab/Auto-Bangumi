@@ -6,14 +6,14 @@ import {
   watchPluginErrors,
 } from '../plugin-loader';
 
-// happy-dom 默认的 about:blank 不能作为 URL 的 base
+// happy-dom's default about:blank cannot be a URL base
 beforeAll(() => {
   (window as any).happyDOM.setURL('http://ab.local/');
 });
 
 let counter = 0;
 
-/** 每个用例用独立的插件 id，避免模块缓存互相影响 */
+/** Each case uses its own plugin id so the module caches do not affect each other */
 function makeSlot(): PluginUiSlot {
   counter += 1;
   return {
@@ -70,21 +70,21 @@ describe('loadPluginElement', () => {
   });
 });
 
-/** 让 define 调用的调用栈带上插件脚本地址，模拟插件模块顶层代码 */
+/** Make the define call's stack include the plugin script URL, simulating plugin module top-level code */
 function defineFrom(pluginId: string, name: string, guarded = false) {
   const body = `
     if (!${guarded} || !customElements.get(name)) {
       customElements.define(name, class extends HTMLElement {});
     }
     //# sourceURL=http://ab.local/api/v1/plugins/${pluginId}/web/index.js`;
-  // oxlint-disable-next-line no-new-func -- 模拟插件脚本在全局作用域执行
+  // oxlint-disable-next-line no-new-func -- simulate a plugin script running in global scope
   new Function('name', body)(name);
 }
 
 describe('element ownership', () => {
   it('should reject an element that another plugin defined first', async () => {
     const slot = makeSlot();
-    // 别的插件抢先定义了本插件声明的元素名，本插件自己的 define 被守卫跳过
+    // Another plugin defined this plugin's declared element name first, so this plugin's own define is skipped by its guard
     const importer = async () => {
       defineFrom('squatter', slot.element);
       defineFrom(slot.plugin_id, slot.element, true);

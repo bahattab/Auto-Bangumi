@@ -5,7 +5,8 @@ import type { SelectOption } from 'naive-ui';
 import { abFieldInjectionKey } from './ab-field.vue';
 import type { SelectItem } from '#/components';
 
-// NSelect 的统一封装：选项归一化 + ab-field aria 接线在这里定一次。
+// Unified NSelect wrapper: option normalization + ab-field aria wiring are defined once
+// here.
 const {
   items,
   options,
@@ -13,9 +14,9 @@ const {
   disabled = false,
   error = false,
 } = defineProps<{
-  /** 允许 string 或 {label?, value} 混合（旧 ab-setting 的格式） */
+  /** Accepts a mix of string and {label?, value} (the old ab-setting format) */
   items?: Array<SelectItem | string>;
-  /** 已是 naive 格式时直接传 options */
+  /** Pass options directly when already in naive format */
   options?: SelectOption[];
   placeholder?: string;
   disabled?: boolean;
@@ -67,7 +68,8 @@ function optionNodeProps() {
 .ab-select {
   max-width: 100%;
 
-  // 触屏与 ab-input、ab-button 同为 44px 命中区（naive 把 --n-height 写在行内样式上）
+  // Same 44px hit area as ab-input and ab-button on touch (naive writes --n-height as
+  // an inline style)
   @include forTouch {
     :deep(.n-base-selection) {
       --n-height: var(--touch-target) !important;

@@ -1,12 +1,17 @@
-"""LLM 提供商注册表：内置适配器 + base_url 预设 + 已安装插件 + 扩展插件的统一入口。
+"""LLM provider registry: single entry for built-in adapters, base_url presets,
+installed plugins and extension plugins.
 
-扩展插件指通过 ``ab_sdk`` 以 ``points.LLM_PROVIDER`` 登记的适配器（随插件启停，
-不缓存）；已安装插件指旧的签名 LLM 插件目录（config/plugins/<id>/<版本>/）。
+Extension plugins are adapters registered through ``ab_sdk`` as
+``points.LLM_PROVIDER`` (follow plugin enable/disable,
+not cached); installed plugins are the old signed LLM plugin directories
+(config/plugins/<id>/<version>/).
 
-- ``list_infos()`` 只读静态描述（内置/预设直接读 info；插件读 manifest，
-  首次不触发插件 Python 导入）；
-- ``resolve()`` 返回适配器类，插件在首次 resolve 时才 import（懒加载）；
-- ``invalidate()`` 在安装/卸载/升级后丢弃插件缓存。
+- ``list_infos()`` reads only static descriptions (built-ins/presets: info;
+plugins: manifest,
+  so the first call imports no plugin Python);
+- ``resolve()`` returns the adapter class; plugins are imported on first resolve
+(lazy loading);
+- ``invalidate()`` drops the plugin cache after install/uninstall/upgrade.
 """
 
 import json
@@ -24,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 class ProviderRegistry:
     def __init__(self, plugins_root: Path | None = None) -> None:
-        # 延迟到实际使用时再解析默认值，避免 import 期触达文件系统
+        # Resolve the default only when used, to avoid touching the filesystem at import
         self._plugins_root = plugins_root
         self._plugin_cache: dict[str, type[LLMProviderAdapter]] = {}
 
@@ -35,7 +40,8 @@ class ProviderRegistry:
         return Path("config") / "plugins"
 
     def _installed_manifests(self) -> dict[str, tuple[Path, dict]]:
-        """扫描已安装插件目录，返回 {id: (版本目录, manifest)}，不导入代码。"""
+        """Scan installed plugin dirs, return {id: (version dir, manifest)}; no code
+        import."""
         result: dict[str, tuple[Path, dict]] = {}
         root = self.plugins_root
         if not root.exists():
@@ -49,7 +55,8 @@ class ProviderRegistry:
             try:
                 version = json.loads(pointer.read_text(encoding="utf-8"))["version"]
                 version_dir = plugin_dir / version
-                # 通用插件（plugin.toml）与 LLM 插件共用此目录布局，不属于这里
+                # Generic plugins (plugin.toml) share this layout with LLM plugins; not
+                # ours
                 if (version_dir / "plugin.toml").exists():
                     continue
                 manifest = json.loads(
@@ -62,7 +69,7 @@ class ProviderRegistry:
         return result
 
     def list_infos(self) -> list[ProviderInfo]:
-        """列出全部可用提供商的静态描述（内置 → 预设 → 已安装插件）。"""
+        """List static info of all providers (built-in → preset → installed plugins)."""
         infos = [cls.info for cls in (*BUILTIN.values(), *PRESET_ADAPTERS.values())]
         for plugin_id, (_, manifest) in self._installed_manifests().items():
             infos.append(
@@ -86,7 +93,7 @@ class ProviderRegistry:
 
     @staticmethod
     def _extension_adapters() -> dict[str, type[LLMProviderAdapter]]:
-        """插件以 points.LLM_PROVIDER 登记的适配器类，按 id 索引。"""
+        """Adapter classes plugins registered as points.LLM_PROVIDER, indexed by id."""
         from module.plugin.host import provider_impls
 
         result: dict[str, type[LLMProviderAdapter]] = {}
@@ -108,7 +115,7 @@ class ProviderRegistry:
         return result
 
     def resolve(self, provider_id: str) -> type[LLMProviderAdapter]:
-        """按 id 解析适配器类；未知 id 抛 ValueError。"""
+        """Resolve the adapter class by id; ValueError for unknown ids."""
         adapter_cls = BUILTIN.get(provider_id) or PRESET_ADAPTERS.get(provider_id)
         if adapter_cls is not None:
             return adapter_cls
@@ -128,7 +135,7 @@ class ProviderRegistry:
         raise ValueError(f"Unsupported LLM provider: {provider_id}")
 
     def invalidate(self, provider_id: str | None = None) -> None:
-        """插件安装/卸载后失效缓存。"""
+        """Invalidate the cache after plugin install/uninstall."""
         if provider_id is None:
             self._plugin_cache.clear()
         else:

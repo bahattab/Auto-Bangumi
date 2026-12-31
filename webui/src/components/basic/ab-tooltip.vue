@@ -2,7 +2,8 @@
 import { useMediaQuery } from '@vueuse/core';
 import { NTooltip } from 'naive-ui';
 
-// NTooltip 的统一封装：延迟、触屏回退（点击触发）与样式只在这里定一次。
+// Unified NTooltip wrapper: delay, touch fallback (click trigger) and styles are
+// defined only here.
 const {
   content = '',
   placement = 'top',
@@ -21,7 +22,7 @@ const {
   delay?: number;
 }>();
 
-// 触屏无法悬停：改为点击触发
+// Touch devices can't hover: trigger on click instead
 const isTouch = useMediaQuery('(hover: none) and (pointer: coarse)');
 </script>
 

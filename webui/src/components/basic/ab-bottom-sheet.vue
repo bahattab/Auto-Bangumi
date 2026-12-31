@@ -12,8 +12,10 @@ import { X } from '@lucide/vue';
 import { NDrawer } from 'naive-ui';
 import AbIconButton from './ab-icon-button.vue';
 
-// 底部抽屉：naive-ui NDrawer 提供焦点陷阱、Esc/遮罩关闭与 role="dialog"；
-// NDrawer 本身只当透明外壳，可见面板与拖拽/键盘位移都在内层 div 上。
+// Bottom sheet: naive-ui NDrawer provides the focus trap, Esc/mask closing and
+// role="dialog";
+// NDrawer itself is only a transparent shell; the visible panel and drag/keyboard
+// offsets live on the inner div.
 const {
   title,
   closeable = true,
@@ -65,7 +67,7 @@ watch(
     viewport.addEventListener('resize', handleViewportResize);
     viewport.addEventListener('scroll', handleViewportResize);
     handleViewportResize();
-    // 下次触发或卸载时撤掉监听
+    // Removed on the next trigger or on unmount
     onWatcherCleanup(() => {
       viewport.removeEventListener('resize', handleViewportResize);
       viewport.removeEventListener('scroll', handleViewportResize);
@@ -132,8 +134,10 @@ function close() {
     @after-enter="panelRef?.focus({ preventScroll: true })"
     @update:show="(value: boolean) => value || close()"
   >
-    <!-- 焦点给面板本身（与 headlessui 一致不聚焦输入框）：NDrawer 默认聚焦
-         第一个输入框，手机上一打开就会弹出键盘 -->
+    <!-- Focus the panel itself (like headlessui, don't focus an input): NDrawer focuses
+         the
+         first input by default, which pops up the keyboard as soon as it opens on a
+         phone -->
     <div
       ref="panel"
       tabindex="-1"
@@ -251,7 +255,7 @@ function close() {
   }
 
   &__close {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   &__content {
@@ -278,8 +282,9 @@ function close() {
 }
 </style>
 
-<!-- 不加 scoped：NDrawer 把 class 合并到传送到 body 的 .n-drawer 上，
-     scoped 选择器命中不了。外壳透明且不接收点击，两侧点击落到遮罩上。 -->
+<!-- Not scoped: NDrawer merges the class onto the .n-drawer teleported to body, which
+     scoped selectors can't reach. The shell is transparent and ignores clicks, so
+     clicks on either side fall through to the mask. -->
 <style lang="scss">
 .ab-bottom-sheet.n-drawer {
   background: none;
@@ -287,9 +292,11 @@ function close() {
   pointer-events: none;
 }
 
-// 自定义 ::-webkit-scrollbar 让 WebKit 用常规滚动条，固定容器的包含块会扣掉
-// 滚动条宽度（html 已 overflow: hidden 也一样），全屏面板（100dvh）就被顶出视口。
-// 容器按视口尺寸铺满，与面板一致
+// A custom ::-webkit-scrollbar makes WebKit use classic scrollbars, and the containing
+// block of fixed containers then
+// loses the scrollbar width (even with overflow: hidden on html), pushing a full-screen
+// panel (100dvh) out of the viewport.
+// So the container fills the viewport dimensions, matching the panel
 .n-drawer-container:has(.ab-bottom-sheet) {
   width: 100vw;
   height: 100vh;

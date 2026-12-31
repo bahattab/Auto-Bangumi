@@ -30,7 +30,7 @@ export interface BangumiRule {
   preferred_group: string | null;
   preferred_resolution: string | null;
   episode_type: 'episode' | 'movie' | 'special';
-  /** 下载器实例 id；null 为默认实例 */
+  /** Downloader instance id; null is the default instance */
   downloader_id: string | null;
 }
 

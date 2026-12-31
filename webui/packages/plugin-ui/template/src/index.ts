@@ -1,14 +1,16 @@
 import type { AbPluginElement } from '@autobangumi/plugin-ui';
 import tokens from '@autobangumi/plugin-ui/tokens.css?inline';
 
-// 元素名须与清单 [[plugin.ui]] 的 element 一致，并以 ab-plugin- 开头
+// The element name must match element in the [[plugin.ui]] manifest section and
+// start with ab-plugin-
 const ELEMENT = 'ab-plugin-example';
 
 class ExampleElement
   extends HTMLElement
   implements AbPluginElement<'settings.section'>
 {
-  // 宿主在插入文档前设置；用 declare 不生成类字段，否则构造时会被重置为 undefined
+  // Set by the host before insertion into the document; declare emits no class
+  // field, which would otherwise reset them to undefined on construction
   declare host: AbPluginElement['host'];
   declare context: AbPluginElement<'settings.section'>['context'];
 
@@ -35,7 +37,7 @@ class ExampleElement
       : 'Call plugin route';
     button.addEventListener('click', async () => {
       try {
-        // 相对路径 → /api/v1/plugins/<plugin_id>/ping
+        // Relative path -> /api/v1/plugins/<plugin_id>/ping
         await this.host.api.get('ping');
         this.host.toast('OK');
       } catch (e) {

@@ -1,4 +1,6 @@
-"""P2 扩展点：下载器、通知渠道、LLM、搜索站点、定时任务与插件管理 API。"""
+"""P2 extension points: downloaders, notification channels, LLM, search sites, scheduled
+tasks and the plugin management API.
+"""
 
 import asyncio
 from types import SimpleNamespace
@@ -32,7 +34,7 @@ from module.plugin.secrets import MASK, mask_options, restore_options
 
 @pytest.fixture
 def registry(monkeypatch):
-    """每个测试一个全新的进程级注册表（含 core 登记）。"""
+    """A fresh process-level registry per test (including core registrations)."""
     monkeypatch.setattr(host, "_registry", None)
     return host.get_registry()
 
@@ -180,7 +182,8 @@ class TestNotifier:
             return created[-1]
 
         add_plugin_provider(registry, points.NOTIFIER, "chat", factory)
-        # group/icon 是 Bark 声明的字段，不在 model_extra 里；未填写的 sound 不传
+        # group/icon are fields declared by Bark and not in model_extra; the unset sound
+        # is not passed
         cfg = ProviderConfig.model_validate(
             {"type": "chat", "room": "42", "group": "g", "icon": "i", "sound": ""}
         )
@@ -200,7 +203,8 @@ class TestNotifier:
 
         add_plugin_provider(registry, points.NOTIFIER, "chat", factory)
         monkeypatch.setenv("BOT_TOKEN", "abc")
-        # 内置渠道读 config.token 时展开 $VAR，插件拿到的 extra 也应一致
+        # built-in channels expand $VAR when reading config.token, so plugins' extra
+        # should match
         cfg = ProviderConfig.model_validate({"type": "chat", "token": "$BOT_TOKEN"})
         build_provider(cfg)
         assert created[0].conf.extra == {"token": "abc"}
@@ -335,7 +339,7 @@ class TestPluginTasks:
         ]
         assert first.running and second.running
 
-        # 重载 first：换成新任务，second 不受影响
+        # reload first: replaced by a new task, second unaffected
         registry.remove_plugin("first")
         registry.add_provider(
             points.SCHEDULED_TASK, ProviderEntry("first", "sync", lambda: spec)
@@ -349,7 +353,7 @@ class TestPluginTasks:
         assert reloaded is not first and not first.running
         assert reloaded.running and scheduler.tasks[0] is second and second.running
 
-        # 卸载 first：只剩 second，且仍在运行
+        # unload first: only second remains, still running
         registry.remove_plugin("first")
         await bridge.sync()
         assert scheduler.tasks == [second] and second.running
@@ -573,20 +577,21 @@ class TestNestedSecrets:
     @pytest.mark.parametrize(
         "incoming, expected",
         [
-            # 原样回传：每行各自还原
+            # echoed back unchanged: each row restored individually
             (
                 [("a", MASK), ("b", MASK)],
                 [("a", "p1"), ("b", "p2")],
             ),
-            # 删除第一行：第二行仍取回自己的密码
+            # delete the first row: the second still gets its own password
             ([("b", MASK)], [("b", "p2")]),
-            # 调换顺序
+            # swap the order
             ([("b", MASK), ("a", MASK)], [("b", "p2"), ("a", "p1")]),
-            # 新增行带明文；修改过的密码不被还原
+            # a new row has plaintext; a modified password is not restored
             ([("a", MASK), ("c", "new")], [("a", "p1"), ("c", "new")]),
-            # 行数未变、第二行改了主机：按位置还原
+            # same row count, second row's host changed: restored by position
             ([("a", MASK), ("c", MASK)], [("a", "p1"), ("c", "p2")]),
-            # 行数变了又改过内容：无法对应，丢弃该字段而不是取别行的密码
+            # row count and content both changed: no match possible, drop the field
+            # rather than take another row's password
             ([("c", MASK)], [("c", None)]),
         ],
     )
@@ -615,9 +620,10 @@ class TestNestedSecrets:
     @pytest.mark.parametrize(
         "field, value, masked",
         [
-            # 可选字段：秘密标记在 anyOf 外层
+            # optional field: the secret marker is on the outer anyOf
             ("cookie", "c=1", MASK),
-            # 秘密标记在容器上：元素 / 字典值 / 嵌套对象都按秘密处理
+            # secret marker on the container: elements / dict values / nested objects
+            # are all secrets
             ("tokens", ["t1", "t2"], [MASK, MASK]),
             ("headers", {"auth": "h"}, {"auth": MASK}),
             (
@@ -712,7 +718,9 @@ class TestPluginsApi:
         assert "demo" not in settings.plugins.options
 
     def test_update_plugin_validator_error_returns_422(self, authed_client, plugin_ctx):
-        """field_validator 抛出的 ValueError 也返回 422（而不是序列化失败的 500）。"""
+        """A ValueError raised by field_validator also returns 422 (not a 500 from
+        serialization failure).
+        """
 
         class Strict(BaseModel):
             site: str = ""
@@ -783,7 +791,7 @@ class TestPluginChangeRebuildsState:
         monkeypatch.setattr(_default_downloader(), "provider", "fake")
         first = DownloadClient().client
         assert DownloadClient().client is first
-        # 插件重载：同 id 的新登记项
+        # plugin reload: new registration with the same id
         registry.remove_plugin("ext")
         add_plugin_provider(registry, points.DOWNLOADER, "fake", FakeDownloader)
         assert DownloadClient().client is not first

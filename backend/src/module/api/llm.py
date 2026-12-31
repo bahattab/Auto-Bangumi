@@ -1,9 +1,11 @@
-"""LLM 提供商与订阅认证 API（/config/llm/*）。
+"""LLM provider and subscription authentication API (/config/llm/*).
 
-- providers：内置 + 预设 + 已安装插件的合并视图（含连接状态）。
-- auth begin/complete/status/disconnect：订阅类提供商的授权流程；
-  PKCE verifier / device_code 等敏感中间态留服务端 ``_PENDING``，
-  device-code 轮询在服务端 asyncio task 完成，token 永不下发前端。
+- providers: merged view of built-in + preset + installed plugins (with connection
+  status).
+- auth begin/complete/status/disconnect: authorization flow for subscription
+  providers; sensitive intermediate state such as the PKCE verifier / device_code
+  stays in the server-side ``_PENDING``, device-code polling is done in a server-side
+  asyncio task, and tokens are never sent to the frontend.
 """
 
 import asyncio
@@ -40,12 +42,13 @@ router = APIRouter(
 )
 
 
-# 不透明 handle -> 待完成授权的服务端明细。``blob`` 是适配器 begin_auth
-# 返回的 state（device_code / PKCE verifier 等敏感态），只留服务端，绝不
-# 下发前端——前端只拿到 handle 用于轮询 status / 回传 redirect code。
+# Opaque handle -> server-side details of a pending authorization. ``blob`` is the
+# state returned by the adapter's begin_auth (sensitive data such as device_code /
+# PKCE verifier); it stays on the server and is never sent to the frontend, which
+# only gets the handle for polling status / sending back the redirect code.
 _PENDING: dict[str, PendingAuth] = {}
 _PENDING_TTL = 900.0
-# 保留 device-flow 轮询任务的强引用，防止被 GC。
+# Keep strong references to device-flow polling tasks so they are not GC'd.
 _POLL_TASKS: set = set()
 
 
@@ -54,7 +57,7 @@ class PendingAuth:
     provider_id: str
     created: float
     expires: float
-    blob: str = ""  # 适配器 challenge.state（敏感，服务端专用）
+    blob: str = ""  # adapter challenge.state (sensitive, server-side only)
     extra: dict = field(default_factory=dict)
 
 
@@ -74,7 +77,7 @@ def _make_adapter(provider_id: str) -> LLMProviderAdapter:
 
 
 async def _provider_status(provider_id: str) -> dict:
-    """返回可下发前端的连接状态（绝不含 token）。"""
+    """Return the connection status safe to send to the frontend (never the token)."""
     tokens = await CredentialStore(provider_id).load()
     if tokens is None:
         return {"connected": False, "account_label": "", "expires_at": None}
@@ -109,7 +112,8 @@ class ProvidersResponse(BaseModel):
 )
 async def list_providers():
     infos = registry.list_infos()
-    # 订阅类提供商的连接状态在一个 DB 会话里批量取，避免每个提供商各开一次连接。
+    # Fetch subscription providers' connection status in one DB session, to avoid
+    # opening a connection per provider.
     statuses: dict[str, dict] = {}
     subscription_ids = [i.id for i in infos if i.auth_kind != "api_key"]
     if subscription_ids:
@@ -196,8 +200,9 @@ def _poll_interval(blob: str) -> int:
 
 
 async def _device_poll_loop(provider_id: str, handle: str, expires_in: int) -> None:
-    """device flow 服务端轮询：到期前按 interval 反复调 complete_auth，
-    成功即写库并 bump generation。前端只需轮询 auth/status。"""
+    """Server-side device flow polling: call complete_auth every interval until
+    expiry; on success write to the DB and bump generation. The frontend only needs
+    to poll auth/status."""
     deadline = time.monotonic() + min(float(expires_in), _PENDING_TTL)
     try:
         adapter = _make_adapter(provider_id)
@@ -208,7 +213,7 @@ async def _device_poll_loop(provider_id: str, handle: str, expires_in: int) -> N
         while time.monotonic() < deadline:
             pending = _PENDING.get(handle)
             if pending is None:
-                return  # 被取消 / 已完成 / 断开
+                return  # cancelled / completed / disconnected
             await asyncio.sleep(_poll_interval(pending.blob))
             pending = _PENDING.get(handle)
             if pending is None:
@@ -216,7 +221,7 @@ async def _device_poll_loop(provider_id: str, handle: str, expires_in: int) -> N
             try:
                 tokens = await adapter.complete_auth(pending.blob)
             except AuthExpiredError:
-                continue  # authorization_pending / slow_down：继续轮询
+                continue  # authorization_pending / slow_down: keep polling
             except Exception as e:
                 logger.warning("device auth poll failed for %s: %s", provider_id, e)
                 continue
@@ -231,7 +236,8 @@ async def _device_poll_loop(provider_id: str, handle: str, expires_in: int) -> N
 
 
 def _store_pending(provider_id: str, challenge: AuthChallenge) -> str:
-    """把敏感 blob 存服务端，返回给前端的不透明 handle。"""
+    """Store the sensitive blob server-side; return an opaque handle to the
+    frontend."""
     now = time.monotonic()
     _prune_pending(now)
     handle = secrets.token_urlsafe(24)
@@ -263,14 +269,15 @@ async def auth_begin(provider_id: str):
 
     handle = _store_pending(provider_id, challenge)
     if challenge.method == "device_code":
-        # 服务端起轮询任务；前端只轮询 auth/status。
+        # Start the polling task server-side; the frontend only polls auth/status.
         task = asyncio.create_task(
             _device_poll_loop(provider_id, handle, challenge.expires_in)
         )
         _POLL_TASKS.add(task)
         task.add_done_callback(_POLL_TASKS.discard)
 
-    # 返回前端：state 用不透明 handle，绝不含 device_code / verifier。
+    # Returned to the frontend: state is an opaque handle, never device_code /
+    # verifier.
     return {
         "method": challenge.method,
         "authorize_url": challenge.authorize_url,
@@ -285,7 +292,8 @@ async def auth_begin(provider_id: str):
     "/providers/{provider_id}/auth/complete",
 )
 async def auth_complete(provider_id: str, req: AuthCompleteRequest):
-    """redirect_paste 流程：前端回传授权 code；device flow 由服务端轮询完成。"""
+    """redirect_paste flow: the frontend sends back the authorization code; the
+    device flow is completed by server-side polling."""
     pending = _PENDING.get(req.state)
     if pending is None or pending.provider_id != provider_id:
         raise HTTPException(status_code=400, detail="Unknown or expired auth state")

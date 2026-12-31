@@ -1,12 +1,15 @@
-"""示例插件：带自有过滤器的重命名模板。
+"""Example plugin: a rename template with its own filters.
 
-模板形如 ``{bangumi_name|sanitize} S{season|pad:2}E{episode|pad:2}``：
-``{字段|过滤器|过滤器:参数}``，从左到右依次作用。渲染结果是文件名主体，字幕自动
-追加 ``.语言``，最后追加扩展名。与内置 ``template``（Jinja2）不同，这里自带
-过滤器表，不依赖第三方库。
+A template looks like ``{bangumi_name|sanitize} S{season|pad:2}E{episode|pad:2}``:
+``{field|filter|filter:arg}``, applied left to right. The rendered result is the
+file name stem; subtitles get ``.language`` appended, then the extension is added.
+Unlike the built-in ``template`` (Jinja2), this has its own filter table and needs no
+third-party library.
 
-模板写错在保存配置时就被拒绝（``field_validator``）。渲染出空名或含路径分隔符时
-抛出 :class:`RenameSkipped`：宿主保留原文件名并通知用户，绝不改成别的名字。
+A broken template is rejected when the config is saved (``field_validator``). If the
+result is an empty name or contains a path separator, :class:`RenameSkipped` is
+raised: the host keeps the original file name and notifies the user, and never
+renames to anything else.
 """
 
 import re
@@ -18,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from ab_sdk import Plugin, points, provider
 from ab_sdk.rename import RenameInput, RenameSkipped, RenameStrategy, pad
 
-# 文件名里各系统都不允许的字符
+# Characters not allowed in file names on some operating system
 _ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 FILTERS: dict[str, Callable[..., Any]] = {
@@ -56,12 +59,14 @@ def render(template: str, f: RenameInput) -> str:
     def expand(match: re.Match[str]) -> str:
         name, *chain = match.group(1).split("|")
         if name not in FIELDS:
-            raise ValueError(f"未知字段 {name!r}，可用：{', '.join(FIELDS)}")
+            raise ValueError(f"unknown field {name!r}, available: {', '.join(FIELDS)}")
         value: Any = getattr(f, name) or ""
         for step in chain:
             fn, _, arg = step.partition(":")
             if fn not in FILTERS:
-                raise ValueError(f"未知过滤器 {fn!r}，可用：{', '.join(FILTERS)}")
+                raise ValueError(
+                    f"unknown filter {fn!r}, available: {', '.join(FILTERS)}"
+                )
             value = FILTERS[fn](value, *([arg] if arg else []))
         return str(value)
 
@@ -71,17 +76,18 @@ def render(template: str, f: RenameInput) -> str:
 class Options(BaseModel):
     template: str = Field(
         "{bangumi_name|sanitize} S{season|pad:2}E{episode|pad:2}",
-        title="文件名模板",
+        title="File name template",
         description=(
-            "{字段|过滤器:参数}。字段：" + "、".join(FIELDS) + "。过滤器：pad:位数、"
-            "sanitize（去掉非法字符）、short:长度、upper、lower"
+            "{field|filter:arg}. Fields: " + ", ".join(FIELDS) + ". Filters: "
+            "pad:width, sanitize (remove illegal characters), short:length, upper, "
+            "lower"
         ),
     )
 
     @field_validator("template")
     @classmethod
     def _check(cls, value: str) -> str:
-        render(value, SAMPLE)  # 字段或过滤器写错时抛 ValueError，保存配置返回 422
+        render(value, SAMPLE)  # A bad field or filter raises ValueError; save gets 422
         return value
 
 
@@ -92,7 +98,7 @@ class Strategy:
     def target_name(self, f: RenameInput) -> str:
         stem = render(self.template, f).strip()
         if not stem.strip(".") or "/" in stem or "\\" in stem:
-            raise RenameSkipped(f"模板渲染结果不可用：{stem!r}")
+            raise RenameSkipped(f"unusable template result: {stem!r}")
         language = f".{f.language}" if f.kind == "subtitle" and f.language else ""
         return f"{stem}{language}{f.suffix}"
 

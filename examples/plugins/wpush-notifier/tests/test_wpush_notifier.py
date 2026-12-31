@@ -64,13 +64,16 @@ def test_test_reports_api_message_on_http_error():
 def test_send_without_apikey_returns_false_without_request():
     seen: list[httpx2.Request] = []
     ch = channel(200, {"code": 0}, {}, seen)
-    assert asyncio.run(ch.test()) == (False, "未填写 apikey")
+    assert asyncio.run(ch.test()) == (False, "apikey is not set")
     assert seen == []
 
 
 @pytest.mark.parametrize(
     ("status", "body", "expected"),
-    [(502, "<html>Bad Gateway</html>", "HTTP 502"), (200, "<html>", "不是预期的 JSON")],
+    [
+        (502, "<html>Bad Gateway</html>", "HTTP 502"),
+        (200, "<html>", "not the expected JSON"),
+    ],
 )
 def test_test_non_json_response_reports_status(status, body, expected):
     ok, detail = asyncio.run(channel(status, body).test())

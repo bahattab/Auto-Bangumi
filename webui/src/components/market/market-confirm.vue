@@ -6,8 +6,12 @@ import type { CatalogEntry } from '#/plugins';
 import { idLabel } from '@/utils/id-label';
 import { permissionDiff, sourceUrl } from '@/utils/plugin-market';
 
-// 安装/更新前的确认步骤，替换详情栏的内容（手机上是同一页的下一步）。
-// 更新时 installedPermissions 为已安装版本声明的权限；权限变多须勾选确认。
+// Confirmation step before install/update, replacing the detail pane content (on phones
+// it is the next step on the same page).
+// On update, installedPermissions is what the installed version declares; new
+// permissions require ticking a confirmation.
+
+const { tr } = useTranslator();
 const props = defineProps<{
   entry: CatalogEntry;
   installedPermissions: string[];
@@ -40,7 +44,7 @@ function permissionLabel(id: string) {
       <h2 class="confirm__title">
         {{
           $t(isUpdate ? 'market.confirm_update' : 'market.confirm_install', {
-            name: entry.name || entry.id,
+            name: tr(entry.name) || entry.id,
           })
         }}
       </h2>
@@ -71,7 +75,8 @@ function permissionLabel(id: string) {
 
       <dt>{{ $t('market.permissions') }}</dt>
       <dd class="confirm__tags">
-        <!-- ab-tag 的 title 是文字内容，原始 id 的提示放在外层 -->
+        <!-- ab-tag's title is the text content, so the raw id hint goes on the
+             outer element -->
         <span v-for="id in diff.kept" :key="id" :title="id">
           <AbTag>{{ permissionLabel(id) }}</AbTag>
         </span>
@@ -134,7 +139,8 @@ function permissionLabel(id: string) {
   flex-direction: column;
   gap: 14px;
 
-  // 手机上确认是整屏的一步：撑满详情区，按钮落在底部
+  // On phones the confirmation is a full-screen step: fill the detail area, with
+  // buttons at the bottom
   @include forMobile {
     flex-grow: 1;
   }
@@ -239,7 +245,8 @@ function permissionLabel(id: string) {
   }
 }
 
-// 内容超出时按钮贴在滚动区底部；手机上始终在屏幕底部（底部导航之上）
+// When content overflows, buttons stick to the bottom of the scroll area; on phones
+// always at the screen bottom (above the bottom nav)
 .confirm__actions {
   position: sticky;
   bottom: 0;
@@ -255,7 +262,8 @@ function permissionLabel(id: string) {
     background: var(--color-bg);
   }
 
-  // 手机：与详情页的整宽主按钮衔接，两个按钮平分整行
+  // Phones: continues from the detail page's full-width primary button; the two buttons
+  // split the row equally
   @media screen and (max-width: 639px) {
     > * {
       flex: 1;

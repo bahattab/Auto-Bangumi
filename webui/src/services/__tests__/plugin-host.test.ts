@@ -20,13 +20,13 @@ describe('resolveApiUrl', () => {
     ['get', 'picks/3', 'api/v1/plugins/demo/picks/3'],
     ['post', 'backfill', 'api/v1/plugins/demo/backfill'],
     ['get', 'list?page=2', 'api/v1/plugins/demo/list?page=2'],
-    // 自己前缀下的绝对路径：任何方法
+    // Absolute path under its own prefix: any method
     ['put', '/api/v1/plugins/demo/picks/3', 'api/v1/plugins/demo/picks/3'],
-    // 宿主公开只读 API：仅 GET
+    // Host public read-only API: GET only
     ['get', '/api/v1/bangumi/3/torrents', 'api/v1/bangumi/3/torrents'],
-    // ../ 退出插件前缀但仍在 /api/v1/ 下：按公开只读 API 处理，只允许 GET
+    // ../ leaves the plugin prefix but stays under /api/v1/: treated as public read-only API, GET only
     ['get', '../other/x', 'api/v1/plugins/other/x'],
-    // 相对路径中的 ../ 回到前缀内时仍然合法
+    // ../ in a relative path that returns inside the prefix is still valid
     ['get', 'a/../b', 'api/v1/plugins/demo/b'],
   ] as const)('should resolve %s %s', (method, path, expected) => {
     expect(resolveApiUrl('demo', method, path)).toBe(expected);
@@ -41,7 +41,7 @@ describe('resolveApiUrl', () => {
     ['get', '/other/x'],
     ['get', '//evil.example/api/v1/x'],
     ['get', 'https://evil.example/api/v1/x'],
-    // 另一个插件的路由只读可见，不可写
+    // Another plugin's routes are readable, not writable
     ['post', '/api/v1/plugins/other/pick'],
   ] as const)('should reject %s %s', (method, path) => {
     expect(() => resolveApiUrl('demo', method, path)).toThrow(/may not/);

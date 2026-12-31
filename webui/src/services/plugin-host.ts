@@ -2,7 +2,7 @@ import type { AbHost, AbHostApi } from '@autobangumi/plugin-ui';
 
 type Method = 'get' | 'post' | 'put' | 'delete';
 
-/** AbHost 依赖的宿主能力；测试里换成替身，运行时由 usePluginHostDeps 提供。 */
+/** Host capabilities AbHost depends on; stubbed in tests, provided at runtime by usePluginHostDeps. */
 export interface HostDeps {
   request: (
     method: Method,
@@ -14,23 +14,23 @@ export interface HostDeps {
   isDark: () => boolean;
   tokens: () => Record<string, string>;
   toast: (message: string, kind: 'info' | 'error') => void;
-  /** 订阅事件总线（SSE `bus` 帧）上的 `kind`，回调收到事件负载 */
+  /** Subscribe to `kind` on the event bus (SSE `bus` frames); the callback receives the event payload */
   onBusEvent: (
     kind: string,
     callback: (payload: unknown) => void
   ) => () => void;
 }
 
-// 只用来借 URL 解析 ``..``、``%2e%2e``、``//host`` 等写法，不会发出请求
+// Only used to resolve ``..``, ``%2e%2e``, ``//host`` and the like via URL; no request is made
 const ORIGIN = 'http://plugin.invalid';
 const API_ROOT = '/api/v1/';
 
 /**
- * 把组件传入的路径换成请求地址（相对文档，不带前导 ``/``，与其它 API 一致）。
- * 不以 ``/`` 开头的路径相对 ``/api/v1/plugins/<id>/``；``/api/v1/`` 开头的宿主
- * API 只允许 GET。越界（含 ``..``、其它来源）一律抛错。
+ * Turn a component's path into a request URL (document-relative, no leading ``/``, like other APIs).
+ * Paths not starting with ``/`` are relative to ``/api/v1/plugins/<id>/``; host APIs starting with ``/api/v1/``
+ * allow GET only. Anything out of bounds (``..``, other origins) throws.
  *
- * 这是防误用的边界，不是安全边界：组件与主站同源，等同于可以执行任意 JS。
+ * This guards against misuse, it is not a security boundary: components share the main site's origin and can run any JS.
  */
 export function resolveApiUrl(
   pluginId: string,
@@ -53,8 +53,8 @@ export function resolveApiUrl(
 }
 
 /**
- * 构造注入给插件组件的 AbHost。返回的 dispose 取消该组件订阅的全部事件，
- * 在组件卸载时调用。
+ * Build the AbHost injected into a plugin component. The returned dispose unsubscribes all of the component's events;
+ * call it when the component unmounts.
  */
 export function createAbHost(
   pluginId: string,
@@ -67,7 +67,7 @@ export function createAbHost(
     path: string,
     options: { params?: Record<string, unknown>; data?: unknown } = {}
   ) => {
-    // 同步抛错也走 reject，调用方统一用 await / catch
+    // Synchronous throws become rejections too, so callers just use await / catch
     try {
       return deps.request(
         method,
@@ -99,7 +99,7 @@ export function createAbHost(
       t: (key, params) => deps.t(key, params),
     },
     theme: {
-      // 随宿主深浅色切换，所以用 getter 而不是快照
+      // Follows the host's light/dark switching, so use a getter rather than a snapshot
       get mode() {
         return deps.isDark() ? 'dark' : 'light';
       },

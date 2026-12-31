@@ -1,22 +1,29 @@
-"""SSE 端点：合并推送 status/downloader/log 更新，取代前端的三个轮询循环
-(hooks/useAppInfo.ts:24、pages/index/downloader.vue:28、store/log.ts:25)。
+"""SSE endpoint: pushes merged status/downloader/log updates, replacing the frontend's
+three polling loops (hooks/useAppInfo.ts:24, pages/index/downloader.vue:28,
+store/log.ts:25).
 
-单个连接按 tick 节拍分别推送 status/downloader/log/update，节拍与原轮询间隔
-保持一致，前端订阅失败时回退到原有轮询逻辑。这几类是「状态快照」而非事件，
-仍按节拍采样，但只推变化：
+A single connection pushes status/downloader/log/update on its own tick cadence,
+matching the original polling intervals; the frontend falls back to the old polling
+logic if subscribing fails. These are "state snapshots" rather than events, so they
+are still sampled on the cadence, but only changes are pushed:
 
-- downloader：所有连接共用一份 5s 缓存查询下载器；连接建立时推一帧，之后
-  仅在负载与本连接上次推送的不同时才推。
-- log：连接建立时、以及日志被轮转/截断后推整段尾部（``log``，日志为空时推
-  ``log_clear``）；其余只推上次之后新增的完整行（``log_append``，总以换行
-  结尾），没有新增不推。
+- downloader: all connections share one 5s cache for querying the downloader; one
+  frame is pushed when a connection is established, and afterwards only when the
+  payload differs from the last one pushed on this connection.
+- log: on connect, and after the log is rotated/truncated, the whole tail is pushed
+  (``log``, or ``log_clear`` when the log is empty); otherwise only complete lines
+  added since last time are pushed (``log_append``, always ending with a newline),
+  and nothing is pushed if there are none.
 
-notification（通知中心未读数）由事件驱动：每个连接在插件事件总线上订阅
-``inbox.changed``（通知中心写入/已读/删除时发布），收到后立即查库推送，
-不再按节拍比较修订号。连接建立时推送一帧作为初始状态。
+notification (notification center unread count) is event-driven: each connection
+subscribes to ``inbox.changed`` on the plugin event bus (published on notification
+center writes/reads/deletes) and queries the database and pushes as soon as it
+arrives, instead of comparing revision numbers on a cadence. One frame is pushed on
+connect as the initial state.
 
-总线上的其它事件（宿主与插件发布的）以 ``bus`` 帧转发，供前端插件组件的
-``host.events.on(kind, ...)`` 订阅；帧为 ``{"kind": ..., "payload": {...}}``。
+Other events on the bus (published by the host and plugins) are forwarded as ``bus``
+frames for plugin frontend components to subscribe to via
+``host.events.on(kind, ...)``; a frame is ``{"kind": ..., "payload": {...}}``.
 """
 
 import asyncio
@@ -52,27 +59,29 @@ router = APIRouter(
 )
 
 
-# tick 节拍（秒）及各事件相对节拍的推送倍数，与原轮询间隔一一对应：
-# status 3s、downloader 5s、log 10s。
+# Tick cadence (seconds) and each event's push multiple of it, matching the original
+# polling intervals one to one: status 3s, downloader 5s, log 10s.
 _TICK_SECONDS = 1
 _STATUS_EVERY = 3
 _DOWNLOADER_EVERY = 5
 _LOG_EVERY = 10
 
-# 下载器查询的超时上限（秒）。下载器不可达时 qB/aria2 的认证重试可能阻塞
-# 20-30s，而 SSE 是单连接串行推送——不设上限会把 status/log 事件一起卡住。
-# 取值需明显小于 downloader 的 5s 推送间隔。
+# Timeout limit for downloader queries (seconds). When the downloader is unreachable,
+# qB/aria2 auth retries may block for 20-30s, and SSE pushes serially on a single
+# connection: without a limit the status/log events would stall with it.
+# The value must be well below the downloader's 5s push interval.
 _DOWNLOADER_TIMEOUT_SECONDS = 3.0
 
-# 下载器种子列表的共享缓存有效期（秒）：所有 SSE 连接合计每 5s 最多查询一次
+# TTL (seconds) of the shared torrent list cache: all SSE connections together query
+# at most once every 5s
 _DOWNLOADER_CACHE_SECONDS = 5.0
 
-# 单个连接最多积压的待转发总线事件数
+# Maximum backlog of bus events awaiting forwarding per connection
 _FORWARD_BACKLOG = 200
 
 
 def _status_payload(ctx: AppContext) -> dict:
-    """构造与 GET /program/status 相同结构的状态负载。"""
+    """Build a status payload with the same structure as GET /program/status."""
     return {
         "status": ctx.is_running,
         "version": VERSION,
@@ -81,17 +90,20 @@ def _status_payload(ctx: AppContext) -> dict:
 
 
 async def _downloader_payload() -> list[dict] | None:
-    """获取所有下载器实例的种子列表；全部实例不可达或超时时返回 None。
+    """Get the torrent list of all downloader instances; None if all instances are
+    unreachable or time out.
 
-    超时按实例计算，一个实例不可用不影响其它实例的种子；asyncio.wait_for
-    超时会取消内部任务并等待其退出，慢查询不会泄漏。None 会以 null 推送给
-    前端，作为显式的"下载器不可用"信号。
+    The timeout is per instance, so one unavailable instance does not affect the
+    torrents of the others; on timeout asyncio.wait_for cancels the inner task and
+    waits for it to exit, so slow queries do not leak. None is pushed to the frontend
+    as null, as an explicit "downloader unavailable" signal.
     """
     return await list_torrents(timeout=_DOWNLOADER_TIMEOUT_SECONDS)
 
 
 async def _notification_payload() -> dict:
-    """通知中心未读数 + 最新消息 id（前端据 latest_id 区分新消息与已读操作）。"""
+    """Notification center unread count + latest message id (the frontend uses
+    latest_id to tell new messages apart from read operations)."""
     async with Database() as db:
         return {
             "unread_count": await db.inbox.unread_count(),
@@ -100,10 +112,11 @@ async def _notification_payload() -> dict:
 
 
 class _TorrentCache:
-    """所有 SSE 连接共用的种子列表缓存（已编码为 JSON）。
+    """Torrent list cache shared by all SSE connections (encoded as JSON).
 
-    锁保证并发连接同一时刻只查一次下载器；时间戳记在查询开始时，
-    连接按约 5s 的节拍来取时不会拿到隔一轮的旧数据。
+    The lock ensures concurrent connections query the downloader only once at a time;
+    the timestamp is taken when the query starts, so a connection fetching on the
+    roughly 5s cadence does not get data that is one round old.
     """
 
     def __init__(self) -> None:
@@ -118,7 +131,8 @@ class _TorrentCache:
                 self._data is None
                 or now - self._fetched_at >= _DOWNLOADER_CACHE_SECONDS
             ):
-                # 查询被取消（持锁的连接断开）时不更新时间戳，下一个连接重新查询
+                # Do not update the timestamp if the query is cancelled (the connection
+                # holding the lock disconnected); the next connection queries again
                 self._data = json.dumps(await _downloader_payload())
                 self._fetched_at = now
             return self._data
@@ -128,13 +142,14 @@ _torrents = _TorrentCache()
 
 
 class _LogCursor:
-    """一个 SSE 连接的日志读取位置。
+    """The log read position of one SSE connection.
 
-    首帧及日志被轮转（inode 变化）、截断（大小小于已读偏移）、mtime 回退或
-    经 /log/clear 清空（清空计数变化）时推整段尾部 ``log``（为空时推
-    ``log_clear``）；否则只推偏移
-    之后新增的完整行 ``log_append``。增量截到最后一个换行：不切断多字节
-    字符，且每帧都是完整行，前端可直接追加。
+    The whole tail ``log`` is pushed (``log_clear`` when empty) on the first frame and
+    when the log was rotated (inode changed), truncated (size smaller than the offset
+    read), had its mtime move back, or was cleared via /log/clear (clear count
+    changed); otherwise only the complete lines added after the offset are pushed as
+    ``log_append``. The increment is cut at the last newline: multibyte characters are
+    never split, and every frame is whole lines the frontend can append directly.
     """
 
     def __init__(self) -> None:
@@ -174,11 +189,12 @@ class _LogCursor:
                 )
                 event = "log"
                 if not data:
-                    # EventSource 不派发 data 为空的事件：空日志改推 log_clear，
-                    # 别的标签页清空后、或清空后重连时前端才不会残留旧日志
+                    # EventSource does not dispatch events with empty data: push
+                    # log_clear for an empty log, so that after another tab clears it,
+                    # or on reconnect after clearing, no stale log remains
                     event, data = "log_clear", b"1"
         except FileNotFoundError:
-            # 尚未创建，或正处于轮转改名的间隙：本轮跳过
+            # Not created yet, or in the gap of a rotation rename: skip this round
             return None
         return {"event": event, "data": data.decode("utf-8", errors="replace")}
 
@@ -187,17 +203,20 @@ class _LogCursor:
 
 
 class _InboxWatch:
-    """一个 SSE 连接对事件总线的订阅：通知中心变化与待转发的其它事件。
+    """One SSE connection's subscription to the event bus: notification center changes
+    and other events awaiting forwarding.
 
-    总线回调只置位 ``wake``；``pending`` 表示还欠前端一帧（初始帧、或上次查库
-    失败需要重试）。帧的 ``revision`` 取推送时的修订号，与旧版轮询一致。
+    The bus callback only sets ``wake``; ``pending`` means a frame is still owed to the
+    frontend (the initial frame, or a retry after a failed query). The frame's
+    ``revision`` is the revision at push time, consistent with the old polling.
     """
 
     def __init__(self) -> None:
         self.wake = asyncio.Event()
         self.pending = True
         self._inbox_changed = False
-        # 前端来不及消费时丢最旧的，不让一个慢连接无限堆积
+        # Drop the oldest when the frontend cannot keep up, so that a slow connection
+        # does not pile up without bound
         self._forward: deque[dict] = deque(maxlen=_FORWARD_BACKLOG)
         bus = get_bus()
         self._unsubscribe = (
@@ -227,13 +246,14 @@ class _InboxWatch:
             self._unsubscribe = None
 
     def forwarded(self) -> list[dict]:
-        """取走待转发的总线事件帧。"""
+        """Take the bus event frames awaiting forwarding."""
         frames = list(self._forward)
         self._forward.clear()
         return frames
 
     async def frame(self) -> dict | None:
-        """有待推送的变化时查库并返回 SSE 帧；没有或查库失败时返回 None。"""
+        """Query the database and return an SSE frame if there is a pending change;
+        return None if there is none or the query fails."""
         if self._inbox_changed:
             self._inbox_changed = False
             self.pending = True
@@ -250,7 +270,8 @@ class _InboxWatch:
         return {"event": "notification", "data": json.dumps(payload)}
 
     async def wait(self, deadline: float) -> bool:
-        """等到 ``deadline``（事件循环时间）或总线有事件；有事件返回 True。"""
+        """Wait until ``deadline`` (event loop time) or a bus event; return True if
+        there was an event."""
         remaining = deadline - asyncio.get_running_loop().time()
         if remaining <= 0:
             return False
@@ -263,7 +284,8 @@ class _InboxWatch:
 
 
 async def _event_generator(request: Request, ctx: AppContext):
-    """按各自节拍推送 status/downloader/log 事件、按需推送 notification 的核心循环。"""
+    """Core loop pushing status/downloader/log events on their cadences and
+    notification on demand."""
     loop = asyncio.get_running_loop()
     inbox = _InboxWatch()
     log = _LogCursor()
@@ -275,8 +297,9 @@ async def _event_generator(request: Request, ctx: AppContext):
             if await request.is_disconnected():
                 break
 
-            # 更新进度：仅在有进行中的更新（phase != idle）且负载变化时推送，
-            # 避免重复帧刷屏；每 tick 检查一次以保证下载进度足够实时。
+            # Update progress: pushed only while an update is running (phase != idle)
+            # and the payload changed, to avoid flooding duplicate frames; checked
+            # every tick so that download progress is timely enough.
             progress = get_update_progress()
             if progress.get("phase") != "idle":
                 payload = json.dumps(progress)
@@ -288,8 +311,9 @@ async def _event_generator(request: Request, ctx: AppContext):
                 yield {"event": "status", "data": json.dumps(_status_payload(ctx))}
 
             if tick % _DOWNLOADER_EVERY == 0:
-                # 不可用时推送 null 而非跳过，前端据此感知下载器降级状态
-                # （store/downloader.ts 对 null 保留旧数据，不会崩溃）。
+                # Push null rather than skip when unavailable, so the frontend can
+                # detect the degraded downloader (store/downloader.ts keeps old data
+                # on null and does not crash).
                 torrents = await _torrents.get()
                 if torrents != last_downloader:
                     last_downloader = torrents
@@ -300,14 +324,15 @@ async def _event_generator(request: Request, ctx: AppContext):
                 if log_frame is not None:
                     yield log_frame
 
-            # 通知中心：连接建立时的初始帧，以及此前查库失败后的重试
+            # Notification center: initial frame on connect, and retries after an
+            # earlier failed query
             frame = await inbox.frame()
             if frame is not None:
                 yield frame
             for frame in inbox.forwarded():
                 yield frame
 
-            # 等待下一个 tick；其间总线事件到达时立即推送
+            # Wait for the next tick; push immediately if a bus event arrives meanwhile
             deadline = loop.time() + _TICK_SECONDS
             while await inbox.wait(deadline):
                 frame = await inbox.frame()
@@ -324,8 +349,9 @@ async def _event_generator(request: Request, ctx: AppContext):
 async def event_stream(
     request: Request, ctx: AppContext = Depends(get_context)
 ) -> AsyncIterator[ServerSentEvent]:
-    """单一 SSE 连接，按各自节拍推送 status/downloader/log 事件，
-    通知中心有变化时推送 notification 事件。"""
-    # 帧数据已是编码好的字符串（log 为原始文本），用 raw_data 避免再做一次 JSON 编码
+    """A single SSE connection pushing status/downloader/log events on their cadences,
+    and notification events when the notification center changes."""
+    # Frame data is already an encoded string (log is raw text); use raw_data to avoid
+    # another round of JSON encoding
     async for frame in _event_generator(request, ctx):
         yield ServerSentEvent(event=frame["event"], raw_data=frame["data"])

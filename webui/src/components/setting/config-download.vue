@@ -14,7 +14,7 @@ const plugins = getSettingGroup('plugins');
 const downloaders = computed(() =>
   plugins.value.instances.filter((i) => i.point === 'downloader')
 );
-// 正在编辑的实例，默认为默认实例（plugins.slots.downloader）
+// Instance being edited, defaulting to the default instance (plugins.slots.downloader)
 const editingId = ref(plugins.value.slots.downloader);
 const downloader = computed(
   () =>
@@ -28,14 +28,15 @@ const idTaken = computed(() =>
   plugins.value.instances.some((i) => i.id === newId.value)
 );
 const canAdd = computed(() => idValid.value && !idTaken.value);
-// 输入非空且不可用时说明原因
+// Explain why when the input is non-empty and unusable
 const idError = computed(() => {
   if (!newId.value) return '';
   if (!idValid.value) return t('config.downloader_set.id_invalid');
   return idTaken.value ? t('config.downloader_set.id_taken') : '';
 });
 
-// 空白 options；切换到新类型时重置，避免旧类型的凭据带入新类型
+// Blank options; reset when switching to a new type, so credentials of the old type
+// don't carry over
 function defaultOptions() {
   return {
     host: '',
@@ -46,8 +47,9 @@ function defaultOptions() {
   } satisfies DownloaderOptions;
 }
 
-// 切回已保存的类型时恢复保存的 options（掩码密码保存时由后端还原），
-// 否则切走再切回会把已保存的凭据清空
+// Switching back to the saved type restores the saved options (the backend restores the
+// masked password on save),
+// otherwise switching away and back would clear the saved credentials
 function setProvider(provider: string) {
   const current = downloader.value;
   if (!current || current.provider === provider) return;
@@ -85,7 +87,8 @@ async function removeInstance(id: string) {
   if (editingId.value === id) editingId.value = plugins.value.slots.downloader;
 }
 const builtinTypes: DownloaderType = ['qbittorrent', 'aria2'];
-// 内置下载器显示产品名；插件提供的 id 标明来自插件
+// Built-in downloaders show the product name; plugin-provided ids are labelled as from
+// a plugin
 const builtinLabels: Record<string, string> = {
   qbittorrent: 'qBittorrent',
   aria2: 'aria2',
@@ -94,7 +97,7 @@ function providerLabel(id: string) {
   return builtinLabels[id] ?? t('config.downloader_set.plugin_label', { id });
 }
 const pluginProviders = usePluginProviders();
-// 插件提供的下载器 id 追加在内置选项之后
+// Plugin-provided downloader ids are appended after the built-in options
 const downloaderType = computed(() =>
   [...builtinTypes, ...pluginProviders.value.downloader].map((value, id) => ({
     id,
@@ -147,7 +150,7 @@ const allItems = computed<SettingItem<DownloaderOptions>[]>(() => [
     type: 'switch',
   },
 ]);
-// aria2 以 RPC secret 认证，不使用用户名
+// aria2 authenticates with an RPC secret and uses no username
 const items = computed(() =>
   allItems.value.filter(
     (i) =>
@@ -208,7 +211,8 @@ const items = computed(() =>
           :description="$t('config.downloader_set.new_id_hint')"
           :error="idError"
         >
-          <!-- 按钮与输入框组成同一控件：始终同一行、垂直居中 -->
+          <!-- Button and input form one control: always on the same row, vertically
+               centered -->
           <div class="instance-add-control">
             <ab-input v-model="newId" @keyup.enter="addInstance" />
             <ab-button

@@ -48,7 +48,8 @@ const navItems = [
   },
 ];
 
-// 插件经 page 挂载点提供的页面，排在设置之前；导航栏可横向滚动
+// Pages provided by plugins through the page mount point, placed before settings; the
+// nav bar scrolls horizontally
 const pageSlots = usePluginPages();
 const visibleItems = computed(() => {
   const pluginItems = pageSlots.value.map((ui, index) => ({
@@ -99,8 +100,8 @@ const visibleItems = computed(() => {
   // Thumb-reachable bottom bar. The nav is rendered inside .layout-main,
   // which would otherwise place it at the top of the content column.
   position: fixed;
-  left: var(--layout-padding);
-  right: var(--layout-padding);
+  inset-inline-start: var(--layout-padding);
+  inset-inline-end: var(--layout-padding);
   bottom: var(--layout-padding);
   z-index: var(--z-fixed);
   display: flex;
@@ -117,7 +118,8 @@ const visibleItems = computed(() => {
   }
 
   &__item {
-    // 不收缩：项多时导航栏横向滚动，保持 44px 以上的触控区域
+    // No shrinking: with many items the nav bar scrolls horizontally and touch targets
+    // stay at least 44px
     flex: 1 0 auto;
     min-width: var(--touch-target);
     display: flex;

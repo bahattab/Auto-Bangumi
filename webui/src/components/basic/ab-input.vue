@@ -2,8 +2,9 @@
 import { computed, inject, ref } from 'vue';
 import { abFieldInjectionKey } from './ab-field.vue';
 
-// 文本输入组件（取代 UnoCSS 的 ab-input 快捷类）：
-// Soft Ink 填充式，左对齐；支持前后缀、清空、密码可见切换、错误态。
+// Text input component (replaces the UnoCSS ab-input shortcut class):
+// Soft Ink filled style, left-aligned; supports prefix/suffix, clear, password
+// visibility toggle and error state.
 const {
   type = 'text',
   placeholder = '',
@@ -15,7 +16,7 @@ const {
   placeholder?: string;
   disabled?: boolean;
   clearable?: boolean;
-  /** 错误态样式；错误文案由外层 ab-field 显示 */
+  /** Error state styling; the error message is shown by the outer ab-field */
   error?: boolean;
   ariaLabel?: string;
   min?: number;
@@ -153,7 +154,8 @@ function clear() {
   align-items: center;
   gap: 7px;
   width: 100%;
-  // 与 ab-select（naive 默认 34px）、ab-button md 同高；触屏统一 44px 命中区
+  // Same height as ab-select (naive default 34px) and ab-button md; 44px hit area on
+  // touch
   height: 34px;
   padding: 0 11px;
   background: var(--color-surface-2);

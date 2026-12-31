@@ -1,5 +1,6 @@
-"""P4 organize 扩展点：rename_strategy 的解析、回退与跳过通知，conflict_policy，
-以及 file.renamed / torrent.organized 事件。"""
+"""P4 organize extension points: rename_strategy resolution, fallback and skip
+notifications, conflict_policy, and the file.renamed / torrent.organized events.
+"""
 
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -58,7 +59,7 @@ def parse(torrent_path: str, **kwargs) -> EpisodeFile | SubtitleFile:
 
 @pytest.fixture
 def plugins(monkeypatch):
-    """全新的进程级注册表、runner 与记录事件的总线。"""
+    """A fresh process-level registry, runner and an event-recording bus."""
     monkeypatch.setattr(host, "_registry", None)
     registry = host.get_registry()
     tripped: list[str] = []
@@ -120,7 +121,8 @@ async def test_rename_unregistered_method_keeps_names_without_tag(plugins, renam
 
     renamer.client.client.torrents_rename_file.assert_not_called()
     renamer.client.client.add_tag.assert_not_called()
-    # 原名不是最终文件名：策略恢复后会改名，此时发布会让硬链接留下两份
+    # the original name is not final: the strategy will rename once restored, and
+    # publishing now would leave the hardlink with two copies
     assert published(plugins.bus, TorrentOrganized) == []
 
 
@@ -168,7 +170,8 @@ async def test_rename_plugin_strategy_renames_and_publishes_events(plugins, rena
 
 async def test_rename_plugin_removed_mid_tick_keeps_tick_strategy(plugins, renamer):
     def target_name(f: RenameInput) -> str:
-        # 本轮处理中插件被停用（重载、熔断）：策略已从注册表移除
+        # the plugin was disabled during this round (reload, circuit breaker): the
+        # strategy is gone from the registry
         plugins.registry.remove_plugin("ext")
         language = f".{f.language}" if f.kind == "subtitle" else ""
         return f"{f.title} E{f.episode}{language}{f.suffix}"
@@ -176,7 +179,8 @@ async def test_rename_plugin_removed_mid_tick_keeps_tick_strategy(plugins, renam
     add_strategy(plugins.registry, "custom", target_name)
     await run(renamer, "custom")
 
-    # 打 ab:renamed 标签与生成文件名必须来自同一个策略：字幕也按本轮策略改名
+    # the ab:renamed tag and the generated file name must come from the same strategy:
+    # subtitles are also renamed with this round's strategy
     renamed = [
         c.kwargs["new_path"]
         for c in renamer.client.client.torrents_rename_file.await_args_list
@@ -188,12 +192,15 @@ async def test_rename_plugin_removed_mid_tick_keeps_tick_strategy(plugins, renam
 async def test_rename_redownloaded_torrent_renames_and_publishes_again(
     plugins, renamer, monkeypatch
 ):
-    """#1158：删除任务与文件后重新下载同一种子，旧的 done 记录不能当作已改名。"""
+    """#1158: after deleting the task and files and re-downloading the same torrent, the
+    old done record must not count as renamed.
+    """
     client = renamer.client.client
     add_strategy(plugins.registry, "custom", lambda f: f"{f.title} E1{f.suffix}")
 
     await run(renamer, "custom")
-    # 刚改完名时文件列表可能还是旧的：等冷却时间过去，不重复改名也不算完成
+    # the file list may be stale right after renaming: wait out the cooldown, neither
+    # renaming again nor counting as done
     await run(renamer, "custom")
     assert client.add_tag.await_count == 1
     assert len(published(plugins.bus, TorrentOrganized)) == 1
@@ -226,8 +233,10 @@ async def test_rename_none_publishes_organized_once_per_process(plugins, renamer
 async def test_rename_tagged_torrent_republishes_organized_once_per_process(
     plugins, renamer
 ):
-    # 已改名、打了 ab:renamed 的种子：上个进程发布的事件可能没被处理完
-    # （重启、订阅者被取消），本进程按当前文件名补发一次
+    # A torrent already renamed and tagged ab:renamed: the previous process's published
+    # event may not have been fully handled
+    # (restart, cancelled subscriber), so this process republishes once by current file
+    # name
     renamer.client.client.torrents_info.return_value = [
         {**INFO, "tags": "ab:7, ab:renamed"}
     ]
@@ -269,7 +278,8 @@ async def test_rename_strategy_failure_keeps_name_and_notifies_once(
     plugins, renamer, monkeypatch, target_name, counted, with_runner
 ):
     if not with_runner:
-        # 未设置 runner（脚本、CLI）：插件失败只记录日志，不计入熔断
+        # No runner set (scripts, CLI): plugin failures are only logged, not counted
+        # toward the breaker
         monkeypatch.setattr(host, "_runner", None)
         counted = False
     add_strategy(plugins.registry, "custom", target_name)
@@ -423,11 +433,11 @@ def test_template_strategy_renders_stem_and_appends_suffix(
 @pytest.mark.parametrize(
     "template",
     [
-        "{{ title ",  # 语法错误
-        "{{ titel }}",  # 未定义变量
-        "{{ title.__class__ }}",  # 沙箱拒绝
-        "{{ group }}/{{ title }}",  # 路径分隔符
-        "{{ '' }}",  # 空文件名
+        "{{ title ",  # syntax error
+        "{{ titel }}",  # undefined variable
+        "{{ title.__class__ }}",  # rejected by the sandbox
+        "{{ group }}/{{ title }}",  # path separator
+        "{{ '' }}",  # empty file name
         "..",
     ],
 )
@@ -440,9 +450,9 @@ def test_template_options_invalid_template_rejected(template):
 @pytest.mark.parametrize(
     ("template", "overrides"),
     [
-        ("{{ group }}", {"group": None}),  # 运行时渲染为空
-        ("{{ title }}", {"title": "a/b"}),  # 运行时出现分隔符
-        ("{{ (episode / season)|int }}", {"season": 0}),  # 运行时渲染异常
+        ("{{ group }}", {"group": None}),  # renders empty at runtime
+        ("{{ title }}", {"title": "a/b"}),  # separator appears at runtime
+        ("{{ (episode / season)|int }}", {"season": 0}),  # render error at runtime
     ],
 )
 def test_template_strategy_bad_runtime_name_raises_skipped(

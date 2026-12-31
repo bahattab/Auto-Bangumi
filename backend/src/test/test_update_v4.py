@@ -1,4 +1,4 @@
-"""3.3 → 4.0 配置迁移（module.update.v4）。"""
+"""3.3 → 4.0 config migration (module.update.v4)."""
 
 import json
 import shutil
@@ -39,7 +39,7 @@ def test_settings_v33_config_round_trip_migrated(v3_config, monkeypatch):
     assert settings.plugins.slots.downloader == "default"
     assert settings.plugins.slots.rename_strategy == "advance"
     assert settings.plugins.slots.conflict_policy == "replace"
-    # 其它字段原样保留
+    # other fields preserved as is
     assert settings.program.rss_time == 1800
     assert settings.bangumi_manage.group_tag is True
     assert settings.notification.providers[0].token == "tg-token"
@@ -48,7 +48,7 @@ def test_settings_v33_config_round_trip_migrated(v3_config, monkeypatch):
     assert "downloader" not in saved
     assert "rename_method" not in saved["bangumi_manage"]
     assert "revision_conflict_policy" not in saved["bangumi_manage"]
-    # $VAR 引用原样保存，读取时才展开
+    # $VAR references are saved as is and expanded only on read
     assert saved["plugins"]["instances"][0]["options"]["host"] == "$QB_HOST"
     backup = v3_config.with_name("config.json.v3.bak")
     assert backup.read_bytes() == FIXTURE.read_bytes()
@@ -91,7 +91,8 @@ def test_migrate_v3_config_invalid_field_restores_and_refuses(
         migrate_v3_config(v3_config)
 
     assert v3_config.read_text() == original
-    # 每次失败的启动都不留下新的备份（容器重启循环不会堆积 .v3.bak.N）
+    # failed starts leave no new backups (a container restart loop will not pile up
+    # .v3.bak.N)
     assert not list(v3_config.parent.glob("config.json.*"))
 
 
@@ -136,7 +137,9 @@ def test_migrate_v3_dict_downloader_merges_into_existing_default_instance():
 
 
 def test_migrate_v3_config_existing_backup_kept_new_backup_beside_it(v3_config):
-    """降级回 3.3 再升级：第一次迁移留下的备份（含真实凭据）不能被覆盖。"""
+    """Downgrade to 3.3 then upgrade again: the first migration's backup (with real
+    credentials) must not be overwritten.
+    """
     first = v3_config.with_name("config.json.v3.bak")
     first.write_text("original 3.3 config")
 
@@ -150,13 +153,13 @@ def test_migrate_v3_config_existing_backup_kept_new_backup_beside_it(v3_config):
 @pytest.mark.parametrize(
     "provider, expected",
     [
-        # Bark 旧版把 device key 放在 token
+        # old Bark put the device key in token
         ({"type": "bark", "token": "k"}, {"type": "bark", "device_key": "k"}),
         (
             {"type": "bark", "token": "old", "device_key": "new"},
             {"type": "bark", "device_key": "new"},
         ),
-        # WeCom 旧版把 webhook 地址放在 chat_id
+        # old WeCom put the webhook URL in chat_id
         (
             {"type": "wecom", "chat_id": "https://hook", "token": "key"},
             {"type": "wecom", "webhook_url": "https://hook", "token": "key"},
@@ -174,7 +177,7 @@ def test_migrate_v3_dict_moves_legacy_notification_aliases(provider, expected):
 
     assert config["notification"]["providers"] == [expected]
     assert len(moved) == 1 and moved[0].startswith("notification.providers[0].")
-    # 只动通知渠道：没有顺带创建 plugins 段
+    # only notification channels touched: no plugins section created along the way
     assert "plugins" not in config
 
 
@@ -202,7 +205,8 @@ def test_migrate_v3_config_rewrites_file_with_legacy_bark_token(tmp_path):
 @pytest.mark.parametrize(
     "provider",
     [
-        # Settings.save() 总是把渠道的旧字段以 null 写回，不能当作 3.3 配置
+        # Settings.save() always writes back the channel's old fields as null, which
+        # must not be read as 3.3 config
         {"type": "bark", "token": None, "device_key": "k"},
         {"type": "wecom", "chat_id": None, "webhook_url": "https://hook"},
         {"type": "bark", "token": "", "device_key": ""},

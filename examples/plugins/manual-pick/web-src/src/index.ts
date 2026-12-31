@@ -1,5 +1,6 @@
-// 手动选种：番剧详情页标签。宿主在包裹元素的 Shadow DOM 中注入
-// --ab-* 主题变量，这里直接使用，不内联 tokens.css。
+// Manual pick: a tab on the anime detail page. The host injects the --ab-* theme
+// variables into the Shadow DOM of the wrapper element, so they are used directly
+// here and tokens.css is not inlined.
 import type { AbPluginElement } from '@autobangumi/plugin-ui';
 
 interface Torrent {
@@ -26,7 +27,8 @@ class ManualPick
   extends HTMLElement
   implements AbPluginElement<'bangumi.detail.tab'>
 {
-  // 宿主在插入文档前设置；用 declare 不生成类字段，否则构造时会被重置为 undefined
+  // Set by the host before insertion into the document; declare emits no class
+  // field, which would otherwise reset them to undefined on construction
   declare host: AbPluginElement['host'];
   declare context: AbPluginElement<'bangumi.detail.tab'>['context'];
 
@@ -60,7 +62,7 @@ class ManualPick
       <div></div>
     `;
     this.body = root.querySelector('div')!;
-    // 别的会话或标签页选种后，打开着的详情页也会刷新
+    // Open detail pages also refresh after a pick made in another session or tab
     this.unsubscribe = this.host.events.on('manual-pick.picked', (payload) => {
       if ((payload as { bangumi_id?: number } | null)?.bangumi_id === this.bangumiId)
         this.load();
@@ -74,7 +76,7 @@ class ManualPick
 
   private async load() {
     const [torrents, pick] = await Promise.all([
-      // 宿主的只读 API：以 /api/v1/ 开头的路径只允许 GET
+      // The host's read-only API: paths starting with /api/v1/ allow GET only
       this.host.api.get<Torrent[]>(`/api/v1/bangumi/${this.bangumiId}/torrents`),
       this.host.api.get<{ torrent_id: number | null }>(`picks/${this.bangumiId}`),
     ]);

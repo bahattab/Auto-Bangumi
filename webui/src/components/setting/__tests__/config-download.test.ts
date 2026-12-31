@@ -38,7 +38,7 @@ function instance(id: string) {
 }
 
 const state = ref({} as Plugins);
-// 服务端最近一次加载/保存的快照
+// Snapshot of the server's last load/save
 const saved = { plugins: {} as Plugins };
 
 vi.mock('@/store/config', () => ({
@@ -206,7 +206,8 @@ describe('config-download', () => {
     expect(state.value.instances[0].options.host).toBe('');
   });
 
-  // 切走再切回已保存的类型时恢复保存的配置（含掩码密码，保存时由后端还原）
+  // Switching away and back to the saved type restores the saved config (including the
+  // masked password, which the backend restores on save)
   it('should restore the saved options when switching back to the saved provider', async () => {
     saved.plugins.instances[0].options.password = '********';
     state.value.instances[0].options.password = '********';

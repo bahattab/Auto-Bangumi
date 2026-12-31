@@ -17,8 +17,8 @@ const { comp: EditRule, shown: editRuleShown } = useLazyModal(
   () => import('@/components/ab-edit-rule.vue')
 );
 
-// 插件页面的标题取自清单（清单到达前留空，避免闪出路由名 Plugin；清单已到达
-// 或加载失败仍无匹配页面时回退为插件 id）；其它页面用与侧栏相同的翻译，未登记的路由回退为路由名
+// A plugin page's title comes from the manifest (blank until it arrives, to avoid flashing the route name Plugin; if it has arrived
+// or failed and there is still no matching page, fall back to the plugin id); other pages use the sidebar translation, unregistered routes use the route name
 const route = useRoute();
 const { t, lang } = useMyI18n();
 const { slots, loaded, loadFailed } = usePluginUi();
@@ -80,7 +80,7 @@ function onApplyRule(rule: BangumiRule) {
       <ab-sidebar />
 
       <div id="main-content" class="layout-content">
-        <!-- 标题与内容用同一个 page 过渡，切换路由时一起淡出淡入 -->
+        <!-- Title and content share the page transition, fading out and in together on route change -->
         <transition name="page" mode="out-in">
           <ab-page-title :key="pageTitle" :title="pageTitle" />
         </transition>
@@ -167,7 +167,7 @@ function onApplyRule(rule: BangumiRule) {
 .skip-link {
   position: absolute;
   top: -100%;
-  left: 16px;
+  inset-inline-start: 16px;
   z-index: 100;
   padding: 8px 16px;
   background: var(--color-primary);

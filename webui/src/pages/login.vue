@@ -22,9 +22,9 @@ async function handlePasskeyLogin(silent = false) {
   }
 }
 
-// 本浏览器成功用过 passkey：打开登录页时自动弹出认证；
-// 用户取消则静默回落到密码表单（并解除自动弹出，见 usePasskey）。
-// 主动登出后的那一次跳转不自动弹（sessionStorage 标记）。
+// This browser has used a passkey successfully: auto-prompt authentication when the login page opens;
+// if the user cancels, fall back quietly to the password form (and stop auto-prompting, see usePasskey).
+// No auto-prompt on the redirect right after an explicit logout (sessionStorage flag).
 onMounted(() => {
   if (sessionStorage.getItem('suppressPasskeyAutoPrompt')) {
     sessionStorage.removeItem('suppressPasskeyAutoPrompt');
@@ -111,8 +111,8 @@ async function handleLogin() {
 
         <!-- Actions -->
         <div class="login-actions">
-          <!-- type=submit：表单里必须有提交按钮，密码框按回车才会触发
-               隐式提交（两个输入框时浏览器不做无按钮隐式提交） -->
+          <!-- type=submit: the form needs a submit button, otherwise Enter in the password field does not trigger
+               implicit submission (browsers skip it without a button when there are two inputs) -->
           <ab-button
             type="submit"
             variant="primary"
@@ -144,7 +144,7 @@ async function handleLogin() {
 <style lang="scss" scoped>
 .page-login {
   position: relative;
-  // 内容高于视口（横屏手机）时可滚动，safe center 避免上溢被裁
+  // Scrollable when content is taller than the viewport (landscape phone); safe center avoids clipping the overflow at the top
   min-height: 100dvh;
   display: flex;
   align-items: safe center;
@@ -182,7 +182,7 @@ async function handleLogin() {
     height: 600px;
     background: var(--color-primary);
     top: -200px;
-    right: -100px;
+    inset-inline-end: -100px;
     opacity: 0.15;
   }
 
@@ -191,7 +191,7 @@ async function handleLogin() {
     height: 500px;
     background: var(--color-accent);
     bottom: -150px;
-    left: -100px;
+    inset-inline-start: -100px;
     opacity: 0.1;
     animation-delay: -10s;
   }
@@ -318,7 +318,7 @@ async function handleLogin() {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-text-secondary);
-  padding-left: 2px;
+  padding-inline-start: 2px;
 }
 
 .input-wrapper {
@@ -329,7 +329,7 @@ async function handleLogin() {
 
 .input-icon {
   position: absolute;
-  left: 14px;
+  inset-inline-start: 14px;
   color: var(--color-text-muted);
   pointer-events: none;
   transition: color var(--transition-fast);
@@ -346,7 +346,7 @@ async function handleLogin() {
   border-radius: var(--radius-sm);
   outline: none;
 
-  // 与 ab-button 同高：桌面 34px，触屏 44px
+  // Same height as ab-button: 34px desktop, 44px touch
   @include forTouch {
     height: var(--touch-target);
   }

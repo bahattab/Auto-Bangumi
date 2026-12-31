@@ -1,4 +1,4 @@
-/** 插件 config_model 生成的 JSON Schema（只用到表单渲染需要的子集） */
+/** JSON Schema generated from a plugin config_model (only the subset needed to render forms) */
 export interface JsonSchemaProperty {
   type?:
     | 'string'
@@ -13,17 +13,17 @@ export interface JsonSchemaProperty {
   default?: unknown;
   enum?: (string | number)[];
   format?: string;
-  /** ab_sdk.secret_field() 标记的秘密字段 */
+  /** Secret field marked by ab_sdk.secret_field() */
   secret?: boolean;
   writeOnly?: boolean;
   items?: JsonSchemaProperty;
-  /** 对象类型（数组元素等）的子字段 */
+  /** Sub-fields of object types (e.g. array items) */
   properties?: Record<string, JsonSchemaProperty>;
   anyOf?: JsonSchemaProperty[];
   $ref?: string;
   minimum?: number;
   maximum?: number;
-  /** 对象类型（数组元素等）中必填的子字段 */
+  /** Required sub-fields of object types (e.g. array items) */
   required?: string[];
 }
 
@@ -40,7 +40,7 @@ export interface PluginInfo {
   id: string;
   name: string;
   version: string;
-  /** catalog：经签名目录安装，只有它能在界面上卸载 */
+  /** catalog: installed from the signed catalog; only these can be uninstalled in the UI */
   source: 'builtin' | 'catalog' | 'local' | 'pip';
   signed: boolean;
   state: PluginState;
@@ -50,7 +50,7 @@ export interface PluginInfo {
   error: string | null;
   config_schema: JsonSchema | null;
   options: Record<string, unknown>;
-  /** 该插件当前登记的 Provider id，按扩展点分组（只含非空项；未启用时为空） */
+  /** Provider ids this plugin currently registers, grouped by extension point (non-empty only; empty when disabled) */
   providers: Partial<PluginProviders>;
 }
 
@@ -59,7 +59,7 @@ export interface PluginsOverview {
   plugins: PluginInfo[];
 }
 
-/** 签名目录（GitHub release `plugins`）中的插件，以及本机已安装的版本 */
+/** Plugin in the signed catalog (GitHub release `plugins`), plus the locally installed version */
 export interface CatalogEntry {
   id: string;
   name: string;
@@ -67,24 +67,24 @@ export interface CatalogEntry {
   kind: string;
   extension_points: string[];
   description: string;
-  /** 插件依赖的 ab_sdk 版本范围 */
+  /** ab_sdk version range the plugin depends on */
   sdk: string;
   min_ab_version: string;
   authors: string[];
   permissions: string[];
   has_web: boolean;
-  /** 源码位置：作者仓库与固定的 commit */
+  /** Source location: author repository and pinned commit */
   repo: string;
   commit: string;
-  /** 插件在仓库中的子目录，"." 为仓库根 */
+  /** Plugin subdirectory in the repository, "." is the root */
   path: string;
   readme: string;
   installed_version: string | null;
-  /** 目录版本比已安装版本新（后端按 PEP 440 比较） */
+  /** Catalog version is newer than installed (compared by the backend per PEP 440) */
   update_available: boolean;
 }
 
-/** 插件提供的 Provider id，按扩展点分组 */
+/** Provider ids provided by the plugin, grouped by extension point */
 export interface PluginProviders {
   downloader: string[];
   notifier: string[];

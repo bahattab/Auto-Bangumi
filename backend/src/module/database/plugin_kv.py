@@ -1,4 +1,4 @@
-"""插件键值仓储：值以 JSON 文本存储。"""
+"""Plugin key-value repo: values are stored as JSON text."""
 
 import json
 from typing import Any
@@ -15,7 +15,7 @@ class PluginKVDatabase:
         self.session = session
 
     async def get(self, plugin_id: str, key: str) -> tuple[bool, Any]:
-        """返回 (是否存在, 值)，以区分「不存在」与「存的就是 null」。"""
+        """Return (exists, value), distinguishing "missing" from a stored null."""
         result = await self.session.execute(
             select(PluginKV.value).where(
                 col(PluginKV.plugin_id) == plugin_id, col(PluginKV.key) == key

@@ -1,10 +1,10 @@
-"""通知渠道契约。
+"""Notification channel contract.
 
-插件用 ``@provider(points.NOTIFIER, id="mychannel")`` 返回一个
-:data:`NotifierFactory`。用户在通知设置里添加 ``type`` 为该 id 的渠道后，
-宿主会用该渠道条目构造 :class:`Notifier`。渠道的凭据等配置建议放在插件自己的
-``config_model`` 里（通过 ``self.config`` 读取）；渠道条目只携带模板和
-条目上的额外字段。
+A plugin returns a :data:`NotifierFactory` with
+``@provider(points.NOTIFIER, id="mychannel")``. When the user adds a channel of that
+``type`` in notification settings, the host builds a :class:`Notifier` from the entry.
+Put channel credentials etc. in the plugin's own ``config_model`` (read via
+``self.config``); the channel entry only carries templates and extra fields on it.
 """
 
 from collections.abc import Callable
@@ -14,11 +14,12 @@ from typing import Any, Literal, Protocol
 
 @dataclass(frozen=True)
 class NotifierSettings:
-    """通知设置中的一条渠道配置。"""
+    """One channel entry in notification settings."""
 
-    # 单集通知模板（{{title}}/{{season}}/{{episode}}/{{poster_url}}），可为空
+    # Episode notification template ({{title}}/{{season}}/{{episode}}/{{poster_url}}),
+    # may be empty
     template: str | None = None
-    # 渠道条目上除通用字段以外的其它字段
+    # Other fields on the channel entry beyond the common ones
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -27,21 +28,21 @@ class NotificationMessage:
     kind: Literal["episode", "event"]
     title: str
     body: str
-    # 以下仅 kind == "episode" 时有值
+    # The following are set only when kind == "episode"
     official_title: str | None = None
     season: int | None = None
     episode: int | float | None = None
-    # 配置了 notification.base_url 时为可公开访问的海报地址
+    # Publicly accessible poster URL when notification.base_url is configured
     poster_url: str | None = None
 
 
 class Notifier(Protocol):
     async def send(self, message: NotificationMessage) -> bool:
-        """投递一条消息，成功返回 True。"""
+        """Deliver one message; return True on success."""
         ...
 
     async def test(self) -> tuple[bool, str]:
-        """发送测试消息，返回 (是否成功, 说明)。"""
+        """Send a test message; return (success, detail)."""
         ...
 
 
@@ -50,10 +51,12 @@ NotifierFactory = Callable[[NotifierSettings], Notifier]
 
 @dataclass(frozen=True)
 class RenderedMessage:
-    """``message_template`` 钩子处理的消息：系统事件推送前的标题与正文。
+    """Message processed by ``message_template`` hooks: title and body of a system
+    event before push.
 
-    初始值来自事件的 ``describe()``；钩子返回新的 RenderedMessage 即可改写，
-    返回 None 表示不修改。多个钩子按优先级依次处理，后一个拿到前一个的结果。
+    Initial values come from the event's ``describe()``; a hook returns a new
+    RenderedMessage to rewrite it, or None for no change. Multiple hooks run by
+    priority, each receiving the previous result.
     """
 
     title: str

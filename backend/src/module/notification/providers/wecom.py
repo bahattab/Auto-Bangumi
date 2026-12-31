@@ -1,4 +1,4 @@
-"""WeChat Work (企业微信) notification provider."""
+"""WeChat Work notification provider."""
 
 import logging
 from typing import TYPE_CHECKING
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class WecomProvider(NotificationProvider):
-    """WeChat Work (企业微信) notification provider using news message format."""
+    """WeChat Work notification provider using news message format."""
 
     def __init__(self, config: ProviderConfig):
         super().__init__(config)
@@ -22,7 +22,7 @@ class WecomProvider(NotificationProvider):
 
     async def send(self, notification: Notification) -> bool:
         """Send notification via WeChat Work."""
-        title = f"【番剧更新】{notification.official_title}"
+        title = f"[New episode] {notification.official_title}"
         msg = self._format_message(notification)
 
         data = {
@@ -44,8 +44,8 @@ class WecomProvider(NotificationProvider):
         data = {
             "key": self.token,
             "type": "news",
-            "title": "AutoBangumi 通知测试",
-            "msg": "通知测试成功！\nNotification test successful!",
+            "title": "AutoBangumi notification test",
+            "msg": "Notification test successful!",
         }
         try:
             resp = await self.post_data(self.notification_url, data)

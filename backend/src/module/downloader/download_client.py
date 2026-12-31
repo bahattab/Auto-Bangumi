@@ -24,16 +24,18 @@ from .path import save_path_for
 
 logger = logging.getLogger(__name__)
 
-# 同一主机批量抓取 .torrent 文件的请求间隔（#1052）。批量收集整季时并发抓取
-# 会触发 nyaa 等站点的 429 限流；与 rss/engine.py 的 RSS_PER_HOST_DELAY 同思路，
-# 但这里是收集接口内的一次性批量抓取，取 1s 以控制接口延迟（24 集约 +23s）。
+# Delay between .torrent fetches on the same host (#1052). Concurrent fetching when
+# collecting a whole season triggers 429 rate limits on sites like nyaa; same idea as
+# RSS_PER_HOST_DELAY in rss/engine.py, but this is a one-off batch inside the collect
+# endpoint, so 1s bounds the endpoint latency (about +23s for 24 episodes).
 TORRENT_FETCH_PER_HOST_DELAY = 1.0
 
 
 async def _fetch_torrent_files(
     req: RequestContent, torrents: list[Torrent]
 ) -> list[bytes]:
-    """抓取种子文件内容：同主机串行加延时，不同主机并行，失败项丢弃（#1052）。"""
+    """Fetch torrent file contents: serial with delay per host, hosts in parallel,
+    failures dropped (#1052)."""
     by_host: dict[str, list[Torrent]] = defaultdict(list)
     for t in torrents:
         by_host[urlparse(t.url).netloc].append(t)
@@ -55,7 +57,8 @@ async def _fetch_torrent_files(
 
 
 def _valid_add_request(request: AddRequest) -> bool:
-    """宿主直接使用这些字段；类型不对的结果按钩子失败处理（str 标签也拒绝）。"""
+    """The host uses these fields directly; wrong types count as hook failures (str
+    tags are rejected too)."""
     return (
         isinstance(request.save_path, (str, type(None)))
         and isinstance(request.category, str)
@@ -71,9 +74,10 @@ async def _apply_adding_hooks(
     category: str,
     tags: str | None,
 ) -> tuple[str, str, str | None]:
-    """``torrent.adding``：插件修改保存路径、分类与标签。
+    """``torrent.adding``: plugins modify save path, category and tags.
 
-    ``ab:<id>`` 标签是重命名时定位番剧的依据，钩子删掉时补回并告警。
+    The ``ab:<id>`` tag is how renaming locates the bangumi; restore it with a warning
+    if a hook removes it.
     """
     runner = plugin_host.hook_runner(points.TORRENT_ADDING)
     if runner is None:
@@ -118,16 +122,17 @@ async def _apply_adding_hooks(
 # `_bookkeeping_lock` serializes reads/writes of this shared state across the
 # awaits in ``__aenter__``/``__aexit__``.
 # ---------------------------------------------------------------------------
-# 实例 id → (连接设置 key, 具体客户端)。每个下载器实例各缓存一个客户端。
+# instance id → (connection settings key, client). One cached client per instance.
 _client_cache: dict[str, tuple[tuple, DownloaderClient]] = {}
 _stale_clients: list[DownloaderClient] = []
 _active_holders: dict[int, int] = {}
 _pending_close: set[int] = set()
 _bookkeeping_lock = asyncio.Lock()
-# 凭据被服务端明确拒绝后的闩锁：实例 id → 失败时的连接设置 key。命中时 enter
-# 直接失败、不再发 login POST——每个 tick 重试一次登录，约 5 次即触发 qB 的
-# WebUI IP ban。设置变更（key 不同）自然解锁；同值重存经
-# clear_credential_latch()（AppContext.reload_settings）解锁。
+# Latch after the server explicitly rejects credentials: instance id → connection
+# settings key at failure. On a hit, enter fails at once without a login POST:
+# retrying every tick would trigger qB's WebUI IP ban after about 5 attempts.
+# Changing settings (different key) unlocks; re-saving the same values unlocks via
+# clear_credential_latch() (AppContext.reload_settings).
 _credential_failed: dict[str, tuple] = {}
 
 # Warn at most once per (client type, operation) when a backend cannot perform
@@ -136,14 +141,16 @@ _warned_unsupported: set[tuple[str, str]] = set()
 
 
 def downloader_ids() -> list[str]:
-    """所有下载器实例 id（配置顺序）。"""
+    """All downloader instance ids (config order)."""
     return [i.id for i in settings.plugins.instances if i.point == DOWNLOADER_POINT]
 
 
 def resolve_downloader_id(*candidates: str | None) -> str:
-    """取第一个指向已配置实例的候选 id；都为空时用默认实例（slots.downloader）。
+    """First candidate id that points to a configured instance; if all are empty, the
+    default instance (slots.downloader).
 
-    指向已删除实例的候选记录告警后跳过，不让一条规则卡住整轮。
+    Candidates pointing to a deleted instance are logged and skipped, so one rule
+    cannot stall the whole round.
     """
     known = downloader_ids()
     for candidate in candidates:
@@ -156,7 +163,7 @@ def resolve_downloader_id(*candidates: str | None) -> str:
 
 
 def _settings_key(d: DownloaderInstance) -> tuple:
-    # 带上 Provider 登记项：插件重载后登记项换新，旧客户端随之退役
+    # Includes the Provider entry: a plugin reload replaces it and retires old clients
     entry = plugin_host.get_registry().providers(points.DOWNLOADER).get(d.type)
     return (d.type, d.host, d.username, d.password, d.ssl, entry)
 
@@ -172,7 +179,8 @@ def _reset_client_cache() -> None:
 
 
 def clear_credential_latch() -> None:
-    """解除所有实例的凭据失败闩锁（配置保存后调用，允许用户重试同值凭据）。"""
+    """Clear every instance's credential latch (called after config save, so the user
+    can retry the same credentials)."""
     _credential_failed.clear()
 
 
@@ -207,7 +215,7 @@ class DownloadClient:
     """
 
     def __init__(self, instance_id: str | None = None):
-        # None：默认实例（slots.downloader）
+        # None: default instance (slots.downloader)
         self.instance: DownloaderInstance = (
             settings.downloader
             if instance_id is None
@@ -223,8 +231,9 @@ class DownloadClient:
         else:
             if cached is not None:
                 # Settings changed: retire the previous client, close it later.
-                # 用列表累积——连续两次改设置（期间没有 enter）不得把第一个
-                # 被撤下的客户端顶掉，否则它的连接池泄漏到进程结束。
+                # Accumulate in a list: two settings changes in a row (with no enter in
+                # between) must not displace the first retired client, or its
+                # connection pool leaks until the process exits.
                 _stale_clients.append(cached[1])
             self.client = self.__getClient(self.instance)
             _client_cache[self.instance_id] = (key, self.client)
@@ -232,9 +241,10 @@ class DownloadClient:
 
     @staticmethod
     def __getClient(instance: DownloaderInstance) -> DownloaderClient:
-        """按实例的 Provider id 从扩展注册表取下载器工厂并实例化。
+        """Get the downloader factory from the registry by the instance's Provider id
+        and instantiate it.
 
-        内置的 qbittorrent / aria2 / mock 与插件提供的下载器走同一条路径。
+        Builtin qbittorrent / aria2 / mock and plugin downloaders take the same path.
         """
         downloader_type = instance.type
         factory = plugin_host.provider(points.DOWNLOADER, downloader_type)
@@ -250,15 +260,16 @@ class DownloadClient:
             ssl=instance.ssl,
             instance_id=instance.id,
         )
-        # 只实现 CoreDownloaderClient 的后端（如 aria2 没有 qB 的 RSS 规则）
-        # 由 _supports() 按 capabilities 跳过不支持的操作
+        # Backends implementing only CoreDownloaderClient (e.g. aria2 has no qB RSS
+        # rules) have unsupported operations skipped by _supports() via capabilities
         return factory(conn)
 
     @property
     def last_auth_error(self) -> str | None:
-        """最近一次认证失败的原因（unreachable | credentials | banned）。
+        """Reason of the last auth failure (unreachable | credentials | banned).
 
-        仅 qBittorrent 客户端会区分原因；aria2/mock 无此属性时返回 None。
+        Only the qBittorrent client distinguishes reasons; aria2/mock lack the
+        attribute and return None.
         """
         return getattr(self.client, "last_auth_error", None)
 
@@ -279,9 +290,9 @@ class DownloadClient:
 
     async def __aenter__(self):
         if _credential_failed.get(self.instance_id) == self._cache_key:
-            # 凭据上次已被服务端明确拒绝且设置未变：不再发 login POST，
-            # 避免逐 tick 累积到 qB 的 IP ban。checker/等待循环读的是
-            # 具体客户端上的失败原因，这里补齐。
+            # Credentials were already rejected and settings are unchanged: send no
+            # login POST, so ticks do not add up to qB's IP ban. The checker/wait loop
+            # reads the failure reason on the client, so fill it in here.
             if hasattr(self.client, "last_auth_error"):
                 self.client.last_auth_error = "credentials"  # ty: ignore[invalid-assignment]
             raise ConnectionError(
@@ -291,9 +302,9 @@ class DownloadClient:
 
         stale_to_close: list[DownloaderClient] = []
         async with _bookkeeping_lock:
-            # 先把自己计入引用——auth() 是 await 点，期间一个"设置变更"块
-            # 可能进来关闭被撤下的客户端；不先占坑的话，自己正在登录的
-            # 客户端会被从脚下抽走。
+            # Count ourselves first: auth() is an await point, during which a
+            # "settings changed" block may close the retired client; without claiming
+            # it first, the client we are logging in could be pulled from under us.
             _active_holders[id(self.client)] = (
                 _active_holders.get(id(self.client), 0) + 1
             )
@@ -337,7 +348,8 @@ class DownloadClient:
         return self
 
     async def _release_holder(self) -> None:
-        """释放本块对具体客户端的引用；若是最后一个且已标记待关，则关闭。"""
+        """Release this block's reference to the client; close it if this was the last
+        one and it is marked for closing."""
         client = self.client
         to_close = False
         async with _bookkeeping_lock:
@@ -461,11 +473,11 @@ class DownloadClient:
         when necessary. Tags each torrent with ``ab:<bangumi_id>`` for later
         episode-offset lookup during rename.
 
-        返回 :class:`AddResult`，区分"新增成功 / 已添加过 / 投递失败"，
-        调用方据此决定是否重试或发送失败通知。
+        Returns an :class:`AddResult` distinguishing added / already added / failed,
+        so the caller can decide whether to retry or send a failure notification.
         """
         bangumi.save_path = save_path_for(bangumi, self.instance.path)
-        # 种子行记录实际投递的实例，之后的重命名 / 删除按它路由
+        # The torrent row records the instance used; later rename / delete routes by it
         for t in torrent if isinstance(torrent, list) else [torrent]:
             t.downloader_id = self.instance_id
         torrent_url: str | list[str] | None
@@ -542,10 +554,12 @@ class DownloadClient:
 
 
 class DownloaderPool:
-    """一次操作内按实例 id 惰性进入 :class:`DownloadClient`，退出时全部释放。
+    """Lazily enter a :class:`DownloadClient` per instance id during one operation and
+    release all on exit.
 
-    进入失败的实例在本池内记住、直接抛 ``ConnectionError``，不再重复登录
-    （一轮 RSS 可能有很多种子指向同一个不可用实例）。
+    Instances that failed to enter are remembered and raise ``ConnectionError``
+    directly, without logging in again (one RSS round may have many torrents for the
+    same unavailable instance).
     """
 
     def __init__(self) -> None:
@@ -575,8 +589,9 @@ class DownloaderPool:
         return self._clients[instance_id]
 
 
-# WebUI 下载器页与 MCP list_downloads 用到的字段；其余字段（如带全部 tracker
-# 的 magnet_uri）不下发，否则种子多时一帧 SSE 可达几十 MB。
+# Fields used by the WebUI downloader page and MCP list_downloads; others (such as
+# magnet_uri with all trackers) are not sent, or one SSE frame could reach tens of MB
+# with many torrents.
 LISTED_TORRENT_FIELDS = (
     "hash",
     "name",
@@ -598,10 +613,12 @@ LISTED_TORRENT_FIELDS = (
 async def list_torrents(
     status_filter: str | None = None, timeout: float | None = None
 ) -> list[dict] | None:
-    """所有下载器实例中 Bangumi 分类的种子，每条带 ``downloader_id``。
+    """Torrents in the Bangumi category across all instances, each with
+    ``downloader_id``.
 
-    每条只保留 ``LISTED_TORRENT_FIELDS`` 中下载器返回了的字段。
-    不可用（或超过 ``timeout`` 秒）的实例跳过；全部实例都不可用时返回 None。
+    Each keeps only the ``LISTED_TORRENT_FIELDS`` the downloader returned.
+    Unavailable instances (or slower than ``timeout`` seconds) are skipped; None if
+    all are unavailable.
     """
 
     async def one(instance_id: str) -> list[dict]:

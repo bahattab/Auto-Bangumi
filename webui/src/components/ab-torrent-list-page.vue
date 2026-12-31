@@ -5,6 +5,7 @@ import type { Torrent } from '#/torrent';
 import { useTorrentList } from '@/hooks/useTorrentList';
 import { useDownloaderInstances } from '@/hooks/useDownloaderInstances';
 
+const { tr } = useTranslator();
 const props = defineProps<{
   title: string;
   loadFn: () => Promise<Torrent[]>;
@@ -23,7 +24,7 @@ const {
 } = useTorrentList(props.loadFn);
 
 const { t } = useI18n();
-// 多个下载器实例时标出种子所在的实例
+// With several downloader instances, show which instance a torrent is on
 const downloaders = useDownloaderInstances();
 const { confirm } = useConfirm();
 
@@ -125,7 +126,9 @@ onActivated(load);
           </svg>
         </div>
         <div class="torrent-info">
-          <span class="torrent-name">{{ torrent.name }}</span>
+          <span class="torrent-name" :title="torrent.name">{{
+            tr(torrent.name, true)
+          }}</span>
           <div class="torrent-tags">
             <ab-tag
               v-if="torrent.downloaded"
@@ -226,7 +229,8 @@ onActivated(load);
     );
   }
 
-  // 行底色（含悬停混色）接近 --color-border，行内标签描边提一级
+  // The row background (including the hover mix) is close to --color-border, so inline
+  // tag borders go one step stronger
   :deep(.ab-tag) {
     border-color: var(--color-border-hover);
   }
@@ -235,7 +239,8 @@ onActivated(load);
   &--selected:hover {
     background: color-mix(in srgb, var(--color-primary) 12%, transparent);
     outline: 1px solid var(--color-primary);
-    // 首行贴着滚动容器顶边，外描边会被裁掉，改为内描边
+    // The first row touches the top of the scroll container and an outer outline would
+    // be clipped, so use an inset one
     outline-offset: -1px;
   }
 }
@@ -249,7 +254,7 @@ onActivated(load);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 10px;
+  margin-inline-end: 10px;
   transition: all var(--transition-fast);
   color: var(--color-white);
 
@@ -281,6 +286,6 @@ onActivated(load);
 }
 
 .torrent-delete {
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }
 </style>

@@ -20,8 +20,12 @@ import {
   pluginReason,
 } from '@/utils/plugin-text';
 
-// 插件卡片不参与全局保存：每次改动直接调 /plugins 接口落盘并应用，
-// 随后刷新 config store 的 plugins 段，避免全局保存用旧值覆盖。
+// Plugin cards don't take part in the global save: each change calls the /plugins API
+// directly to persist and apply,
+// then refreshes the plugins section of the config store so a global save doesn't
+// overwrite it with stale values.
+
+const { tr } = useTranslator();
 const { t } = useMyI18n();
 const message = useMessage();
 const router = useRouter();
@@ -30,7 +34,8 @@ const configStore = useConfigStore();
 
 const overview = ref<PluginsOverview | null>(null);
 const drafts = ref<Record<string, Record<string, unknown>>>({});
-// 并发操作各自占用一个 key，互不覆盖对方的加载态
+// Concurrent operations each hold their own key, without overwriting each other's
+// loading state
 const busy = ref(new Set<string>());
 const loadError = ref(false);
 let seenVersion = pluginSetVersion.value;
@@ -41,7 +46,8 @@ const stateType = {
   error: 'danger',
 } as const;
 
-// 只重建服务端配置或 schema 有变化的插件草稿，其它卡片里未保存的编辑保留
+// Rebuild drafts only for plugins whose server config or schema changed; unsaved edits
+// in other cards are kept
 function apply(data: PluginsOverview) {
   const saved = (p?: PluginInfo) =>
     p && JSON.stringify([p.options, p.config_schema]);
@@ -67,7 +73,7 @@ async function load() {
   }
 }
 
-// 草稿与服务端配置不同即为未保存
+// A draft differing from the server config is unsaved
 function isDirty(plugin: PluginInfo) {
   const saved = fillSchemaDefaults(
     schemaFields(plugin.config_schema),
@@ -88,7 +94,8 @@ async function run(
     seenVersion = pluginSetVersion.value;
     return true;
   } catch {
-    // 后端的具体原因（如验签失败）由 axios 拦截器另行提示
+    // The backend's specific reason (e.g. signature verification failure) is reported
+    // separately by the axios interceptor
     message.error(t(`config.plugins_set.${failKey}`));
     return false;
   } finally {
@@ -100,7 +107,8 @@ function setAllowUnsigned(value: boolean) {
   run('__settings', () => apiPlugins.updateSettings(value));
 }
 
-// 正在引用该插件 Provider 的设置项；停用或卸载后它们会失效
+// Settings that currently reference this plugin's Provider; they stop working after
+// disable or uninstall
 function usages(plugin: PluginInfo): string[] {
   const own = plugin.providers;
   const { plugins, notification } = configStore.config;
@@ -146,7 +154,8 @@ async function setEnabled(plugin: PluginInfo, enabled: boolean) {
   run(plugin.id, () => apiPlugins.update(plugin.id, { enabled }));
 }
 
-// 选项表单只在失焦后显示错误；保存时让未碰过的字段也显示
+// Option forms show errors only after blur; on save, make untouched fields show them
+// too
 const forms: Record<string, InstanceType<typeof PluginSchemaForm> | null> = {};
 
 async function saveOptions(plugin: PluginInfo) {
@@ -157,9 +166,12 @@ async function saveOptions(plugin: PluginInfo) {
   if (ok) message.success(t('config.plugins_set.save_success'));
 }
 
-// 只有签名目录安装的插件（source 为 catalog）显示卸载按钮：后端卸载的前提
-// （installed.json 指向含 plugin.toml 的版本目录）与加载器判定 catalog 来源
-// 是同一条件。LLM 提供商插件不在此列表中，仍在 LLM 设置里管理。
+// Only plugins installed from the signed catalog (source is catalog) show the uninstall
+// button: the precondition for
+// backend uninstall (installed.json points to a version directory containing
+// plugin.toml) is the same condition the loader
+// uses to classify the catalog source. LLM provider plugins are not in this list; they
+// are still managed in LLM settings.
 async function uninstall(plugin: PluginInfo) {
   const confirmed = await confirm({
     title: t('config.plugins_set.uninstall_confirm_title', {
@@ -182,12 +194,13 @@ async function uninstall(plugin: PluginInfo) {
 
 onMounted(load);
 
-// 设置页被 KeepAlive 缓存：插件市场安装或更新后，再次进入时重新加载列表
+// The settings page is cached by KeepAlive: after an install or update in the plugin
+// market, reload the list on re-entry
 onActivated(async () => {
   const version = pluginSetVersion.value;
   if (seenVersion === version) return;
   await load();
-  // 失败时下次进入再试
+  // Retry on next entry if it fails
   if (!loadError.value) seenVersion = version;
 });
 </script>
@@ -256,14 +269,14 @@ onActivated(async () => {
         </div>
 
         <p v-if="plugin.description" class="plugin__desc">
-          {{ pluginDescription(t, plugin) }}
+          {{ tr(pluginDescription(t, plugin)) }}
         </p>
         <AbAlert
           v-if="plugin.error && plugin.error !== 'not_enabled'"
           :type="plugin.state === 'error' ? 'danger' : 'info'"
           :title="$t(`config.plugins_set.state_${plugin.state}`)"
         >
-          {{ pluginReason(t, plugin.error) }}
+          {{ tr(pluginReason(t, plugin.error)) }}
         </AbAlert>
         <p
           v-if="plugin.permissions.length"
@@ -355,7 +368,8 @@ onActivated(async () => {
   font-size: 12px;
 }
 
-// 插件之间用分隔线（与下方目录段一致），不在折叠面板里再套一层卡片
+// Plugins are separated by dividers (same as the catalog section below), without
+// another card layer inside the fold panel
 .plugin {
   display: flex;
   flex-direction: column;
@@ -383,7 +397,8 @@ onActivated(async () => {
   gap: 6px;
 }
 
-// 选项区高度过渡（与 ab-fold-panel 一致）；不支持 ::details-content 的浏览器退化为即时切换
+// Options area height transition (same as ab-fold-panel); browsers without
+// ::details-content fall back to an instant toggle
 .plugin__options {
   interpolate-size: allow-keywords;
 

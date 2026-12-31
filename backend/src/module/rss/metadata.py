@@ -1,8 +1,10 @@
-"""新规则入库前的元数据补全（``metadata_provider`` 扩展点）。
+"""Metadata completion before storing new rules (``metadata_provider`` extension
+point).
 
-RSS 订阅的 ``parser`` 字段选择元数据源：内置的 ``mikan``（解析 Mikan 番剧
-页面的海报与官方标题）与 ``tmdb`` 以 ``core`` 身份登记，插件可登记新的 id。
-未登记的取值（如 ``none``）不做任何补全。
+The RSS feed's ``parser`` field selects the source: built-in ``mikan`` (parses
+poster and official title from the Mikan bangumi page) and ``tmdb`` are
+registered as ``core``; plugins may register new ids.
+Unregistered values (e.g. ``none``) do no completion.
 """
 
 import contextlib
@@ -21,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class MikanMetadata:
-    """从 Mikan 番剧页面读取海报与官方标题。"""
+    """Read the poster and official title from the Mikan bangumi page."""
 
     async def enrich(self, request: MetadataRequest) -> Metadata | None:
         homepage = request.torrent.homepage
@@ -44,7 +46,8 @@ class MikanMetadata:
 
 
 class TmdbMetadata:
-    """按标题搜索 TMDB；未命中时沿用原标题，年份与海报置空（与 3.x 一致）。"""
+    """Search TMDB by title; on a miss keep the title and leave year and poster
+    empty (as in 3.x)."""
 
     async def enrich(self, request: MetadataRequest) -> Metadata | None:
         current = request.current
@@ -68,7 +71,8 @@ CORE_PROVIDERS: dict[str, MetadataProvider] = {
 
 
 def _valid_metadata(result: Metadata) -> bool:
-    """字段会直接写入新规则；标题为空、季度非整数等结果按失败处理。"""
+    """Fields are written straight into the new rule; empty title, non-integer season
+    etc. count as failure."""
     return (
         isinstance(result, Metadata)
         and isinstance(result.official_title, str)
@@ -86,7 +90,7 @@ async def _resolve(parser_id: str, request: MetadataRequest) -> Metadata | None:
     if entry is None:
         return None
     if entry.plugin_id == plugin_host.CORE:
-        # 内置源的异常照旧向上抛出，保持 3.x 行为
+        # Built-in source exceptions still propagate, keeping 3.x behavior
         return await entry.factory().enrich(request)
 
     async def call() -> Metadata | None:
@@ -103,11 +107,11 @@ async def _resolve(parser_id: str, request: MetadataRequest) -> Metadata | None:
         try:
             result = await call()
         except Exception as e:
-            logger.warning("[Plugin:%s] 元数据源失败：%s", entry.plugin_id, e)
+            logger.warning("[Plugin:%s] Metadata source failed: %s", entry.plugin_id, e)
             return None
     if result is not None and not _valid_metadata(result):
         logger.warning(
-            "[Plugin:%s] 元数据源返回了无效结果 %s，已忽略",
+            "[Plugin:%s] Metadata source returned an invalid result %s, ignored",
             entry.plugin_id,
             type(result).__name__,
         )

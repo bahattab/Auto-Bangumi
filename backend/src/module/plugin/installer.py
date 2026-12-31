@@ -1,18 +1,20 @@
-"""签名目录来源的安装管线（设计文档第 2.4 节），LLM 插件与通用插件共用。
+"""Install pipeline for signed catalog sources (design doc 2.4), shared by LLM and
 
-安全边界与更新系统一致：
+The security boundary matches the update system:
 
-1. ``catalog.json`` 本身也验签（防索引篡改 / 降级）；
-2. 每个插件 zip 校验 sha256 + ed25519 签名，拒绝未签名 / 坏签名；
-3. ``_safe_extract`` 防 zip-slip；
-4. 清单逐项校验后才落到 ``<root>/<id>/<version>/``，并写入版本指针
-   ``installed.json``。
+1. ``catalog.json`` itself is signature-checked (no index tampering / downgrade);
+2. every plugin zip is checked for sha256 + ed25519 signature; unsigned / bad
+   signatures are rejected;
+3. ``_safe_extract`` prevents zip-slip;
+4. only after each manifest passes validation is it written to
+   ``<root>/<id>/<version>/`` and the version pointer ``installed.json``.
 
-插件依赖限于 stdlib 与宿主已有的包，不做 pip 安装。
+Plugin dependencies are limited to stdlib and packages the host has; no pip install.
 
-``SignedCatalogInstaller`` 是下载 / 验签 / 解包 / 落盘的共用部分，子类决定发布
-tag、清单格式与安装后的刷新：``PluginInstaller`` 安装通用插件（``plugins`` tag，
-``plugin.toml`` 清单），LLM 提供商插件的安装器在 ``module.llm_plugins``。
+``SignedCatalogInstaller`` is the shared download / verify / unpack / write part;
+subclasses choose the release tag, manifest format and post-install refresh:
+``PluginInstaller`` installs general plugins (``plugins`` tag, ``plugin.toml``
+manifest); the LLM provider plugin installer is in ``module.llm_plugins``.
 """
 
 import asyncio
@@ -34,14 +36,16 @@ from module.update.signing import DEFAULT_PUBKEY_PATH, verify_bundle_signature
 
 logger = logging.getLogger(__name__)
 
-# 插件目录与 catalog 托管位置。
+# Where the plugin directory and catalog are hosted.
 GITHUB_OWNER = "EstrellaXD"
 GITHUB_REPO = "Auto_Bangumi"
 _DL_HEADERS = {"User-Agent": "AutoBangumi-Plugins"}
 DEFAULT_PLUGINS_ROOT = Path("config") / "plugins"
-# 通用插件目录的公钥（与在线更新分开的一把密钥，私钥在 CI 的 PLUGIN_SIGNING_KEY）：
-# 插件签名只代表“维护者审查过这份代码”，不能用来批准更新包。放在 module/ 里，
-# 随在线更新包一起分发（更新包本身由更新密钥验签），旧镜像更新后也能验签目录
+# Public key of the general plugin catalog (a key separate from online updates; the
+# private key is CI's PLUGIN_SIGNING_KEY): a plugin signature only means "a maintainer
+# reviewed this code" and cannot approve update packages. It lives in module/ so it
+# ships with the online update package (itself verified with the update key), letting
+# old images verify the catalog after an update
 PLUGIN_PUBKEY_PATH = Path(__file__).with_name("ab_plugin_pubkey.pem")
 
 
@@ -50,7 +54,7 @@ def release_base(tag: str) -> str:
 
 
 def meets_min_version(app_version: str, min_ab: str) -> bool:
-    """app_version 是否满足 min_ab。非 semver 的开发版（DEV_VERSION）放行。"""
+    """Whether app_version meets min_ab. Non-semver dev builds (DEV_VERSION) pass."""
     try:
         return semver.VersionInfo.parse(app_version).compare(min_ab) >= 0
     except ValueError:
@@ -65,7 +69,7 @@ class InstallResult:
 
 
 def safe_extract(zip_path: Path, dest: Path) -> None:
-    """解压 zip 到 dest，拒绝绝对路径/`..` 越界成员（防 zip-slip）。"""
+    """Extract zip into dest, rejecting absolute paths / `..` escapes (zip-slip)."""
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -81,7 +85,8 @@ def safe_extract(zip_path: Path, dest: Path) -> None:
 class SignedCatalogInstaller:
     tag: ClassVar[str]
     catalog_schema: ClassVar[int]
-    # 版本目录里的清单文件名，卸载时据此确认目录归本安装器所有
+    # Manifest filename in the version directory; on uninstall it confirms that the
+    # directory belongs to this installer
     manifest_name: ClassVar[str]
 
     def __init__(
@@ -98,28 +103,29 @@ class SignedCatalogInstaller:
         self.app_version = app_version
         self._lock = asyncio.Lock()
 
-    # ------------------------------------------------------------ 子类实现
+    # ------------------------------------------------------------ Subclass hooks
 
     def _reject_reason(self, plugin_id: str) -> str | None:
-        """该 id 不允许经安装器安装 / 卸载的原因（如与内置同名）。"""
+        """Why this id may not be installed / uninstalled (e.g. clashes a builtin)."""
         raise NotImplementedError
 
     def _validate_manifest(self, unpacked: Path, entry: dict[str, Any]) -> str | None:
-        """解包目录里的清单是否与 catalog 条目一致且可用；返回问题描述，通过时
-        为 None。"""
+        """Whether the unpacked manifest matches the catalog entry and is usable;
+        returns a description of the problem, or None if it passes."""
         raise NotImplementedError
 
     def _check_entry(self, entry: dict[str, Any]) -> str | None:
-        """下载前对 catalog 条目的检查，默认只看宿主版本要求。"""
+        """Pre-download check of the catalog entry; default: host version only."""
         min_ab = entry.get("min_ab_version", "0.0.0")
         if not meets_min_version(self.app_version, min_ab):
             return f"Plugin requires AutoBangumi >= {min_ab}"
         return None
 
     def _reload(self, plugin_id: str) -> None:
-        """安装 / 卸载后让宿主看到变化（刷新缓存等）；默认没有。"""
+        """Let the host see changes after install / uninstall (e.g. refresh caches);
+        nothing by default."""
 
-    # ------------------------------------------------------------ 下载
+    # ------------------------------------------------------------ Download
 
     async def _get_client(self) -> httpx2.AsyncClient:
         if self._client is not None:
@@ -141,7 +147,7 @@ class SignedCatalogInstaller:
         return resp.text
 
     async def fetch_catalog(self) -> list[dict]:
-        """拉取并验签 catalog.json，返回插件条目列表。"""
+        """Fetch and verify catalog.json and return the plugin entries."""
         base = release_base(self.tag)
         catalog_bytes = await self._download_bytes(f"{base}/catalog.json")
         sig = await self._download_text(f"{base}/catalog.json.sig")
@@ -162,13 +168,14 @@ class SignedCatalogInstaller:
         plugins = catalog.get("plugins", [])
         return plugins if isinstance(plugins, list) else []
 
-    # ------------------------------------------------------------ 安装
+    # ------------------------------------------------------------ Install
 
     async def install(
         self, plugin_id: str, expected_version: str | None = None
     ) -> InstallResult:
-        """expected_version：用户确认过的版本；目录已换成别的版本时拒绝安装，
-        避免装上用户没看过权限的版本。"""
+        """expected_version: the version the user confirmed; refuse to install if the
+        catalog has moved to another one, so unreviewed permissions are never
+        installed."""
         async with self._lock:
             try:
                 return await self._install(plugin_id, expected_version)
@@ -221,7 +228,7 @@ class SignedCatalogInstaller:
             shutil.rmtree(staging, ignore_errors=True)
             return InstallResult(success=False, message=problem)
 
-        # promote：<root>/<id>/<version>/ + installed.json
+        # promote: <root>/<id>/<version>/ + installed.json
         target = self.root / plugin_id / version
         if target.exists():
             shutil.rmtree(target)
@@ -246,15 +253,17 @@ class SignedCatalogInstaller:
             return InstallResult(success=True)
 
     def _check_id(self, plugin_id: str) -> str | None:
-        """id 不合法或不允许经安装器安装 / 卸载的原因；可以时为 None。"""
-        # 同时挡住 "local"（本地插件目录）与路径穿越：id 会拼进文件系统路径
+        """Why the id is invalid or may not be installed / uninstalled; else None."""
+        # Also blocks "local" (local plugin directory) and path traversal: the id is
+        # joined into a filesystem path
         if not ID_RE.match(plugin_id) or plugin_id in RESERVED_IDS:
             return f"Invalid plugin id: {plugin_id}"
         return self._reject_reason(plugin_id)
 
     def _uninstall_reject_reason(self, plugin_id: str) -> str | None:
-        # 只删经本安装器装入的目录（installed.json 指向含本类清单的版本目录），
-        # 绝不碰 config/plugins/ 下的其它内容：本地插件、另一类安装器装入的插件
+        # Only delete directories installed by this installer (installed.json points
+        # to a version directory holding this class's manifest); never touch anything
+        # else under config/plugins/: local plugins or the other installer's plugins
         version = installed_version(self.root, plugin_id)
         if (
             not version
@@ -264,15 +273,16 @@ class SignedCatalogInstaller:
         return None
 
     async def _after_uninstall(self, plugin_id: str) -> None:
-        """卸载后清理插件的其它数据（如凭据）；默认没有。"""
+        """Clean up other plugin data (e.g. secrets) on uninstall; none by default."""
 
 
 class PluginInstaller(SignedCatalogInstaller):
-    """通用插件（``plugin.toml``）：从 ``plugins`` tag 安装到 ``config/plugins/<id>/``。
+    """General plugins (``plugin.toml``): installed from the ``plugins`` tag into
+    ``config/plugins/<id>/``.
 
-    ``catalog.json`` 条目：``id``、``name``、``version``、``kind``、
-    ``extension_points``、``sdk``、``min_ab_version``、``asset``、``sha256``、
-    ``description``。zip 的内容在 zip 根（``ab-plugin pack`` 的产物）。
+    ``catalog.json`` entries: ``id``, ``name``, ``version``, ``kind``,
+    ``extension_points``, ``sdk``, ``min_ab_version``, ``asset``, ``sha256``,
+    ``description``. The zip content sits at the zip root (``ab-plugin pack`` output).
     """
 
     tag = "plugins"

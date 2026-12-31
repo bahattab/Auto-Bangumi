@@ -1,12 +1,14 @@
-"""插件 REST 路由的分发端点：``/api/v1/plugins/{plugin_id}/{path:path}``。
+"""Dispatch endpoint for plugin REST routes:
+``/api/v1/plugins/{plugin_id}/{path:path}``.
 
-鉴权在这里以路由依赖的形式强制（``get_current_user``），插件路由无法绕过，
-也就无法注册匿名端点。请求转发给 ``AppContext.plugin_routes`` 中该插件的
-路由；插件未启用或未提供路由时返回 404。
+Authentication is enforced here as a route dependency (``get_current_user``), which
+plugin routes cannot bypass, so they cannot register anonymous endpoints. Requests
+are forwarded to the plugin's routes in ``AppContext.plugin_routes``; 404 is returned
+when the plugin is not enabled or provides no routes.
 
-该路由至少需要 ``/plugins/<id>/`` 之后的一段（可为空），因此不会遮蔽
-``module/api/plugins.py`` 中的 ``GET /plugins``、``PUT /plugins/settings``、
-``GET /plugins/providers`` 与 ``PUT /plugins/{id}``。
+The route needs at least one segment after ``/plugins/<id>/`` (may be empty), so it
+does not shadow ``GET /plugins``, ``PUT /plugins/settings``,
+``GET /plugins/providers`` and ``PUT /plugins/{id}`` in ``module/api/plugins.py``.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -25,9 +27,11 @@ _METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 
 
 class _Forward(Response):
-    """把当前请求原样交给插件路由，由插件路由自己发送响应。
+    """Hand the current request as is to the plugin routes, which send the response
+    themselves.
 
-    请求体未被读取（端点不声明 body 参数），插件路由可以正常读取。
+    The request body has not been read (the endpoint declares no body parameter), so
+    the plugin routes can read it normally.
     """
 
     def __init__(self, routes: PluginRoutes, plugin_id: str, sub_path: str) -> None:
@@ -38,8 +42,9 @@ class _Forward(Response):
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path: str = scope["path"]
-        # 与 Starlette Mount 一致：path 保持完整，root_path 指向挂载前缀，
-        # 插件路由按 ``path - root_path`` 匹配（即 /api/v1/plugins/<id> 之后的部分）
+        # Same as Starlette Mount: path stays complete, root_path points to the mount
+        # prefix, and plugin routes match on ``path - root_path`` (the part after
+        # /api/v1/plugins/<id>)
         child = {
             k: v
             for k, v in scope.items()
@@ -60,7 +65,8 @@ class _Forward(Response):
 async def plugin_route(
     plugin_id: str, path: str, ctx: AppContext = Depends(get_context)
 ):
-    """转发到插件 ``plugin_id`` 通过 ``points.API_ROUTER`` 提供的路由。"""
+    """Forward to the routes that plugin ``plugin_id`` provides via
+    ``points.API_ROUTER``."""
     routes = ctx.plugin_routes
     if plugin_id not in routes.plugin_ids():
         raise HTTPException(

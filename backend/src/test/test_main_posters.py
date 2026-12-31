@@ -1,4 +1,4 @@
-"""/posters 路由只能读海报目录内的文件。"""
+"""The /posters route may only read files inside the poster directory."""
 
 import pytest
 from fastapi.responses import FileResponse
@@ -10,7 +10,8 @@ import main
     ("path", "allowed"),
     [
         ("a.jpg", True),
-        # 同名前缀的兄弟目录：按字符串前缀检查时会被放行
+        # sibling directory with the same name prefix: a string prefix check would let
+        # it pass
         ("../posters_x/secret.jpg", False),
         ("../secret.jpg", False),
     ],

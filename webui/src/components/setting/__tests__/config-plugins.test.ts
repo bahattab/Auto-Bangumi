@@ -174,7 +174,7 @@ describe('config-plugins', () => {
     const wrapper = await mountPage([a, b]);
 
     await wrapper.find('input').setValue('typed');
-    // 第 0 个开关是 allow_unsigned，之后依次是插件 a、b
+    // Switch 0 is allow_unsigned, followed by plugins a and b
     wrapper
       .findAllComponents({ name: 'AbSwitch' })[2]
       .vm.$emit('update:model-value', true);
@@ -244,7 +244,7 @@ describe('config-plugins impact warning', () => {
   });
 
   function toggleOff(wrapper: Awaited<ReturnType<typeof mountPage>>) {
-    // 第 0 个开关是 allow_unsigned
+    // Switch 0 is allow_unsigned
     wrapper
       .findAllComponents({ name: 'AbSwitch' })[1]
       .vm.$emit('update:model-value', false);
@@ -252,7 +252,7 @@ describe('config-plugins impact warning', () => {
   }
 
   it.each([
-    // [插件 Provider, 确认结果, 是否询问, 是否停用]
+    // [plugin Provider, confirm result, whether asked, whether disabled]
     [{}, undefined, false, true],
     [{ downloader: ['aria2'] }, undefined, false, true],
     [{ downloader: ['tr'] }, false, true, false],

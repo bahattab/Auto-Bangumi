@@ -2,10 +2,14 @@
 import { ChevronDown } from '@lucide/vue';
 import { NCollapse, NCollapseItem } from 'naive-ui';
 
-// 折叠面板 v2：naive-ui NCollapse 负责展开状态与高度动画（reduced-motion 下由全局规则直接切换）。
-// NCollapse 的头部是无语义的 div，可聚焦的 button 与 aria-expanded 由插槽提供；
-// 点击冒泡到 naive-ui 的头部触发切换。正文始终挂载（display-directive="show"）。
-// 正文是以标题命名的 region，按钮用 aria-controls 指向它（headlessui 原先自动提供）。
+// Fold panel v2: naive-ui NCollapse handles expanded state and the height animation
+// (under reduced-motion the global rule switches instantly).
+// The NCollapse header is a div without semantics; the focusable button and
+// aria-expanded come from the slot;
+// the click bubbles to naive-ui's header to toggle. The body stays mounted
+// (display-directive="show").
+// The body is a region named by the title, and the button points to it with
+// aria-controls (headlessui used to provide this automatically).
 const { title = 'title', defaultOpen = true } = defineProps<{
   title: string;
   defaultOpen?: boolean;
@@ -105,7 +109,7 @@ const id = useId();
 
 .fold-panel-title {
   flex: 1;
-  text-align: left;
+  text-align: start;
   font-size: 15px;
   font-weight: 600;
 }
@@ -119,12 +123,13 @@ const id = useId();
   }
 }
 
-// naive-ui 的箭头与正文上边距不用：箭头画在 button 里，间距由 body 自己给
+// naive-ui's arrow and body top padding are unused: the arrow is drawn inside the
+// button and the body sets its own spacing
 .fold-panel :deep(.n-collapse-item-arrow) {
   display: none;
 }
 
-// naive-ui 的选择器带三层祖先类，这里写全才能压过
+// naive-ui's selector carries three ancestor classes; spell them all out to override it
 .fold-panel
   :deep(
     .n-collapse-item

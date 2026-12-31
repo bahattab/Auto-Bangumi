@@ -138,7 +138,8 @@ async function handleCreateToken(): Promise<void> {
   }
 }
 
-// 令牌只显示一次：复制失败时如实提示，令牌保持显示供手动复制
+// The token is shown only once: report copy failures honestly and keep it visible for
+// manual copying
 async function copyIssuedToken(): Promise<void> {
   if (await copyText(issuedToken.value)) {
     message.success(t('access.token_copied'));

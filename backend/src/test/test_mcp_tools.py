@@ -17,14 +17,14 @@ from test.factories import make_bangumi
 
 
 def _json(result: types.CallToolResult):
-    """结果只有一段 JSON 文本，返回解析后的值。"""
+    """The result is a single JSON text block; return the parsed value."""
     [content] = result.content
     assert isinstance(content, types.TextContent)
     return json.loads(content.text)
 
 
 async def _call(name: str, args: dict):
-    """经 ``mcp.call_tool`` 调用工具，返回解析后的 JSON 文本。"""
+    """Call a tool via ``mcp.call_tool`` and return the parsed JSON text."""
     return _json(await mcp.call_tool(name, args))
 
 
@@ -185,7 +185,9 @@ class TestBangumiToDict:
 
 
 class TestToolsDefinitions:
-    """内置工具的名称与参数名必须与旧的手写 schema 一致，已有客户端才能继续使用。"""
+    """Built-in tool and parameter names must match the old hand-written schema so
+    existing clients keep working.
+    """
 
     async def test_tool_names_and_arguments_unchanged(self):
         tools = {t.name: t for t in await mcp.list_tools()}
@@ -211,7 +213,7 @@ class TestToolsDefinitions:
         for name, args in expected.items():
             assert set(tools[name].input_schema["properties"]) == args, name
             assert tools[name].description
-            # 结果是 JSON 文本，不声明 outputSchema
+            # the result is JSON text; no outputSchema is declared
             assert tools[name].output_schema is None
 
     async def test_required_and_enum_from_type_hints(self):
@@ -598,7 +600,9 @@ class TestCallToolResult:
     """Verify call_tool wraps results in one JSON text block and turns errors into is_error."""
 
     async def test_result_is_single_json_text_block(self):
-        """列表结果也只有一段 JSON 文本（MCPServer 默认会拆成每项一段）。"""
+        """List results are also a single JSON text block (MCPServer by default splits
+        them into one per item).
+        """
         bangumi = [make_bangumi(id=1), make_bangumi(id=2, title_raw="Another")]
         ctx = _mock_db(bangumi_list=bangumi)
 
@@ -609,7 +613,9 @@ class TestCallToolResult:
         assert [b["id"] for b in _json(result)] == [1, 2]
 
     async def test_exception_returns_is_error_with_message(self):
-        """处理函数抛出异常时返回 is_error 结果，错误文本保留原始消息。"""
+        """A handler exception yields an is_error result that keeps the original message
+        in the error text.
+        """
         with patch(
             "module.mcp.tools.Database",
             side_effect=RuntimeError("something broke"),

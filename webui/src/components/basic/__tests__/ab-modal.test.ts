@@ -90,7 +90,7 @@ describe('ab-modal', () => {
 
     const innerBody = document.querySelector('#inner-body') as HTMLElement;
     expect(innerBody).not.toBeNull();
-    // naive-ui 的 clickoutside 走 pointer/mouse 事件序列
+    // naive-ui's clickoutside follows the pointer/mouse event sequence
     for (const type of ['pointerdown', 'mousedown', 'click']) {
       innerBody.dispatchEvent(
         new MouseEvent(type, { bubbles: true, cancelable: true })

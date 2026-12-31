@@ -166,7 +166,9 @@ class TestNotificationManager:
             provider.send.assert_called_once_with(notify)  # ty: ignore[missing-attribute]
 
     async def test_test_provider_index_counts_disabled_rows(self, mock_settings):
-        """下标对应已保存的完整渠道列表（含停用项），用保存的配置测试。"""
+        """Indices refer to the full saved channel list (including disabled ones); test
+        with the saved config.
+        """
         disabled = ProviderConfig(type="bark", enabled=False, device_key="k")
         target = ProviderConfig(
             type="telegram", enabled=True, token="test", chat_id="123"
@@ -243,7 +245,9 @@ class TestTelegramProvider:
         mock_post.assert_called_once()
 
     async def test_send_prefers_poster_source_url(self, provider):
-        """有源 URL 时默认让 Telegram 服务端按 URL 拉图，不做本地上传（#1094）。"""
+        """With a source URL, by default let Telegram's server fetch the image by URL,
+        with no local upload (#1094).
+        """
         notify = Notification(
             official_title="Test Anime",
             season=1,
@@ -271,7 +275,9 @@ class TestTelegramProvider:
         mock_load.assert_not_called()
 
     async def test_send_falls_back_to_text_when_photo_send_fails(self, provider):
-        """sendPhoto 失败（返回 None）不再崩溃，降级发纯文本消息（#1094）。"""
+        """A failed sendPhoto (returns None) no longer crashes; fall back to a plain
+        text message (#1094).
+        """
         notify = Notification(
             official_title="Test Anime",
             season=1,
@@ -376,7 +382,9 @@ class TestBarkProvider:
         ],
     )
     async def test_deliver_text_sends_only_set_options(self, options, expected):
-        """#792：sound/group/level/url 只在设置时发送，旧配置的请求体不变。"""
+        """#792: sound/group/level/url are only sent when set, so request bodies from
+        old configs are unchanged.
+        """
         config = ProviderConfig(type="bark", device_key="k", **options)
         provider = BarkProvider(config)
 
@@ -402,7 +410,9 @@ class TestBarkProvider:
     async def test_send_icon_prefers_configured_icon_over_poster(
         self, icon, poster, expected
     ):
-        """配置的 icon 优先；未配置时沿用海报地址；都没有则不发 icon。"""
+        """A configured icon takes priority; otherwise keep the poster URL; with
+        neither, send no icon.
+        """
         provider = BarkProvider(ProviderConfig(type="bark", device_key="k", icon=icon))
         notify = Notification(official_title="Test Anime", season=1, episode=5)
 
@@ -477,7 +487,7 @@ class TestFormatMessageTemplate:
 
         message = provider._format_message(notify)
 
-        assert message == ("番剧名称：Test Anime\n季度： 第1季\n更新集数： 第5集")
+        assert message == ("Series: Test Anime\nSeason: 1\nEpisode: 5")
 
     def test_format_message_with_template_substitutes_variables(self):
         """A configured template replaces {{title}}/{{season}}/{{episode}}."""
@@ -508,7 +518,7 @@ class TestDiscordTemplate:
             await provider.send(notify)
 
         embed = mock_post.call_args[0][1]["embeds"][0]
-        assert embed["description"] == "**季度:** 第1季\n**集数:** 第5集"
+        assert embed["description"] == "**Season:** 1\n**Episode:** 5"
 
     async def test_send_with_template_uses_rendered_description(self):
         """A configured template overrides the embed description."""
@@ -551,7 +561,7 @@ class TestSendEvent:
 
         assert result is True
         title, body = mock_deliver.call_args[0]
-        assert title == "RSS 订阅连接异常"
+        assert title == "RSS feed connection failed"
         assert "My Feed" in body
         assert "timeout" in body
 
@@ -585,7 +595,9 @@ class TestSendEvent:
 
 
 class TestEventInboxContract:
-    """每个 SystemEvent 提供 kind/severity/once/dedup_key()/payload()，供通知中心持久化。"""
+    """Every SystemEvent provides kind/severity/once/dedup_key()/payload() for the
+    notification center to persist.
+    """
 
     def test_rss_failure_event_contract(self):
         event = RssFailureEvent(rss_name="Feed", rss_url="http://x/rss", error="boom")
@@ -621,7 +633,8 @@ class TestEventInboxContract:
         assert event.kind == "downloader_unavailable"
         assert event.severity == "error"
         assert event.once is False
-        # 按实例去重，reason 不进 dedup_key：unreachable→credentials 的翻转合并为一条
+        # dedup per instance, reason not in dedup_key: the unreachable→credentials flip
+        # merges into one
         assert event.dedup_key() == "downloader:default"
         assert event.payload() == {
             "host": "http://qb:8080",
@@ -629,14 +642,14 @@ class TestEventInboxContract:
             "instance": "default",
         }
         title, body = event.describe()
-        assert "下载器" in title
-        assert "密码" in body
+        assert "Downloader" in title
+        assert "password" in body
 
     def test_update_available_event_contract(self):
         event = UpdateAvailableEvent(current="3.3.0", latest="3.3.1", channel="beta")
         assert event.kind == "update_available"
         assert event.severity == "info"
-        assert event.once is True  # 每个版本只提醒一次，已读后不再重建
+        assert event.once is True  # once per version, not recreated once read
         assert event.dedup_key() == "update_available:3.3.1"
         assert event.payload() == {
             "current": "3.3.0",
@@ -658,7 +671,7 @@ class TestEventInboxContract:
         assert failed.kind == "update_failed"
         assert failed.severity == "error"
         title, body = failed.describe()
-        assert "失败" in title
+        assert "failed" in title
         assert "sig error" in body
 
 
@@ -743,7 +756,9 @@ class TestDeliverText:
         assert provider.notification_url == "https://sctapi.ftqq.com/SCT123abc.send"
 
     def test_server_chan_sc3_key_uses_ft07_endpoint(self):
-        """Server酱³ 的 sendkey 以 sctp<uid>t 开头，走 push.ft07.com 端点 (#904)。"""
+        """ServerChan³ sendkeys start with sctp<uid>t and use the push.ft07.com endpoint
+        (#904).
+        """
         config = ProviderConfig(type="server-chan", enabled=True, token="sctp456tXYZ")
         provider = ServerChanProvider(config)
 

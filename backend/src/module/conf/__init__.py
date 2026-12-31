@@ -7,8 +7,9 @@ from .log import LOG_PATH, setup_logger
 TMDB_API = "32b19d6a05b512190a056fa4e747cbbc"
 DATA_PATH = "sqlite:///data/data.db"
 LEGACY_DATA_PATH = Path("data/data.json")
-# 3.x 只比较 version.info 末行的 minor，读到 4.x 会当成 3.0 并重建数据库，
-# 所以 4.x 另写一份记录，version.info 保持 3.x 的最后状态，回退时仍安全。
+# 3.x only compares the minor version in the last line of version.info: it would take
+# 4.x for 3.0 and rebuild the database. So 4.x keeps its own record and leaves
+# version.info in its last 3.x state, which keeps a downgrade safe.
 VERSION_PATH = Path("config/version_v4.info")
 V3_VERSION_PATH = Path("config/version.info")
 POSTERS_PATH = Path("data/posters")

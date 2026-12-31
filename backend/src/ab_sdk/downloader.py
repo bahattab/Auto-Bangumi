@@ -1,10 +1,12 @@
-"""下载器契约：宿主的下载门面（DownloadClient）通过它驱动具体下载器。
+"""Downloader contract: the host download facade (DownloadClient) drives concrete
+downloaders through it.
 
-第三方下载器插件用 ``@provider(points.DOWNLOADER, id="...")`` 返回一个
-:data:`DownloaderFactory`：接收连接参数，返回实现 :class:`DownloaderClient`
-（至少 :class:`CoreDownloaderClient`）的对象。不同下载器能力不同，通过
-``capabilities`` 类属性声明，门面会跳过不支持的操作而不是报错。
-用户在设置里把下载器实例的 ``provider`` 设为该 id 即可启用。
+A third-party downloader plugin returns a :data:`DownloaderFactory` with
+``@provider(points.DOWNLOADER, id="...")``: it takes connection settings and returns an
+object implementing :class:`DownloaderClient` (at least
+:class:`CoreDownloaderClient`). Downloaders differ in abilities, declared by the
+``capabilities`` class attribute; the facade skips unsupported operations instead of
+failing. Users enable it by setting a downloader instance's ``provider`` to that id.
 """
 
 from collections.abc import Callable
@@ -138,13 +140,14 @@ class DownloaderClient(Protocol):
 
 @dataclass(frozen=True)
 class DownloaderConnection:
-    """来自设置页「下载器」一节的连接参数。"""
+    """Connection settings from the "Downloader" section of the settings page."""
 
     host: str
     username: str
     password: str
     ssl: bool
-    # 实例 id（``plugins.instances[].id``），供需要按实例保存本地状态的下载器使用
+    # Instance id (``plugins.instances[].id``), for downloaders keeping per-instance
+    # local state
     instance_id: str = "default"
 
 

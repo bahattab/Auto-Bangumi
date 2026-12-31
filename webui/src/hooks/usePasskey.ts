@@ -13,15 +13,15 @@ export const usePasskey = createSharedComposable(() => {
   const { t } = useMyI18n();
   const { isLoggedIn } = useAuth();
 
-  // 状态
+  // State
   const passkeys = ref<PasskeyItem[]>([]);
   const loading = ref(false);
   const isSupported = ref(isWebAuthnSupported());
-  // 本浏览器成功注册/使用过 passkey 的标记：登录页据此自动弹出认证。
-  // 浏览器无法在登录前查询设备上是否有可用凭证，只能靠本地记忆。
+  // Marks that this browser has registered/used a passkey successfully; the login page then auto-prompts.
+  // Browsers cannot query for usable credentials before login, so rely on local memory.
   const hasKnownPasskey = useLocalStorage('hasPasskey', false);
 
-  // 加载 Passkey 列表
+  // Load the Passkey list
   async function loadPasskeys() {
     if (!isLoggedIn.value) return;
 
@@ -35,7 +35,7 @@ export const usePasskey = createSharedComposable(() => {
     }
   }
 
-  // 注册新 Passkey
+  // Register a new Passkey
   async function addPasskey(deviceName: string): Promise<boolean> {
     try {
       await registerPasskey(deviceName);
@@ -55,9 +55,9 @@ export const usePasskey = createSharedComposable(() => {
     }
   }
 
-  // 使用 Passkey 登录
-  // silent：登录页自动弹出的认证——用户取消/失败时静默回落到密码表单，
-  // 不弹错误提示
+  // Log in with a Passkey
+  // silent: authentication auto-prompted by the login page. On user cancel/failure, fall back quietly to the password form
+  // without an error message
   async function loginWithPasskey(
     username?: string,
     options: { silent?: boolean } = {}
@@ -67,20 +67,20 @@ export const usePasskey = createSharedComposable(() => {
       hasKnownPasskey.value = true;
       isLoggedIn.value = true;
       message.success(t('notify.login_success'));
-      // 密码登录在 useAuth 里跳转；passkey 此前漏了这一步，导致登录成功
-      // 却停留在登录页（#登录卡住不转跳）
+      // Password login navigates in useAuth; passkey login used to miss this step, so it succeeded
+      // but stayed on the login page (#stuck on login, no redirect)
       await router.replace({ name: 'Index' });
       return true;
     } catch (error: unknown) {
       if (error && typeof error === 'object' && 'status' in error) {
-        // API 错误：axios 拦截器已提示，且不代表凭证失效
+        // API error: already reported by the axios interceptor, and does not mean the credential is invalid
         return false;
       }
       if (options.silent && error instanceof DOMException) {
-        // WebAuthn 仪式被取消/不可用（用户取消、设备上没有凭证、Safari
-        // 的手势限制——浏览器刻意不区分这几种）。解除自动弹出记忆，
-        // 避免每次打开登录页都弹一个注定失败的框；下次 passkey 登录
-        // 成功会重新记住。
+        // The WebAuthn ceremony was cancelled/unavailable (user cancel, no credential on device, Safari's
+        // gesture restriction; browsers deliberately do not distinguish these). Clear the auto-prompt memory
+        // so the login page does not show a doomed prompt every time; the next successful passkey login
+        // remembers it again.
         hasKnownPasskey.value = false;
         return false;
       }
@@ -91,7 +91,7 @@ export const usePasskey = createSharedComposable(() => {
     }
   }
 
-  // 删除 Passkey
+  // Delete a Passkey
   async function deletePasskey(passkeyId: number): Promise<boolean> {
     try {
       await apiPasskey.delete({ passkey_id: passkeyId });
@@ -108,13 +108,13 @@ export const usePasskey = createSharedComposable(() => {
   }
 
   return {
-    // 状态
+    // State
     passkeys,
     loading,
     isSupported,
     hasKnownPasskey,
 
-    // 方法
+    // Methods
     loadPasskeys,
     addPasskey,
     loginWithPasskey,

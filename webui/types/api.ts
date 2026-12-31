@@ -5,7 +5,7 @@ export type LoginError = 'Password error' | 'User not found';
 export type ApiErrorMessage = AuthError | LoginError;
 
 /**
- * 401 Token 过期
+ * 401 Token expired
  * 404 Not Found
  * 406 Not Acceptable
  * 500 Internal Server Error
@@ -20,7 +20,7 @@ export interface ApiError {
 }
 
 export interface ApiSuccess {
-  /** 部分接口以 200 + status: false 表示执行失败 */
+  /** Some endpoints report failure as 200 + status: false */
   status?: boolean;
   msg_en: string;
   msg_zh: string;

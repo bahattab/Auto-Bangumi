@@ -7,128 +7,138 @@ from sqlmodel import Field, SQLModel
 class Bangumi(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
     official_title: str = Field(
-        default="official_title", alias="official_title", title="番剧中文名"
+        default="official_title", alias="official_title", title="Official title"
     )
-    year: str | None = Field(default=..., alias="year", title="番剧年份")
+    year: str | None = Field(default=..., alias="year", title="Year")
     title_raw: str = Field(
-        default="title_raw", alias="title_raw", title="番剧原名", index=True
+        default="title_raw", alias="title_raw", title="Raw title", index=True
     )
-    season: int = Field(default=1, alias="season", title="番剧季度")
-    season_raw: str | None = Field(
-        default=..., alias="season_raw", title="番剧季度原名"
+    season: int = Field(default=1, alias="season", title="Season")
+    season_raw: str | None = Field(default=..., alias="season_raw", title="Raw season")
+    group_name: str | None = Field(
+        default=..., alias="group_name", title="Subtitle group"
     )
-    group_name: str | None = Field(default=..., alias="group_name", title="字幕组")
-    dpi: str | None = Field(default=..., alias="dpi", title="分辨率")
-    source: str | None = Field(default=..., alias="source", title="来源")
-    subtitle: str | None = Field(default=..., alias="subtitle", title="字幕")
-    eps_collect: bool = Field(default=False, alias="eps_collect", title="是否已收集")
-    episode_offset: int = Field(default=0, alias="episode_offset", title="集数偏移量")
-    season_offset: int = Field(default=0, alias="season_offset", title="季度偏移量")
-    filter: str = Field(default="720,\\d+-\\d+", alias="filter", title="番剧过滤器")
-    rss_link: str = Field(default="", alias="rss_link", title="番剧RSS链接")
+    dpi: str | None = Field(default=..., alias="dpi", title="Resolution")
+    source: str | None = Field(default=..., alias="source", title="Source")
+    subtitle: str | None = Field(default=..., alias="subtitle", title="Subtitle")
+    eps_collect: bool = Field(default=False, alias="eps_collect", title="Collected")
+    episode_offset: int = Field(
+        default=0, alias="episode_offset", title="Episode offset"
+    )
+    season_offset: int = Field(default=0, alias="season_offset", title="Season offset")
+    filter: str = Field(default="720,\\d+-\\d+", alias="filter", title="Filter")
+    rss_link: str = Field(default="", alias="rss_link", title="RSS link")
     poster_link: str | None = Field(
-        default=..., alias="poster_link", title="番剧海报链接"
+        default=..., alias="poster_link", title="Poster link"
     )
-    added: bool = Field(default=False, alias="added", title="是否已添加")
-    rule_name: str | None = Field(default=..., alias="rule_name", title="番剧规则名")
-    save_path: str | None = Field(default=..., alias="save_path", title="番剧保存路径")
-    deleted: bool = Field(
-        default=False, alias="deleted", title="是否已删除", index=True
-    )
+    added: bool = Field(default=False, alias="added", title="Added")
+    rule_name: str | None = Field(default=..., alias="rule_name", title="Rule name")
+    save_path: str | None = Field(default=..., alias="save_path", title="Save path")
+    deleted: bool = Field(default=False, alias="deleted", title="Deleted", index=True)
     archived: bool = Field(
-        default=False, alias="archived", title="是否已归档", index=True
+        default=False, alias="archived", title="Archived", index=True
     )
-    air_weekday: int | None = Field(default=None, alias="air_weekday", title="放送星期")
+    air_weekday: int | None = Field(
+        default=None, alias="air_weekday", title="Air weekday"
+    )
     weekday_locked: bool = Field(
-        default=False, alias="weekday_locked", title="放送星期锁定"
+        default=False, alias="weekday_locked", title="Air weekday locked"
     )
-    needs_review: bool = Field(default=False, alias="needs_review", title="需要检查")
+    needs_review: bool = Field(
+        default=False, alias="needs_review", title="Needs review"
+    )
     needs_review_reason: str | None = Field(
-        default=None, alias="needs_review_reason", title="检查原因"
+        default=None, alias="needs_review_reason", title="Review reason"
     )
     suggested_season_offset: int | None = Field(
-        default=None, alias="suggested_season_offset", title="建议季度偏移"
+        default=None, alias="suggested_season_offset", title="Suggested season offset"
     )
     suggested_episode_offset: int | None = Field(
-        default=None, alias="suggested_episode_offset", title="建议集数偏移"
+        default=None, alias="suggested_episode_offset", title="Suggested episode offset"
     )
     title_aliases: str | None = Field(
-        default=None, alias="title_aliases", title="标题别名"
+        default=None, alias="title_aliases", title="Title aliases"
     )  # JSON list: ["alt_title_1", "alt_title_2"]
     preferred_group: str | None = Field(
-        default=None, alias="preferred_group", title="偏好字幕组"
+        default=None, alias="preferred_group", title="Preferred group"
     )
     preferred_resolution: str | None = Field(
-        default=None, alias="preferred_resolution", title="偏好分辨率"
+        default=None, alias="preferred_resolution", title="Preferred resolution"
     )
     episode_type: str = Field(
-        default="episode", alias="episode_type", title="剧集类型"
+        default="episode", alias="episode_type", title="Episode type"
     )  # "episode" | "movie" | "special"
-    # 为空时用默认下载器实例（plugins.slots.downloader）
+    # Empty means the default downloader instance (plugins.slots.downloader)
     downloader_id: str | None = Field(
-        default=None, alias="downloader_id", title="下载器实例"
+        default=None, alias="downloader_id", title="Downloader instance"
     )
 
 
 class BangumiUpdate(SQLModel):
     official_title: str = Field(
-        default="official_title", alias="official_title", title="番剧中文名"
+        default="official_title", alias="official_title", title="Official title"
     )
-    year: str | None = Field(default=..., alias="year", title="番剧年份")
-    title_raw: str = Field(default="title_raw", alias="title_raw", title="番剧原名")
-    season: int = Field(default=1, alias="season", title="番剧季度")
-    season_raw: str | None = Field(
-        default=..., alias="season_raw", title="番剧季度原名"
+    year: str | None = Field(default=..., alias="year", title="Year")
+    title_raw: str = Field(default="title_raw", alias="title_raw", title="Raw title")
+    season: int = Field(default=1, alias="season", title="Season")
+    season_raw: str | None = Field(default=..., alias="season_raw", title="Raw season")
+    group_name: str | None = Field(
+        default=..., alias="group_name", title="Subtitle group"
     )
-    group_name: str | None = Field(default=..., alias="group_name", title="字幕组")
-    dpi: str | None = Field(default=..., alias="dpi", title="分辨率")
-    source: str | None = Field(default=..., alias="source", title="来源")
-    subtitle: str | None = Field(default=..., alias="subtitle", title="字幕")
-    eps_collect: bool = Field(default=False, alias="eps_collect", title="是否已收集")
-    episode_offset: int = Field(default=0, alias="episode_offset", title="集数偏移量")
-    season_offset: int = Field(default=0, alias="season_offset", title="季度偏移量")
-    filter: str = Field(default="720,\\d+-\\d+", alias="filter", title="番剧过滤器")
-    rss_link: str = Field(default="", alias="rss_link", title="番剧RSS链接")
+    dpi: str | None = Field(default=..., alias="dpi", title="Resolution")
+    source: str | None = Field(default=..., alias="source", title="Source")
+    subtitle: str | None = Field(default=..., alias="subtitle", title="Subtitle")
+    eps_collect: bool = Field(default=False, alias="eps_collect", title="Collected")
+    episode_offset: int = Field(
+        default=0, alias="episode_offset", title="Episode offset"
+    )
+    season_offset: int = Field(default=0, alias="season_offset", title="Season offset")
+    filter: str = Field(default="720,\\d+-\\d+", alias="filter", title="Filter")
+    rss_link: str = Field(default="", alias="rss_link", title="RSS link")
     poster_link: str | None = Field(
-        default=..., alias="poster_link", title="番剧海报链接"
+        default=..., alias="poster_link", title="Poster link"
     )
-    added: bool = Field(default=False, alias="added", title="是否已添加")
-    rule_name: str | None = Field(default=..., alias="rule_name", title="番剧规则名")
-    save_path: str | None = Field(default=..., alias="save_path", title="番剧保存路径")
+    added: bool = Field(default=False, alias="added", title="Added")
+    rule_name: str | None = Field(default=..., alias="rule_name", title="Rule name")
+    save_path: str | None = Field(default=..., alias="save_path", title="Save path")
     downloader_id: str | None = Field(
-        default=None, alias="downloader_id", title="下载器实例"
+        default=None, alias="downloader_id", title="Downloader instance"
     )
-    deleted: bool = Field(default=False, alias="deleted", title="是否已删除")
-    archived: bool = Field(default=False, alias="archived", title="是否已归档")
-    air_weekday: int | None = Field(default=None, alias="air_weekday", title="放送星期")
+    deleted: bool = Field(default=False, alias="deleted", title="Deleted")
+    archived: bool = Field(default=False, alias="archived", title="Archived")
+    air_weekday: int | None = Field(
+        default=None, alias="air_weekday", title="Air weekday"
+    )
     weekday_locked: bool = Field(
-        default=False, alias="weekday_locked", title="放送星期锁定"
+        default=False, alias="weekday_locked", title="Air weekday locked"
     )
-    needs_review: bool = Field(default=False, alias="needs_review", title="需要检查")
+    needs_review: bool = Field(
+        default=False, alias="needs_review", title="Needs review"
+    )
     needs_review_reason: str | None = Field(
-        default=None, alias="needs_review_reason", title="检查原因"
+        default=None, alias="needs_review_reason", title="Review reason"
     )
     title_aliases: str | None = Field(
-        default=None, alias="title_aliases", title="标题别名"
+        default=None, alias="title_aliases", title="Title aliases"
     )
     preferred_group: str | None = Field(
-        default=None, alias="preferred_group", title="偏好字幕组"
+        default=None, alias="preferred_group", title="Preferred group"
     )
     preferred_resolution: str | None = Field(
-        default=None, alias="preferred_resolution", title="偏好分辨率"
+        default=None, alias="preferred_resolution", title="Preferred resolution"
     )
     episode_type: str = Field(
-        default="episode", alias="episode_type", title="剧集类型"
+        default="episode", alias="episode_type", title="Episode type"
     )  # "episode" | "movie" | "special"
 
 
 class Notification(BaseModel):
-    official_title: str = Field(default=..., alias="official_title", title="番剧名")
-    season: int = Field(default=..., alias="season", title="番剧季度")
-    # int | float：总集篇等半集（12.5）在通知里保留小数 (#667)
-    episode: int | float = Field(default=..., alias="episode", title="番剧集数")
+    official_title: str = Field(default=..., alias="official_title", title="Title")
+    season: int = Field(default=..., alias="season", title="Season")
+    # int | float: half episodes such as recaps (12.5) keep the decimal (#667)
+    episode: int | float = Field(default=..., alias="episode", title="Episode")
     poster_path: str | None = Field(
-        default=None, alias="poster_path", title="番剧海报路径"
+        default=None, alias="poster_path", title="Poster path"
     )
 
 

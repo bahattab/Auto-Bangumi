@@ -4,7 +4,7 @@ type Importer = (url: string) => Promise<unknown>;
 
 const loading = new Map<string, Promise<unknown>>();
 
-// import() 的相对地址按「当前脚本」解析，所以这里先按文档解析成绝对地址
+// import() resolves relative URLs against the "current script", so resolve to an absolute URL against the document first
 export function moduleUrl(ui: Pick<PluginUiSlot, 'plugin_id' | 'entry'>) {
   return new URL(
     `api/v1/plugins/${encodeURIComponent(ui.plugin_id)}/${ui.entry}`,
@@ -12,13 +12,13 @@ export function moduleUrl(ui: Pick<PluginUiSlot, 'plugin_id' | 'entry'>) {
   ).href;
 }
 
-// custom element 名是文档全局的。记录每个名字由哪个插件的脚本定义，
-// 挂载点只接受本插件自己定义的元素，其它插件抢先定义（或守卫跳过）的不用。
+// Custom element names are document-global. Record which plugin's script defined each name;
+// a mount point accepts only elements its own plugin defined, not ones another plugin defined first (or that a guard skipped).
 const owners = new Map<string, string>();
 const PLUGIN_FRAME = /\/plugins\/([^/]+)\/web\//;
 let tracking = false;
 
-// 须在任何插件代码运行前安装；按调用栈里最近的插件脚本地址判定定义者
+// Must be installed before any plugin code runs; the definer is the nearest plugin script URL in the call stack
 function trackDefinitions() {
   if (tracking) return;
   tracking = true;
@@ -31,8 +31,8 @@ function trackDefinitions() {
 }
 
 /**
- * 导入挂载点所在的模块并确认 custom element 已定义。同一模块只导入一次，
- * 失败不缓存（插件修复后重新打开页面即可重试）。
+ * Import the mount point's module and check the custom element is defined. Each module is imported once;
+ * failures are not cached (reopening the page retries after the plugin is fixed).
  */
 export async function loadPluginElement(
   ui: PluginUiSlot,
@@ -80,10 +80,10 @@ function onRejection(event: PromiseRejectionEvent) {
 }
 
 /**
- * 插件组件在 custom element 回调、事件处理函数或 Promise 里抛出的错误不会
- * 经过 append 传回宿主，只会成为 window 上的 error / unhandledrejection。
- * 这里按脚本地址（``/plugins/<id>/web/``）把它们归给对应插件。
- * 返回取消监听函数。
+ * Errors thrown by plugin components in custom element callbacks, event handlers or Promises do not
+ * propagate back to the host through append; they only surface as error / unhandledrejection on window.
+ * Attribute them to the plugin by script URL (``/plugins/<id>/web/``).
+ * Returns a function that removes the listeners.
  */
 export function watchPluginErrors(
   pluginId: string,

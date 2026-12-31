@@ -78,7 +78,7 @@ defineEmits<{ click: [] }>();
 
 .search-placeholder {
   flex: 1;
-  text-align: left;
+  text-align: start;
   font-size: 14px;
   color: var(--color-text-muted);
   overflow: hidden;

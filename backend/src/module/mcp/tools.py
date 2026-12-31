@@ -1,7 +1,7 @@
-"""内置 MCP 工具：参数 schema 由类型注解生成。
+"""Built-in MCP tools: parameter schemas are generated from type annotations.
 
-``structured_output=False``：结果由 ``AutoBangumiMCP.call_tool`` 序列化为一段
-JSON 文本，不声明 outputSchema。
+``structured_output=False``: results are serialized by ``AutoBangumiMCP.call_tool``
+as one piece of JSON text; no outputSchema is declared.
 """
 
 import json

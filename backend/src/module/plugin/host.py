@@ -1,11 +1,12 @@
-"""进程级扩展注册表，以及宿主自带实现的登记。
+"""Process-wide extension registry, plus registration of the host's own implementations.
 
-AB 自己的下载器、通知渠道与搜索站点和第三方插件走同一个注册表、同一套
-``ab_sdk`` 契约，只是以 ``core`` 身份登记：它们随进程存在，不经插件管理器
-加载，因此不能被禁用，也不会因插件故障被熔断。
+AB's own downloaders, notification channels and search sites use the same registry
+and the same ``ab_sdk`` contract as third-party plugins, only registered as ``core``:
+they live as long as the process and are not loaded by the plugin manager, so they
+cannot be disabled or tripped by the circuit breaker.
 
-注册表在首次访问时初始化，不依赖 AppContext——下载门面等模块级代码在
-任何上下文里都能解析 Provider。
+The registry is initialized on first access and does not depend on AppContext, so
+module-level code such as the download facade can resolve a Provider in any context.
 """
 
 import logging
@@ -27,48 +28,67 @@ CORE = CORE_PLUGIN_ID
 
 POINTS = (
     ExtensionPoint(
-        points.DOWNLOADER, "provider", "下载器后端（plugins.instances[].provider）"
+        points.DOWNLOADER,
+        "provider",
+        "Downloader backend (plugins.instances[].provider)",
     ),
     ExtensionPoint(
-        points.NOTIFIER, "provider", "通知渠道（notification.providers[].type）"
+        points.NOTIFIER,
+        "provider",
+        "Notification channel (notification.providers[].type)",
     ),
-    ExtensionPoint(points.LLM_PROVIDER, "provider", "LLM 解析提供商（llm.provider）"),
-    ExtensionPoint(points.SEARCH_SITE, "provider", "搜索站点"),
-    ExtensionPoint(points.SCHEDULED_TASK, "provider", "定时任务", scoped=True),
+    ExtensionPoint(
+        points.LLM_PROVIDER, "provider", "LLM parser provider (llm.provider)"
+    ),
+    ExtensionPoint(points.SEARCH_SITE, "provider", "Search site"),
+    ExtensionPoint(points.SCHEDULED_TASK, "provider", "Scheduled task", scoped=True),
     # --- P3 ingest ---
     ExtensionPoint(
-        points.METADATA_PROVIDER, "provider", "元数据源（RSS 订阅的 parser）"
+        points.METADATA_PROVIDER,
+        "provider",
+        "Metadata source (RSS subscription parser)",
     ),
     ExtensionPoint(
-        points.TORRENT_FILTER, "filter", "已匹配规则的种子是否下载", fail_open=True
+        points.TORRENT_FILTER,
+        "filter",
+        "Whether to download a matched torrent",
+        fail_open=True,
     ),
-    ExtensionPoint(points.TITLE_PARSED, "transform", "修正标题解析结果"),
-    ExtensionPoint(points.TORRENT_ADDING, "transform", "修改发给下载器的添加请求"),
-    ExtensionPoint(points.HTTP_REQUEST, "transform", "修改宿主 GET 请求的请求头"),
+    ExtensionPoint(points.TITLE_PARSED, "transform", "Fix up title parse results"),
+    ExtensionPoint(
+        points.TORRENT_ADDING, "transform", "Modify downloader add requests"
+    ),
+    ExtensionPoint(points.HTTP_REQUEST, "transform", "Modify host GET request headers"),
     # --- P5 events/api ---
     ExtensionPoint(
         points.API_ROUTER,
         "provider",
-        "插件 REST 路由（/api/v1/plugins/<id>/）",
+        "Plugin REST routes (/api/v1/plugins/<id>/)",
         scoped=True,
     ),
-    ExtensionPoint(points.MCP_TOOL, "provider", "MCP 工具", scoped=True),
-    ExtensionPoint(points.MCP_RESOURCE, "provider", "MCP 资源", scoped=True),
-    ExtensionPoint(points.MESSAGE_TEMPLATE, "transform", "系统事件通知文案"),
+    ExtensionPoint(points.MCP_TOOL, "provider", "MCP tool", scoped=True),
+    ExtensionPoint(points.MCP_RESOURCE, "provider", "MCP resource", scoped=True),
+    ExtensionPoint(
+        points.MESSAGE_TEMPLATE, "transform", "System event notification text"
+    ),
     # --- P4 organize ---
     ExtensionPoint(
         points.RENAME_STRATEGY,
         "provider",
-        "重命名方式（plugins.slots.rename_strategy）",
+        "Rename method (plugins.slots.rename_strategy)",
     ),
-    ExtensionPoint(points.MEDIA_FILES, "provider", "种子内文件分类（正片 / 字幕）"),
-    ExtensionPoint(points.CONFLICT_POLICY, "provider", "目标路径被占用时保留或替换"),
+    ExtensionPoint(
+        points.MEDIA_FILES, "provider", "Classify torrent files (video / subtitle)"
+    ),
+    ExtensionPoint(
+        points.CONFLICT_POLICY, "provider", "Keep or replace an occupied target path"
+    ),
 )
 
 _registry: ExtensionRegistry | None = None
-# 进程级事件总线与钩子执行器，由 AppContext 在构造时设置（即 PluginManager
-# 持有的那一份）；未设置时（单元测试、脚本、CLI）发布事件为空操作、钩子一律
-# 跳过，只执行宿主逻辑
+# Process-wide event bus and hook runner, set by AppContext at construction (the ones
+# owned by PluginManager); when unset (unit tests, scripts, CLI) publishing an event
+# is a no-op, all hooks are skipped and only host logic runs
 _bus: EventBus | None = None
 _runner: HookRunner | None = None
 
@@ -85,7 +105,7 @@ def get_registry() -> ExtensionRegistry:
 
 
 def provider(point: str, provider_id: str) -> Any | None:
-    """调用 Provider 工厂取得实现；未登记时返回 None。"""
+    """Call the Provider factory to get an implementation; None if not registered."""
     entry = get_registry().providers(point).get(provider_id)
     return entry.factory() if entry is not None else None
 
@@ -100,9 +120,9 @@ def get_runner() -> HookRunner | None:
 
 
 def hook_runner(point: str) -> HookRunner | None:
-    """返回可执行 ``point`` 钩子的 runner；未设置 runner 或该扩展点没有钩子
-    时返回 None，调用方据此走与无插件时完全相同的路径（逐条种子的热路径
-    不付出构造快照、调度协程的开销）。"""
+    """Return a runner able to run ``point`` hooks; None if no runner is set or the
+    point has no hooks, so the caller takes exactly the same path as without plugins
+    (the per-torrent hot path pays nothing for snapshots or coroutine scheduling)."""
     runner = _runner
     if runner is None or not runner.has_hooks(point):
         return None
@@ -115,11 +135,12 @@ def call_sync(
     method: Callable[[Any], Any],
     check: Callable[[Any], bool],
 ) -> tuple[bool, Any]:
-    """同步调用 Provider 实现上的方法 ``method(impl)``，返回 ``(是否成功, 结果)``。
+    """Synchronously call ``method(impl)`` on a Provider; returns ``(ok, result)``.
 
-    core 实现直接调用；插件实现经 runner 调用，异常与 ``check`` 不通过的返回值
-    计入熔断。未设置 runner（脚本、CLI）时插件失败只记录日志。``check`` 也会
-    收到 None。
+    core implementations are called directly; plugin ones go through the runner, where
+    exceptions and return values rejected by ``check`` count towards the circuit
+    breaker. Without a runner (scripts, CLI), plugin failures are only logged.
+    ``check`` also receives None.
     """
     if entry.plugin_id == CORE:
         return True, method(entry.factory())
@@ -132,27 +153,33 @@ def call_sync(
         try:
             result = method(entry.factory())
         except Exception as e:
-            logger.warning("[Plugin:%s] %s 失败：%s", entry.plugin_id, point, e)
+            logger.warning("[Plugin:%s] %s failed: %s", entry.plugin_id, point, e)
             return False, None
         ok = True
-    # runner 不校验 None（钩子返回 None 表示不修改），Provider 返回 None 同样无效
+    # The runner does not validate None (a hook returning None means "no change");
+    # None from a Provider is likewise invalid
     return ok and check(result), result
 
 
 def provider_impls(
     point: str, valid: Callable[[Any], bool] = lambda impl: True
 ) -> dict[str, Any]:
-    """调用该扩展点全部 Provider 工厂；工厂出错或产物不合契约（``valid``
-    返回 False）的跳过并记录，不连累其它 Provider。"""
+    """Call every Provider factory of the point; factories that fail or return an
+    object breaking the contract (``valid`` returns False) are skipped and logged
+    without affecting other Providers."""
     impls: dict[str, Any] = {}
     for provider_id, entry in get_registry().providers(point).items():
         try:
             impl = entry.factory()
             if not valid(impl):
-                raise TypeError(f"不合契约的返回值 {impl!r}")
+                raise TypeError(f"return value breaks the contract: {impl!r}")
         except Exception as e:
             logger.warning(
-                "[Plugin:%s] %s %s 创建失败：%s", entry.plugin_id, point, provider_id, e
+                "[Plugin:%s] failed to create %s %s: %s",
+                entry.plugin_id,
+                point,
+                provider_id,
+                e,
             )
             continue
         impls[provider_id] = impl
@@ -160,9 +187,10 @@ def provider_impls(
 
 
 def plugin_provider_ids(point: str, plugin_id: str | None = None) -> list[str]:
-    """由插件（而非 core）提供的 Provider id，供设置页合并到候选列表。
+    """Provider ids from plugins (not core), merged into the settings page candidates.
 
-    给出 ``plugin_id`` 时只返回该插件登记的 id，设置页据此在停用/卸载前提示影响。
+    With ``plugin_id``, only that plugin's ids are returned, so the settings page can
+    warn about the impact before disabling/uninstalling it.
     """
     return sorted(
         pid
@@ -177,7 +205,7 @@ def _core(registry: ExtensionRegistry, point: str, provider_id: str, impl: Any) 
 
 
 def _register_core(registry: ExtensionRegistry) -> None:
-    # 具体下载器延迟到实际使用时再 import，与原先 if/elif 的懒加载一致
+    # Concrete downloaders are imported on use, like the old if/elif lazy loading
     def qbittorrent(conn: DownloaderConnection):
         from module.downloader.client.qb_downloader import QbDownloader
 
@@ -207,7 +235,7 @@ def _register_core(registry: ExtensionRegistry) -> None:
     for provider_id, provider_cls in PROVIDER_REGISTRY.items():
         _core(registry, points.NOTIFIER, provider_id, provider_cls)
 
-    # 元数据源：沿用 RSSItem.parser 的取值（mikan / tmdb），实现延迟 import
+    # Metadata sources: reuse RSSItem.parser values (mikan / tmdb), imported lazily
     def metadata(name: str):
         def factory():
             from module.rss import metadata as core_metadata
@@ -222,8 +250,8 @@ def _register_core(registry: ExtensionRegistry) -> None:
             ProviderEntry(CORE, provider_id, metadata(provider_id)),
         )
 
-    # organize：重命名方式 none（pn / advance / template 由内置插件 rename 提供）、
-    # 按扩展名分类、版本冲突策略
+    # organize: rename method none (pn / advance / template come from the builtin
+    # rename plugin), classification by extension, version conflict policy
     from module.downloader.path import SuffixMediaFiles
     from module.manager.rename_strategies import NO_RENAME, NoRename
     from module.manager.revision_policy import CoreConflictPolicy
@@ -247,10 +275,10 @@ def set_bus(bus: EventBus | None) -> None:
 
 
 def publish(event: Event) -> None:
-    """把宿主事件发布到进程级总线；总线未设置时什么也不做。
+    """Publish a host event to the process-wide bus; no-op if the bus is unset.
 
-    发布只负责入队，订阅者的失败不会影响调用方。没有运行中的事件循环时
-    （同步上下文）无法投递，记录日志后忽略。
+    Publishing only enqueues, so subscriber failures never affect the caller. Without
+    a running event loop (sync context) delivery is impossible: log and ignore.
     """
     bus = _bus
     if bus is None:
@@ -258,4 +286,4 @@ def publish(event: Event) -> None:
     try:
         bus.publish(event)
     except RuntimeError:
-        logger.debug("[EventBus] 无事件循环，丢弃事件 %s", event.kind)
+        logger.debug("[EventBus] no event loop, dropping event %s", event.kind)

@@ -1,4 +1,6 @@
-"""内置插件 hardlink：订阅 torrent.organized，把整理好的文件链接到媒体库。"""
+"""Built-in plugin hardlink: subscribes to torrent.organized and links organized files
+into the media library.
+"""
 
 import asyncio
 import errno
@@ -151,7 +153,8 @@ async def test_on_organized_interrupted_copy_leaves_no_target(roots, monkeypatch
     monkeypatch.setattr(shutil, "copy2", disk_full)
     await plugin.on_organized(organized(src.name))
     monkeypatch.setattr(shutil, "copy2", real_copy2)
-    # 半个文件不能留在目标位置，否则重试时会被当成「不是本插件创建的」冲突
+    # No half file may remain at the target, or a retry sees a "not created by this
+    # plugin" conflict
     await plugin.on_organized(organized(src.name))
 
     assert (library / SEASON / src.name).read_text() == "v1"
@@ -165,7 +168,8 @@ async def test_on_organized_revision_upgrade_replaces_own_link(roots):
     plugin, ctx = make_plugin(roots)
     src = write(downloads / SEASON / "Anime S01E01.mkv", "v1")
     await plugin.on_organized(organized(src.name))
-    # V2 经 revision saga 替换后落在同一规范路径，但已是另一个文件
+    # V2 lands on the same canonical path after a revision saga replace, but is another
+    # file
     src.unlink()
     write(src, "v2")
 
@@ -243,7 +247,8 @@ async def test_on_organized_unrecorded_own_copy_adopted_and_upgraded(
     plugin, ctx = make_plugin(roots)
     src = write(downloads / SEASON / "Anime S01E01.mkv", "v1")
     monkeypatch.setattr(os, "link", exdev)
-    # 上次复制已放到目标位置，但协程被取消或进程退出，所有权没来得及记录
+    # The last copy reached the target, but the coroutine was cancelled or the process
+    # exited before ownership was recorded
     dst = library / SEASON / src.name
     dst.parent.mkdir(parents=True)
     shutil.copy2(src, dst)
@@ -262,7 +267,7 @@ async def test_on_organized_user_file_at_former_link_kept(roots):
     plugin, ctx = make_plugin(roots)
     src = write(downloads / SEASON / "Anime S01E01.mkv", "v1")
     await plugin.on_organized(organized(src.name))
-    # 用户删掉插件的链接，在同一位置放了自己的文件
+    # The user deleted the plugin's link and put their own file at the same place
     dst = library / SEASON / src.name
     dst.unlink()
     write(dst, "user file")
@@ -289,7 +294,7 @@ async def test_link_concurrent_copies_of_same_target_all_succeed(roots, monkeypa
 
     monkeypatch.setattr(shutil, "copy2", copy2)
 
-    # 补链与订阅同时处理同一个目标
+    # Backfill and subscription handle the same target at once
     results = await asyncio.gather(plugin.link(src), plugin.link(src))
 
     assert [status for status, _ in results] == ["linked", "linked"]
@@ -306,7 +311,8 @@ async def test_link_target_deleted_by_user_restored_only_by_backfill(
     plugin, ctx = make_plugin(roots)
     src = write(downloads / SEASON / "Anime S01E01.mkv", "v1")
     await plugin.on_organized(organized(src.name))
-    # 用户看完后从媒体库删掉；torrent.organized 重启后会再次投递
+    # The user deleted it from the library after watching; torrent.organized is
+    # redelivered after restart
     dst = library / SEASON / src.name
     dst.unlink()
 
@@ -332,7 +338,8 @@ async def test_on_organized_publishes_linked_only_when_file_placed(roots):
     await plugin.on_organized(organized(src.name))
     await plugin.on_organized(organized(src.name))
 
-    # 媒体库刷新据此在文件放好后再刷新一次；已链接的重复投递不再发布
+    # Media library refresh uses this to refresh again once the file is in place; repeat
+    # deliveries of linked files are not published
     assert [(e.kind, e.torrent_hash) for e in ctx.bus.published] == [
         ("hardlink.linked", "h1")
     ]

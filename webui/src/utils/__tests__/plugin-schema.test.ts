@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fillSchemaDefaults, schemaFields } from '../plugin-schema';
 import type { JsonSchema } from '#/plugins';
 
-// 与 pydantic v2 的 model_json_schema() 输出形状一致
+// Matches the output shape of pydantic v2's model_json_schema()
 const schema: JsonSchema = {
   title: 'Options',
   properties: {
@@ -79,7 +79,7 @@ describe('schemaFields', () => {
       ['from', 'text'],
       ['to', 'text'],
     ]);
-    // 新增一行时只带有默认值的字段
+    // A new row has only the fields with defaults
     expect(fillSchemaDefaults(field.itemFields, {})).toEqual({
       downloader: 'default',
     });
@@ -134,7 +134,7 @@ describe('fillSchemaDefaults', () => {
 });
 
 describe('fillSchemaDefaults deep copy', () => {
-  // 草稿与已保存的 options 共用嵌套行时，编辑行会同时改到"已保存"，脏值检测失效
+  // When the draft and saved options share nested rows, editing a row also changes "saved" and dirty detection breaks
   it('should not share nested rows with the saved options', () => {
     const saved = { rows: [{ from: 'a' }] };
     const draft = fillSchemaDefaults([], saved);

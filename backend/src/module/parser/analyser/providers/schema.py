@@ -1,7 +1,8 @@
-"""LLM 解析的共享输出契约：Episode 形状、JSON schema 与提示词。
+"""Shared output contract of LLM parsing: Episode shape, JSON schema and prompts.
 
-物理上从 llm.py 抽出以打破 llm ↔ providers 的循环导入；llm.py 原地
-重导出这些名字，外部 import 路径（含测试）保持不变。
+Physically split from llm.py to break the llm ↔ providers import cycle; llm.py
+re-exports
+these names, so external import paths (tests included) are unchanged.
 """
 
 from typing import Any
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 
 
 class Episode(BaseModel):
-    """LLM 结构化输出的目标形状（与 models.bangumi.Episode 字段一致）。"""
+    """Target shape of LLM structured output (same fields as models.bangumi.Episode)."""
 
     title_en: str | None
     title_zh: str | None
@@ -24,8 +25,8 @@ class Episode(BaseModel):
     source: str
 
 
-# Anthropic 结构化输出要求：所有属性均列入 required，
-# additionalProperties 为 false，且不带 min/max 等约束
+# Anthropic structured output requires all properties listed in required,
+# additionalProperties false, and no min/max constraints etc.
 EPISODE_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -63,8 +64,8 @@ If you are unable to extract any information, please keep all fields and leave t
 But Do not fabricate data!
 """
 
-# Gemini 走 response_mime_type + 提示词描述 JSON 形状（避免 SDK schema
-# 类型与类型检查器冲突），因此在提示词里显式给出字段列表
+# Gemini uses response_mime_type + a prompt describing the JSON shape (avoiding SDK
+# schema types clashing with the type checker), so list the fields explicitly
 GEMINI_JSON_INSTRUCTION = (
     "Output a single JSON object with exactly these keys: "
     "title_en (string or null), title_zh (string or null), "

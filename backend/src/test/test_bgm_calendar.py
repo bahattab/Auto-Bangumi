@@ -1,4 +1,4 @@
-"""Bangumi.tv 日历的放送日匹配（match_weekday）。"""
+"""Air weekday matching against the Bangumi.tv calendar (match_weekday)."""
 
 from module.parser.analyser.bgm_calendar import match_weekday
 
@@ -13,6 +13,8 @@ def test_substring_match_still_works():
 
 
 def test_empty_titles_do_not_match_first_item():
-    """标题为空时 `"" in name_cn` 恒为真，之前会拿到日历里第一部番剧的放送日。"""
+    """With an empty title `"" in name_cn` is always true, which used to return the air
+    day of the first bangumi in the calendar.
+    """
     assert match_weekday("", "", CALENDAR) is None
     assert match_weekday("  ", "  ", CALENDAR) is None

@@ -1,8 +1,8 @@
-"""aria2 gid <-> bangumi 关联表模型。
+"""Model of the aria2 gid <-> bangumi mapping table.
 
-aria2 没有 qBittorrent 的 tag/category 概念，只能通过本地记录把下载任务的
-gid 关联回 bangumi_id（用于续传后的 offset 查找）以及伪造的 category（用于
-torrents_info 的分类过滤）和 dedup_key（用于识别"已经添加过"）。
+aria2 has no equivalent of qBittorrent tags/categories, so only a local record
+can map a download task's gid back to bangumi_id (for offset lookup after
+resume), a fake category (for torrents_info filtering) and dedup_key ("added").
 """
 
 from datetime import UTC, datetime
@@ -11,11 +11,11 @@ from sqlmodel import Field, SQLModel
 
 
 class Aria2Gid(SQLModel, table=True):
-    """aria2 下载任务 (gid) 到 bangumi / category / 去重键 的本地映射。"""
+    """Local mapping of aria2 task (gid) to bangumi / category / dedup key."""
 
     __tablename__ = "aria2_gid"
 
-    # 不同 aria2 实例可能分配到相同的 gid，主键按实例区分
+    # Different aria2 instances may assign the same gid; the key includes instance
     downloader_id: str = Field(primary_key=True)
     gid: str = Field(primary_key=True)
     bangumi_id: int | None = Field(default=None, foreign_key="bangumi.id")

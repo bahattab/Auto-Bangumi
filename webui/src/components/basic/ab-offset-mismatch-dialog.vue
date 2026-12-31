@@ -53,7 +53,7 @@ const preview = computed(() => {
   };
 });
 
-// 置信度：方块语义标记 + 墨色文字（ab-tag），颜色不承载文字
+// Confidence: square semantic marker + ink text (ab-tag); color never carries text
 const CONFIDENCE_TAG = {
   high: 'danger',
   medium: 'warning',
@@ -91,7 +91,8 @@ function handleCancel() {
       {{ bangumiTitle }}
     </div>
 
-    <!-- Comparison section：两列共用行轨道（subgrid），标题换行时数值行仍对齐 -->
+    <!-- Comparison section: both columns share row tracks (subgrid), so value rows
+         stay aligned when a title wraps -->
     <div class="comparison">
       <!-- RSS parsed result -->
       <div class="comparison-box">
@@ -165,8 +166,7 @@ function handleCancel() {
           :aria-label="t('offset.season_offset')"
         />
         <span class="offset-hint"
-          >&rarr; S{{ parsedSeason }}
-          {{ t('offset.season') === '季度' ? '变为' : 'becomes' }} S{{
+          >&rarr; S{{ parsedSeason }} {{ t('offset.becomes') }} S{{
             Math.max(1, parsedSeason + seasonOffset)
           }}</span
         >
@@ -180,8 +180,7 @@ function handleCancel() {
           :aria-label="t('offset.episode_offset')"
         />
         <span class="offset-hint"
-          >&rarr; E{{ parsedEpisode }}
-          {{ t('offset.season') === '季度' ? '保持' : 'stays' }} E{{
+          >&rarr; E{{ parsedEpisode }} {{ t('offset.stays') }} E{{
             Math.max(1, parsedEpisode + episodeOffset)
           }}</span
         >

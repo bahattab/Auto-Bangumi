@@ -16,8 +16,8 @@ router = APIRouter(
 )
 
 
-# RSSItem.parser 的合法取值（与 webui ab-add-rss 的选项一致）；
-# 这些值即便与搜索站点同名（mikan）也不做站点名映射
+# Valid values of RSSItem.parser (same as the options in webui ab-add-rss);
+# these are not mapped as site names even when a search site shares the name (mikan)
 PARSER_TYPES = {"mikan", "tmdb", "parser"}
 
 
@@ -197,10 +197,12 @@ async def download_collection(data: Bangumi):
 
 @router.post("/subscribe", response_model=APIResponse)
 async def subscribe(data: Bangumi, rss: RSSItem):
-    # 搜索订阅时前端传来的是站点名（nyaa/dmhy），而分析器只认识解析器类型
-    # mikan/tmdb（见 rss/analyser.py），站点名会静默跳过 TMDB 补全（#1053）。
-    # 这里按搜索源配置把站点名映射为解析器；已是解析器类型的值原样透传，
-    # 且不参与站点映射——避免 "mikan" 这类与站点同名的解析器被配置改写。
+    # When subscribing from search the frontend sends the site name (nyaa/dmhy), but
+    # the analyser only knows parser types mikan/tmdb (see rss/analyser.py); a site
+    # name would silently skip TMDB completion (#1053). Map the site name to a parser
+    # here using the search source config; values that are already parser types pass
+    # through unchanged and take no part in site mapping, so that parsers sharing a
+    # site's name, such as "mikan", are not rewritten by config.
     parser = rss.parser
     if parser not in PARSER_TYPES:
         providers = available_sites()

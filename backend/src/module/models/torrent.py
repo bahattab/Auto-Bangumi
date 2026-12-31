@@ -15,7 +15,7 @@ class Torrent(SQLModel, table=True):
     homepage: str | None = Field(default=None, alias="homepage")
     downloaded: bool = Field(default=False, alias="downloaded")
     qb_hash: str | None = Field(default=None, alias="qb_hash", index=True)
-    # 种子实际添加到的下载器实例
+    # Downloader instance the torrent was actually added to
     downloader_id: str = Field(default="default", alias="downloader_id")
 
 

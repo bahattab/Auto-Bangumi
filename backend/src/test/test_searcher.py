@@ -203,7 +203,9 @@ class TestSpecialUrl:
         ],
     )
     async def test_keyword_keeps_season_but_drops_episode(self, title, keyword):
-        """搜索结果生成订阅时关键词保留季、去掉集数，订阅才能收到后续集（#1138）。"""
+        """Keywords for a subscription built from search results keep the season and
+        drop the episode, so later episodes arrive (#1138).
+        """
         from module.parser.title_parser import TitleParser
         from module.searcher.searcher import SearchTorrent
 
@@ -227,7 +229,9 @@ class TestSpecialUrl:
         ],
     )
     def test_legacy_season_raw_drops_episode(self, season_raw, keyword):
-        """旧版本存进数据库的季集合写 season_raw，生成关键词时只保留季（#1138）。"""
+        """season_raw stored by old versions is a combined season/episode form; keyword
+        generation keeps only the season (#1138).
+        """
         from module.searcher.searcher import SearchTorrent
         from test.factories import make_bangumi
 

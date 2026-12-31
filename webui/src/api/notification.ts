@@ -80,7 +80,7 @@ export const apiNotification = {
     return { data };
   },
 
-  /** 收件箱：分页列表（后台刷新，静默失败） */
+  /** Inbox: paginated list (background refresh, fails silently) */
   async getMessages(params: InboxListParams = {}) {
     const { data } = await axios.get<InboxListResponse>(
       'api/v1/notification/messages',
@@ -89,7 +89,7 @@ export const apiNotification = {
     return data!;
   },
 
-  /** 收件箱：未读数（SSE 断开时的轮询回退） */
+  /** Inbox: unread count (polling fallback while SSE is disconnected) */
   async getUnreadCount() {
     const { data } = await axios.get<{ unread_count: number }>(
       'api/v1/notification/messages/unread-count',

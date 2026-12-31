@@ -1,7 +1,7 @@
 """Notification API endpoints.
 
-包含两部分：外部推送 provider 的测试端点，以及站内通知中心
-（/notification/messages*）的收件箱增删查改。
+Two parts: test endpoints for external push providers, and inbox CRUD for the
+in-app notification center (/notification/messages*).
 """
 
 import json
@@ -135,12 +135,13 @@ async def test_provider_config(request: TestProviderConfigRequest):
 
 
 # ---------------------------------------------------------------------------
-# 站内通知中心（收件箱）
+# In-app notification center (inbox)
 # ---------------------------------------------------------------------------
 
 
 class InboxMessageOut(BaseModel):
-    """收件箱消息。payload 为按 kind 约定的结构化字段，供前端本地化渲染。"""
+    """Inbox message. payload holds structured fields agreed per kind, for the
+    frontend to render localized."""
 
     id: int
     kind: str

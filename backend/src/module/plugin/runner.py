@@ -1,4 +1,5 @@
-"""钩子与 Provider 的调用：优先级排序、超时、错误隔离与按插件熔断。"""
+"""Hook and Provider calls: priority order, timeouts, error isolation and per-plugin
+circuit breaking."""
 
 import asyncio
 import inspect
@@ -16,15 +17,15 @@ DEFAULT_HOOK_TIMEOUT = 30.0
 DEFAULT_FAILURE_THRESHOLD = 5
 
 TripCallback = Callable[[str, str], None]
-# 校验插件返回值（None 不经校验，表示不修改）
+# Validates plugin return values (None skips validation and means "no change")
 Check = Callable[[Any], bool]
 
 
 class CircuitBreaker:
-    """同一插件连续失败 ``threshold`` 次后触发 ``on_trip``（只触发一次）。
+    """Calls ``on_trip`` (once) after ``threshold`` consecutive failures of a plugin.
 
-    任意一次成功调用清零计数；被触发后由宿主禁用该插件，重新启用时调用
-    :meth:`reset`。
+    Any successful call resets the count; once tripped the host disables the plugin
+    and calls :meth:`reset` when it is re-enabled.
     """
 
     def __init__(
@@ -49,7 +50,9 @@ class CircuitBreaker:
             self._tripped.add(plugin_id)
             if self.on_trip is not None:
                 self.on_trip(
-                    plugin_id, f"连续失败 {count} 次，已自动禁用；最后一次：{reason}"
+                    plugin_id,
+                    f"{count} consecutive failures, disabled automatically; "
+                    f"last: {reason}",
                 )
 
     def reset(self, plugin_id: str) -> None:
@@ -72,18 +75,19 @@ class HookRunner:
         self._default_timeout = default_timeout
 
     async def filter(self, point: str, *args: Any, **kwargs: Any) -> Verdict:
-        """依次执行 filter 钩子，第一个拒绝即返回；全部通过返回 ``Verdict.ok()``。"""
+        """Run filter hooks in order, returning at the first rejection; ``Verdict.ok()``
+        if all pass."""
         fail_open = self._registry.point(point).fail_open
         for entry in self._registry.hooks(point, self._order(point)):
             ok, result = await self._call(entry, point, args, kwargs)
             if not ok:
                 if fail_open:
                     continue
-                return Verdict.reject(f"插件 {entry.plugin_id} 执行失败")
+                return Verdict.reject(f"plugin {entry.plugin_id} failed")
             verdict = _as_verdict(result)
             if verdict is None:
                 logger.warning(
-                    "[Plugin:%s] %s 返回了无效结果 %r，按放行处理",
+                    "[Plugin:%s] %s returned an invalid result %r; treating as pass",
                     entry.plugin_id,
                     point,
                     result,
@@ -105,10 +109,12 @@ class HookRunner:
         check: Check | None = None,
         **kwargs: Any,
     ) -> Any:
-        """把 ``value`` 依次交给 transform 钩子；钩子失败或返回 None 时沿用原值。
+        """Pass ``value`` through transform hooks; keep it if a hook fails or returns
+        None.
 
-        ``expect`` 给出时，返回值不是该类型的结果按钩子失败处理（计入熔断）；
-        ``check`` 再校验字段取值。避免一个插件的错误返回值传给后续钩子和宿主。
+        With ``expect``, results of another type count as hook failures (towards the
+        circuit breaker); ``check`` then validates field values. This keeps one
+        plugin's bad return value away from later hooks and the host.
         """
 
         def valid(result: Any) -> bool:
@@ -132,9 +138,11 @@ class HookRunner:
         timeout: float | None = None,
         check: Check | None = None,
     ) -> tuple[bool, Any]:
-        """以钩子同样的超时与熔断规则调用插件 Provider 的方法。
+        """Call a plugin Provider method under the same timeout and breaker rules as
+        hooks.
 
-        返回 ``(是否成功, 结果)``；失败（含 ``check`` 不通过）已记录日志并计入熔断。
+        Returns ``(ok, result)``; failures (including ``check``) are already logged
+        and counted towards the breaker.
         """
         entry = HookEntry(plugin_id, func, 0, timeout)
         return await self._call(entry, point, args, {}, check)
@@ -147,8 +155,8 @@ class HookRunner:
         *args: Any,
         check: Check | None = None,
     ) -> tuple[bool, Any]:
-        """同步 Provider 方法（如重命名策略）的调用：没有超时，失败与返回值
-        校验的规则同 :meth:`call_provider`。"""
+        """Synchronous Provider method calls (e.g. rename strategies): no timeout;
+        failure and return validation rules as in :meth:`call_provider`."""
         try:
             result = func(*args)
             _check(result, check)
@@ -176,7 +184,7 @@ class HookRunner:
             self._fail(
                 entry.plugin_id,
                 (
-                    f"{point} 超时（{timeout}s）"
+                    f"{point} timed out ({timeout}s)"
                     if isinstance(e, TimeoutError)
                     else f"{point}: {type(e).__name__}: {e}"
                 ),
@@ -186,14 +194,15 @@ class HookRunner:
         return True, result
 
     def _fail(self, plugin_id: str, reason: str) -> None:
-        logger.warning("[Plugin:%s] 钩子失败：%s", plugin_id, reason)
+        logger.warning("[Plugin:%s] hook failed: %s", plugin_id, reason)
         self._breaker.record_failure(plugin_id, reason)
 
 
 def _check(result: Any, check: Check | None) -> None:
-    # 返回值校验在记成功之前：无效结果必须计入熔断，而不是先清零再计一次
+    # Validate before recording success: an invalid result must count towards the
+    # breaker, not reset the counter and then count once
     if result is not None and check is not None and not check(result):
-        raise TypeError(f"返回了无效结果 {type(result).__name__}，已忽略")
+        raise TypeError(f"returned an invalid result {type(result).__name__}; ignored")
 
 
 def _as_verdict(result: Any) -> Verdict | None:

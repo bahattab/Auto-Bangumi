@@ -43,7 +43,7 @@ const setupStore = useSetupStore();
 .welcome-description {
   font-size: 13px;
   line-height: 1.6;
-  // muted (#94A3B8) 在白底上不足 AA 对比度，正文用 secondary
+  // muted (#94A3B8) lacks AA contrast on white; body text uses secondary
   color: var(--color-text-secondary);
   margin: 0;
 }

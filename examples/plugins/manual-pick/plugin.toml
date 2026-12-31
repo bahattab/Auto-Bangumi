@@ -1,10 +1,10 @@
 [plugin]
 id = "manual-pick"
-name = "手动选种"
+name = "Manual Pick"
 version = "0.1.0"
 sdk = ">=0.5,<1"
 entry = "manual_pick:ManualPick"
-description = "示例插件：在番剧详情页列出规则的种子，记录用户选中的一个。演示前端挂载点、插件路由与事件订阅"
+description = "Example plugin: lists a rule's torrents on the anime detail page and records the one the user picks. Demonstrates a frontend slot, plugin routes and event subscription"
 authors = ["AutoBangumi"]
 
 [[plugin.ui]]

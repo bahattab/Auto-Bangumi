@@ -19,10 +19,10 @@ async_session_factory = async_sessionmaker(
 
 
 def rowcount(result: Result[Any]) -> int:
-    """UPDATE/DELETE 语句影响的行数。
+    """Number of rows affected by an UPDATE/DELETE statement.
 
-    ``AsyncSession.execute`` 的类型存根只返回基类 ``Result``，但 DML 语句实际
-    得到的是带 ``rowcount`` 的 ``CursorResult``。
+    The type stub of ``AsyncSession.execute`` returns only the base ``Result``, but
+    DML statements actually return a ``CursorResult`` with ``rowcount``.
     """
     return cast(CursorResult[Any], result).rowcount
 

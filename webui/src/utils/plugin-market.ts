@@ -1,6 +1,6 @@
 import type { CatalogEntry } from '#/plugins';
 
-/** 插件市场的分类：按扩展点归成几个用户能理解的大类 */
+/** Plugin market categories: extension points grouped into a few user-understandable ones */
 export type MarketCategory =
   | 'source'
   | 'notify'
@@ -22,7 +22,7 @@ export const MARKET_STATES: MarketState[] = [
   'available',
 ];
 
-// 扩展点 id（ab_sdk.points）→ 分类；未列出的扩展点归入 other
+// Extension point id (ab_sdk.points) → category; unlisted extension points go to other
 const POINT_CATEGORY: Record<string, MarketCategory> = {
   search_site: 'source',
   metadata_provider: 'source',
@@ -37,7 +37,7 @@ const POINT_CATEGORY: Record<string, MarketCategory> = {
   mcp_resource: 'interface',
 };
 
-/** 插件所属的分类；有多个扩展点的插件可属于多个分类 */
+/** A plugin's categories; a plugin with several extension points may belong to several */
 export function categoriesOf(entry: CatalogEntry): MarketCategory[] {
   const found = new Set(
     entry.extension_points.map((p) => POINT_CATEGORY[p] ?? 'other')
@@ -49,7 +49,7 @@ export function categoriesOf(entry: CatalogEntry): MarketCategory[] {
 
 export function entryState(entry: CatalogEntry): MarketState {
   if (!entry.installed_version) return 'available';
-  // 本机版本比目录新（目录回退过）时不提示更新，避免“更新”成旧版本
+  // The local version is newer than the catalog (catalog rolled back): offer no update, to avoid "updating" to an older one
   return entry.installed_version !== entry.version && entry.update_available
     ? 'update'
     : 'installed';
@@ -69,7 +69,7 @@ function matchesQuery(entry: CatalogEntry, query: string) {
   );
 }
 
-/** 搜索与状态筛选后，各分类（及“全部”）的插件数；“全部”中每个插件只算一次 */
+/** Plugin count per category (and "all") after search and status filters; each plugin counts once in "all" */
 export function categoryCounts(
   entries: CatalogEntry[],
   filter: Omit<MarketFilter, 'category'>
@@ -101,7 +101,7 @@ export function filterEntries(
   );
 }
 
-/** 更新前后声明的权限差异 */
+/** Difference in declared permissions before and after an update */
 export function permissionDiff(before: string[], after: string[]) {
   return {
     kept: after.filter((p) => before.includes(p)),
@@ -110,13 +110,13 @@ export function permissionDiff(before: string[], after: string[]) {
   };
 }
 
-/** GitHub 上插件源码的位置：仓库、固定的 commit 与子目录 */
+/** Location of the plugin source on GitHub: repository, pinned commit and subdirectory */
 export function sourceUrl(entry: CatalogEntry): string {
   const path = entry.path && entry.path !== '.' ? `/${entry.path}` : '';
   return `https://github.com/${entry.repo}/tree/${entry.commit}${path}`;
 }
 
-// 上一次成功获取的目录：目录不可达时仍可浏览（安装需要联网，届时禁用）
+// The last successfully fetched catalog: still browsable when unreachable (install needs network and is disabled then)
 const CACHE_KEY = 'plugin_market_catalog';
 
 export interface CachedCatalog {
@@ -137,6 +137,6 @@ export function writeCachedCatalog(cache: CachedCatalog) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
   } catch {
-    // 隐私模式或存储已满：只是少了离线缓存
+    // Private mode or storage full: only the offline cache is lost
   }
 }

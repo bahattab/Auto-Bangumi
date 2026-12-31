@@ -103,10 +103,11 @@ def build_save_path_index(bangumi_list: list[Bangumi]) -> dict[str, Bangumi]:
 
 
 def _find_semantic_match(data: Bangumi, candidates: list[Bangumi]) -> Bangumi | None:
-    """在已加载的候选列表中查找语义重复项（同一部番剧、命名规则不同）。
+    """Find a semantic duplicate (same series, different naming) among candidates.
 
-    被 ``find_semantic_duplicate``（单条、逐条查库）和 ``add_all``（批量、
-    候选一次性查库后在内存中匹配）共用，匹配规则只维护一处。
+    Shared by ``find_semantic_duplicate`` (single item, queried one by one) and
+    ``add_all`` (batch: candidates queried once, matched in memory), so the
+    matching rules are maintained in one place.
     """
     for candidate in candidates:
         is_exact_duplicate = (
@@ -133,11 +134,12 @@ def _find_semantic_match(data: Bangumi, candidates: list[Bangumi]) -> Bangumi | 
 
 
 def _inherit_year(data: Bangumi, candidates: list[Bangumi]) -> None:
-    """新条目缺年份时继承同名已有条目的年份。
+    """Let a new entry without a year inherit it from a same-titled entry.
 
-    save path 由 ``official_title (year)`` 组成（downloader/path.py），同一部
-    番剧的不同订阅条目（不同字幕组/清晰度）若年份不一致，会被拆进两个媒体库
-    目录。Mikan 解析路径不填 year，因此从已有同名条目补齐。
+    The save path is built from ``official_title (year)`` (downloader/path.py); if
+    subscriptions of one series (different groups/resolutions) disagree on the year,
+    they end up in two library folders. The Mikan parse path does not fill year,
+    so it is filled from an existing same-titled entry.
     """
     if data.year:
         return
@@ -174,8 +176,9 @@ def match_bangumi_in_list(
             or persistence_target(release) is not PersistenceTarget.BANGUMI
         ):
             return None
-    # title_raw 由解析器重组（剔除中间的集数、拼接 " / " 分隔的别名），未必是
-    # 种子名的子串（#1103、#1114）；与本种子重组出的标题完全相等也算命中。
+    # title_raw is rebuilt by the parser (episode number removed, " / " aliases
+    # joined), so it may not be a substring of the torrent name (#1103, #1114); an
+    # exact match with the title rebuilt from this torrent also counts as a hit.
     release_title = release and (
         release.title_en or release.title_zh or release.title_jp
     )
@@ -222,8 +225,9 @@ def _release_matches_bangumi(release: ParsedRelease | None, bangumi: Bangumi) ->
 
 
 def release_fits_bangumi(torrent_name: str, bangumi: Bangumi) -> bool:
-    """种子的季度/类型与番剧不冲突。整订阅下载（subscribe/collect）不做标题
-    匹配，搜索类 RSS 会混入其他季，需用此过滤（#1105）。"""
+    """The torrent's season/type does not conflict with the series. Full-subscription
+    download (subscribe/collect) skips title matching, and search RSS mixes in other
+    seasons, which must be filtered out with this check (#1105)."""
     from module.parser.analyser.selector import parse_configured_release_title
 
     return _release_matches_bangumi(
@@ -236,7 +240,7 @@ class BangumiDatabase:
         self.session = session
 
     async def _same_title_candidates(self, official_title: str) -> list[Bangumi]:
-        """加载与给定 official_title 同名的所有未删除条目。"""
+        """Load all non-deleted entries with the given official_title."""
         statement = select(Bangumi).where(
             and_(
                 Bangumi.official_title == official_title,
@@ -517,7 +521,7 @@ class BangumiDatabase:
         logger.debug("Update %s bangumi.", len(datas))
 
     async def restore_one(self, _id: int) -> bool:
-        """取消软删除（重新启用规则）。行不存在或本就未删除时不写库。"""
+        """Undo soft delete (re-enable rule). No write if missing or not deleted."""
         bangumi = await self.session.get(Bangumi, _id)
         if not bangumi or not bangumi.deleted:
             return False
@@ -528,7 +532,7 @@ class BangumiDatabase:
         return True
 
     async def mark_eps_collect(self, _id: int) -> None:
-        """只把 eps_collect 置位，不触碰行内其他字段（offset/filter 等）。"""
+        """Only set eps_collect; other row fields (offset/filter etc.) are untouched."""
         bangumi = await self.session.get(Bangumi, _id)
         if bangumi:
             bangumi.eps_collect = True
@@ -545,10 +549,11 @@ class BangumiDatabase:
             logger.debug("Delete bangumi id: %s.", _id)
 
     async def delete_all(self):
-        # torrent / aria2_gid 行经外键引用 bangumi.id（PRAGMA foreign_keys=ON），
-        # 必须先清理引用，否则整表重置在约束上直接回滚。种子记录随规则一起删
-        # （与 delete_rule 语义一致，重新添加后能重新下载）；aria2 映射行保留
-        # 但解除关联。
+        # torrent / aria2_gid rows reference bangumi.id via foreign keys
+        # (PRAGMA foreign_keys=ON); clear the references first, or the table reset
+        # rolls back on the constraint. Torrent records are deleted with the rules
+        # (as in delete_rule, so they can be re-downloaded after re-adding); aria2
+        # mapping rows are kept but unlinked.
         from module.models.aria2 import Aria2Gid
         from module.models.torrent import Torrent
 
@@ -605,7 +610,7 @@ class BangumiDatabase:
         rss_link: str,
         match_datas: list[Bangumi] | None = None,
     ) -> list:
-        # 调用方可传入本轮已加载的番剧列表，省去每次 search_all
+        # Callers may pass the bangumi list loaded this round, avoiding search_all
         if match_datas is None:
             match_datas = await self.search_all()
         if not match_datas:
@@ -698,7 +703,8 @@ class BangumiDatabase:
             and_(
                 Bangumi.needs_review == True,  # noqa: E712
                 Bangumi.deleted == false(),
-                # 偏移扫描跳过已归档的番剧，其旧标记不会再被清除，不列出
+                # Offset scan skips archived series, so their stale flags are never
+                # cleared; don't list them
                 Bangumi.archived == false(),
             )
         )
@@ -751,7 +757,7 @@ class BangumiDatabase:
         return True
 
     async def apply_offset(self, _id: int) -> bool:
-        """将建议的季度/集数偏移写入正式的 season_offset/episode_offset，并清除检查标记。
+        """Write suggested offsets into season_offset/episode_offset, clear review flag.
 
         Args:
             _id: The bangumi ID

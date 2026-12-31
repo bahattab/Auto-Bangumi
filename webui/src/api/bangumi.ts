@@ -10,8 +10,8 @@ import type { Torrent } from '#/torrent';
 
 export const apiBangumi = {
   /**
-   * 获取所有 bangumi 数据
-   * @returns 所有 bangumi 数据
+   * Get all bangumi data
+   * @returns all bangumi data
    */
   async getAll() {
     const { data } = await axios.get<BangumiAPI[]>('api/v1/bangumi/get/all');
@@ -25,10 +25,10 @@ export const apiBangumi = {
   },
 
   /**
-   * 更新指定 bangumiId 的规则
-   * @param bangumiId - 需要更新的 bangumi 的 id
+   * Update the rule for the given bangumiId
+   * @param bangumiId - id of the bangumi to update
    * @param bangumiRule
-   * @returns axios 请求返回的数据
+   * @returns data returned by the axios request
    */
   async updateRule(bangumiId: number, bangumiRule: BangumiRule) {
     const rule: BangumiAPI = {
@@ -45,10 +45,10 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除指定 bangumiId 的数据库规则，会在重新匹配到后重建
-   * @param bangumiId - 需要删除的 bangumi 的 id
-   * @param file - 是否同时删除关联文件。
-   * @returns axios 请求返回的数据
+   * Delete the database rule for the given bangumiId; it is rebuilt once matched again
+   * @param bangumiId - id of the bangumi to delete
+   * @param file - whether to delete the associated files too.
+   * @returns data returned by the axios request
    */
   async deleteRule(bangumiId: number | number[], file: boolean) {
     if (typeof bangumiId === 'number') {
@@ -68,10 +68,10 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除指定 bangumiId 的规则。如果 file 为 true，则同时删除关联文件。
-   * @param bangumiId - 需要删除规则的 bangumi 的 id。
-   * @param file - 是否同时删除关联文件。
-   * @returns axios 请求返回的数据
+   * Delete the rule for the given bangumiId. If file is true, also delete the associated files.
+   * @param bangumiId - id of the bangumi whose rule is deleted.
+   * @param file - whether to delete the associated files too.
+   * @returns data returned by the axios request
    */
   async disableRule(bangumiId: number | number[], file: boolean) {
     if (typeof bangumiId === 'number') {
@@ -92,8 +92,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 启用指定 bangumiId 的规则
-   * @param bangumiId - 需要启用的 bangumi 的 id
+   * Enable the rule for the given bangumiId
+   * @param bangumiId - id of the bangumi to enable
    */
   async enableRule(bangumiId: number) {
     const { data } = await axios.post<ApiSuccess>(
@@ -103,7 +103,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 重置所有 bangumi 数据
+   * Reset all bangumi data
    */
   async resetAll() {
     const { data } = await axios.post<ApiSuccess>('api/v1/bangumi/reset/all');
@@ -111,7 +111,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 刷新所有没有海报的 bangumi 海报
+   * Refresh the posters of all bangumi that have none
    */
   async refreshPoster() {
     const { data } = await axios.get<ApiSuccess>(
@@ -121,7 +121,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 从 Bangumi.tv 刷新放送日历数据
+   * Refresh the airing calendar data from Bangumi.tv
    */
   async refreshCalendar() {
     const { data } = await axios.get<ApiSuccess>(
@@ -131,8 +131,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 归档指定 bangumi
-   * @param bangumiId - 需要归档的 bangumi 的 id
+   * Archive the given bangumi
+   * @param bangumiId - id of the bangumi to archive
    */
   async archiveRule(bangumiId: number) {
     const { data } = await axios.patch<ApiSuccess>(
@@ -142,8 +142,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 取消归档指定 bangumi
-   * @param bangumiId - 需要取消归档的 bangumi 的 id
+   * Unarchive the given bangumi
+   * @param bangumiId - id of the bangumi to unarchive
    */
   async unarchiveRule(bangumiId: number) {
     const { data } = await axios.patch<ApiSuccess>(
@@ -153,7 +153,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 刷新 TMDB 元数据并自动归档已完结番剧
+   * Refresh TMDB metadata and automatically archive finished anime
    */
   async refreshMetadata() {
     const { data } = await axios.get<ApiSuccess>(
@@ -163,8 +163,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 获取自动检测的剧集偏移量建议
-   * @param bangumiId - bangumi 的 id
+   * Get the automatically detected episode offset suggestion
+   * @param bangumiId - id of the bangumi
    */
   async suggestOffset(bangumiId: number) {
     const { data } = await axios.get<OffsetSuggestion>(
@@ -174,8 +174,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 检测季度/集数与 TMDB 的不匹配
-   * @param request - 包含标题、解析的季度和集数
+   * Detect season/episode mismatches against TMDB
+   * @param request - contains the title and the parsed season and episode
    */
   async detectOffset(request: DetectOffsetRequest) {
     const { data } = await axios.post<DetectOffsetResponse>(
@@ -186,8 +186,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 清除 bangumi 的需要检查标记
-   * @param bangumiId - bangumi 的 id
+   * Clear the needs-review flag of a bangumi
+   * @param bangumiId - id of the bangumi
    */
   async dismissReview(bangumiId: number) {
     const { data } = await axios.post<ApiSuccess>(
@@ -197,8 +197,8 @@ export const apiBangumi = {
   },
 
   /**
-   * 手动设置番剧的放送星期
-   * @param bangumiId - bangumi 的 id
+   * Manually set the airing weekday of an anime
+   * @param bangumiId - id of the bangumi
    * @param weekday - 0-6 for Mon-Sun, null to reset
    */
   async setWeekday(bangumiId: number, weekday: number | null) {
@@ -212,7 +212,7 @@ export const apiBangumi = {
   // ── Torrent management ──
 
   /**
-   * 获取指定番剧关联的所有种子记录
+   * Get all torrent records associated with the given anime
    */
   async getTorrents(bangumiId: number) {
     const { data } = await axios.get<Torrent[]>(
@@ -222,7 +222,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除指定番剧关联的所有种子记录
+   * Delete all torrent records associated with the given anime
    */
   async deleteAllTorrents(bangumiId: number) {
     const { data } = await axios.delete<ApiSuccess>(
@@ -232,7 +232,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除指定番剧下的单条种子记录
+   * Delete a single torrent record under the given anime
    */
   async deleteTorrent(bangumiId: number, torrentId: number) {
     const { data } = await axios.delete<ApiSuccess>(
@@ -242,7 +242,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 获取所有孤儿种子（未关联番剧的种子记录）
+   * Get all orphan torrents (torrent records not linked to any anime)
    */
   async getOrphanTorrents() {
     const { data } = await axios.get<Torrent[]>(
@@ -252,7 +252,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 获取孤儿种子数量
+   * Get the number of orphan torrents
    */
   async getOrphanTorrentCount() {
     const { data } = await axios.get<number>(
@@ -262,7 +262,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除所有孤儿种子
+   * Delete all orphan torrents
    */
   async deleteOrphanTorrents() {
     const { data } = await axios.delete<ApiSuccess>(
@@ -272,7 +272,7 @@ export const apiBangumi = {
   },
 
   /**
-   * 删除单条孤儿种子
+   * Delete a single orphan torrent
    */
   async deleteOrphanTorrent(torrentId: number) {
     const { data } = await axios.delete<ApiSuccess>(

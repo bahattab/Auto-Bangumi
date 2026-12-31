@@ -2,27 +2,27 @@ import type { QbTorrentInfo, TorrentGroup } from '#/downloader';
 import type { PluginInstance } from '#/config';
 import type { ApiSuccess } from '#/api';
 
-/** 选择用的种子键：同一 hash 可能同时存在于多个下载器实例 */
+/** Torrent key for selection: the same hash may exist on several downloader instances */
 export function torrentKey(t: QbTorrentInfo): string {
   return `${t.downloader_id}:${t.hash}`;
 }
 
-/** 有任一下载器实例已配置；插件提供的下载器可能没有 host 字段，视为已配置 */
+/** At least one downloader instance is configured; plugin downloaders may lack a host field and count as configured */
 export function hasConfiguredDownloader(instances: PluginInstance[]): boolean {
   return instances.some((i) => !('host' in i.options) || !!i.options.host);
 }
 
 export const useDownloaderStore = defineStore('downloader', () => {
   const torrents = shallowRef<QbTorrentInfo[]>([]);
-  // Set 而不是响应式数组：成员判断 O(1)，整体替换触发更新
+  // A Set rather than a reactive array: O(1) membership, replaced wholesale to trigger updates
   const selectedKeys = shallowRef(new Set<string>());
   const loading = ref(false);
 
   const { downloaderData } = useEventStream();
-  // SSE 帧计数：getAll 请求期间收到过新帧时丢弃 HTTP 结果——服务端只在
-  // 负载变化时重推，旧响应覆盖新帧后已删除的种子会一直留在列表里。
+  // SSE frame counter: discard the HTTP result if a new frame arrived during getAll. The server only
+  // re-pushes on payload changes, so an old response overwriting a new frame would keep deleted torrents listed.
   let sseFrames = 0;
-  // SSE 已连接时使用推送数据，省去 downloader.vue 页面自己的 5s 轮询请求。
+  // Use pushed data while SSE is connected, saving the downloader.vue page's own 5s polling.
   watch(downloaderData, (data) => {
     if (data === null) return;
     sseFrames += 1;
@@ -44,7 +44,7 @@ export const useDownloaderStore = defineStore('downloader', () => {
     const seasonOnlyRegex = /^(Season\s*\d+|S\d+|第\d+季)$/i;
 
     for (const [savePath, items] of map) {
-      // 仅 Windows 路径（盘符或 UNC）按反斜杠分割；POSIX 文件夹名可含反斜杠
+      // Split on backslashes only for Windows paths (drive letter or UNC); POSIX folder names may contain backslashes
       const isWindows = /^([a-z]:|\\\\)/i.test(savePath);
       const parts = savePath.split(isWindows ? /[\\/]/ : '/').filter(Boolean);
       let name = parts[parts.length - 1] || savePath;
@@ -87,7 +87,7 @@ export const useDownloaderStore = defineStore('downloader', () => {
   const message = useMessage();
   const { returnUserLangMsg } = useMyI18n();
 
-  // 部分实例失败时其它实例可能已生效，无论成败都刷新列表
+  // Some instances may have applied despite others failing, so refresh the list either way
   const opts = {
     showMessage: true,
     onSuccess() {
@@ -97,9 +97,9 @@ export const useDownloaderStore = defineStore('downloader', () => {
   };
 
   /**
-   * 选中的种子按所在下载器实例分组，每个实例发一次请求。
-   * 每个实例都执行；任一实例请求失败或返回 status: false 时整体按失败处理，
-   * 不让其它实例的成功结果掩盖它。
+   * Group selected torrents by downloader instance and send one request per instance.
+   * Every instance runs; if any request fails or returns status: false, the whole operation counts as failed,
+   * so other instances' success does not mask it.
    */
   async function perInstance(
     run: (hashes: string[], downloaderId: string) => Promise<ApiSuccess>
@@ -116,7 +116,7 @@ export const useDownloaderStore = defineStore('downloader', () => {
     );
     let last: ApiSuccess | undefined;
     for (const r of results) {
-      // 请求异常已由 axios 拦截器提示
+      // The request error was already reported by the axios interceptor
       if (r.status === 'rejected') throw r.reason;
       if (r.value.status === false) {
         message.error(returnUserLangMsg(r.value));

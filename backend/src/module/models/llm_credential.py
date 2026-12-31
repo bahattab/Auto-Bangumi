@@ -1,7 +1,8 @@
-"""订阅类 LLM 提供商的凭据行（OAuth/device-flow token）。
+"""Credential rows of subscription LLM providers (OAuth/device-flow tokens).
 
-刻意存数据库而非 config：token 永远不进 ``settings.model_dump()``，因此不可能
-经 ``GET /config/get`` 泄漏；前端只能通过 auth/status 看到连接状态。
+Deliberately kept in the DB, not config: tokens never enter
+``settings.model_dump()``, so ``GET /config/get`` cannot leak them; the frontend
+only sees connection state via auth/status.
 """
 
 from datetime import UTC, datetime
@@ -18,7 +19,7 @@ class LLMCredential(SQLModel, table=True):
     provider_id: str = Field(default="", index=True, unique=True)
     access_token: str = Field(default="")
     refresh_token: str = Field(default="")
-    expires_at: float | None = Field(default=None)  # epoch 秒
+    expires_at: float | None = Field(default=None)  # epoch seconds
     account_label: str = Field(default="")
-    extra: str | None = Field(default=None)  # JSON 字符串（provider 自定义）
+    extra: str | None = Field(default=None)  # JSON string (provider-defined)
     updated_at: str = Field(default_factory=utcnow_iso)

@@ -1,4 +1,5 @@
-"""系统事件推送文案：默认 ``describe()``，经 ``message_template`` 钩子改写。"""
+"""System event push text: ``describe()`` by default, rewritable by the
+``message_template`` hook."""
 
 import logging
 
@@ -11,11 +12,11 @@ logger = logging.getLogger(__name__)
 
 
 async def render_event(event: SystemEvent, channel: str) -> tuple[str, str]:
-    """返回推送到 ``channel`` 渠道的 (标题, 正文)。
+    """Return the (title, body) to push to ``channel``.
 
-    没有插件挂 ``message_template`` 钩子时与 ``event.describe()`` 完全一致；
-    钩子失败、超时或返回值不是 ``RenderedMessage`` 时沿用上一步的结果（并计入
-    该插件的熔断）。
+    Identical to ``event.describe()`` when no plugin hooks ``message_template``; if a
+    hook fails, times out or returns a non-``RenderedMessage``, the previous step's
+    result is kept (and counts toward that plugin's circuit breaker).
     """
     title, body = event.describe()
     runner = get_runner()
@@ -30,8 +31,11 @@ async def render_event(event: SystemEvent, channel: str) -> tuple[str, str]:
             expect=RenderedMessage,
         )
     except Exception:
-        # 单个钩子的失败已在 runner 内隔离；这里兜底的是运行时本身的异常
-        # （如扩展点未声明），任何情况下都不能让通知因模板而发不出去
-        logger.warning("[Notification] 渲染通知模板失败，使用默认文案", exc_info=True)
+        # A single hook's failure is already isolated in the runner; this catches errors
+        # of the runtime itself (e.g. extension point not declared): a template must
+        # never stop a notification from being sent
+        logger.warning(
+            "[Notification] Failed to render template, using default", exc_info=True
+        )
         return title, body
     return message.title, message.body

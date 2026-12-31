@@ -42,7 +42,7 @@ vi.mock('@/api/passkey', () => ({
 }));
 
 vi.mock('@/hooks/useMessage', () => {
-  // 单例：让测试能拿到与被测代码相同的 error mock
+  // Singleton: lets the test get the same error mock as the code under test
   const msg = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
   return { useMessage: () => msg };
 });
@@ -106,7 +106,7 @@ describe('passkey auto login memory', () => {
   });
 
   it('should keep the flag when a silent attempt fails with an API error', async () => {
-    // 服务器抖动不代表凭证失效；axios 拦截器已负责提示
+    // A server hiccup does not mean the credential is invalid; the axios interceptor already reports it
     passkeyLogin.mockRejectedValue({ status: 500 });
     const { loginWithPasskey, hasKnownPasskey } = withSetup(() => usePasskey());
     hasKnownPasskey.value = true;

@@ -8,7 +8,7 @@
   --color-primary: #6c4ab6;
   --color-primary-hover: #563a92;
   --color-primary-light: #e8def8;
-  // 聚焦描边（focus ring）的半透明主色
+  // Translucent primary color for the focus ring
   --color-primary-alpha: rgba(108, 74, 182, 0.2);
   --color-accent: #f97316;
   --color-success: #22c55e;
@@ -22,7 +22,7 @@
   --color-bg: #fafafa;
   --color-surface: #ffffff;
   --color-surface-hover: #f5f5f5;
-  // Soft Ink: 控件的填充底色（无边框，聚焦时才出现边框/描边）
+  // Soft Ink: control fill color (no border; border/outline appear only on focus)
   --color-surface-2: #f1f4f8;
 
   --color-text: #1e293b;
@@ -40,7 +40,7 @@
   --shadow-lg:
     0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
 
-  // --- Radius (Soft Ink: 4px 控件 / 8px 卡片、菜单、弹窗) ---
+  // --- Radius (Soft Ink: 4px controls / 8px cards, menus, modals) ---
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -67,9 +67,9 @@
 
   // --- Typography ---
   --font-family:
-    'Inter', -apple-system, 'Noto Sans SC', 'Microsoft YaHei', system-ui,
-    sans-serif;
-  // Soft Ink: 数据文本（订阅源、时间戳、集数）用等宽字体 + tabular-nums
+    'Inter', -apple-system, 'Segoe UI', 'Noto Sans Arabic', 'Noto Sans SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  // Soft Ink: data text (feeds, timestamps, episode counts) uses a monospace font + tabular-nums
   --font-mono:
     ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -118,7 +118,7 @@
 
   --color-bg: #0f172a;
   --color-surface: #1e293b;
-  // 介于 surface-2 与 border 之间：悬停行上的发丝边框仍可见
+  // Between surface-2 and border: the hairline border on hovered rows stays visible
   --color-surface-hover: #2b3850;
   --color-surface-2: #26334a;
 

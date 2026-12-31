@@ -2,7 +2,8 @@
 import AbInput from './ab-input.vue';
 import AbTag from './ab-tag.vue';
 
-// 字符串列表输入：已有项显示为可删除的 ab-tag，回车添加新项（去重、去空白）
+// String list input: existing items show as removable ab-tags; Enter adds a new item
+// (deduplicated, trimmed)
 defineProps<{ ariaLabel?: string; placeholder?: string }>();
 const model = defineModel<string[]>({ default: () => [] });
 const draft = ref('');
@@ -14,7 +15,7 @@ function add() {
   draft.value = '';
 }
 
-// 输入法组字时的回车用于确认候选词，不添加标签
+// Enter during IME composition confirms the candidate and adds no tag
 function onEnter(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return;
   add();

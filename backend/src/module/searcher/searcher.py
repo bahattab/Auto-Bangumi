@@ -22,16 +22,17 @@ SEARCH_KEY = [
     "dpi",
 ]
 
-# 解析器现在只把季的写法存进 season_raw；旧版本存下的「S03E02」「Season 2 EPs
-# 01-12」这类季集合写仍留在数据库里（补全整季时会读到），只保留季的部分，
-# 否则订阅关键词锁死在单集（#1138）
+# The parser now stores only the season form in season_raw; season+episode forms
+# saved by old versions ("S03E02", "Season 2 EPs 01-12") remain in the DB (read
+# when collecting a full season); keep only the season part, or the search
+# keyword is locked to a single episode (#1138)
 _SEASON_WITH_EPISODE = re.compile(
     r"^(S\d{1,2}|Season\s+\d{1,2})\s*E(?:Ps?|pisodes?)?\.?\s*\d.*$", re.I
 )
 
 
 def strip_season_episode(season_raw: str) -> str:
-    """季集合写的 season_raw 只保留季的部分（S03E02 -> S03）。"""
+    """Keep only the season part of a season+episode season_raw (S03E02 -> S03)."""
     return _SEASON_WITH_EPISODE.sub(r"\1", season_raw)
 
 
@@ -46,8 +47,8 @@ _poster_cache: OrderedDict[str, dict[str, tuple[str | None, str | None]]] = (
 
 
 def reset_cache() -> None:
-    """清空 TMDB 海报查询缓存。配置重载（如 tmdb_base_url 变更）后必须调用，
-    否则会继续返回旧接口地址下缓存的结果。"""
+    """Clear the TMDB poster lookup cache. Must be called after a config reload (e.g.
+    tmdb_base_url changed), or results cached from the old endpoint are returned."""
     _poster_cache.clear()
 
 

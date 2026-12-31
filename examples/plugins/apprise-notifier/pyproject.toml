@@ -1,4 +1,5 @@
-# 只用于本地开发与测试，不会被打进插件包（ab-plugin pack 排除它）
+# Local development and testing only. Not included in the plugin package
+# (ab-plugin pack excludes it).
 [project]
 name = "ab-plugin-apprise-notifier"
 version = "0.1.0"

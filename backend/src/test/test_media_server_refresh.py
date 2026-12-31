@@ -1,4 +1,6 @@
-"""内置插件 media-server-refresh：订阅 torrent.organized，合并后请求媒体服务器刷新。"""
+"""Built-in plugin media-server-refresh: subscribes to torrent.organized and requests a
+media server refresh after debouncing.
+"""
 
 import asyncio
 import logging
@@ -99,7 +101,7 @@ async def test_on_organized_burst_coalesces_into_one_refresh(
     assert requests[0].method == method
     assert str(requests[0].url) == url
     assert requests[0].headers[header] == value
-    # 刷新完成后的新事件会再排一次
+    # a new event after the refresh completes schedules another
     await plugin.on_organized(organized(4))
     await asyncio.wait_for(plugin._pending, 1)
     assert len(requests) == 2
@@ -124,7 +126,7 @@ async def test_on_organized_connection_error_logged_without_secret(caplog):
         await plugin.on_organized(organized())
         assert plugin._pending is not None
         await asyncio.wait_for(plugin._pending, 1)
-    assert "刷新媒体库失败" in caplog.text
+    assert "Library refresh failed" in caplog.text
     assert "s3cr3t-key" not in caplog.text
 
 
@@ -145,7 +147,7 @@ async def test_on_organized_during_refresh_request_refreshes_again():
     async def handler(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
         if len(requests) == 1:
-            # 刷新请求已发出、尚未返回时又有种子整理完成
+            # another torrent finishes organizing while the refresh request is in flight
             await plugin.on_organized(organized(2))
         return httpx2.Response(204)
 
@@ -161,7 +163,8 @@ async def test_on_organized_during_refresh_request_refreshes_again():
 
 async def test_hardlink_linked_event_schedules_refresh():
     plugin, requests = make_plugin({"url": "http://srv", "api_key": "k", "delay": 0})
-    # 硬链接（跨盘复制可能比 delay 更久）放好文件后再刷新一次
+    # hardlink (a cross-disk copy may take longer than delay) refreshes again once the
+    # file is in place
     [handler] = [
         getattr(plugin, name)
         for name, member in vars(type(plugin)).items()

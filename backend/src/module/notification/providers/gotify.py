@@ -50,8 +50,8 @@ class GotifyProvider(NotificationProvider):
     async def test(self) -> tuple[bool, str]:
         """Test Gotify configuration by sending a test message."""
         data = {
-            "title": "AutoBangumi 通知测试",
-            "message": "通知测试成功！\nNotification test successful!",
+            "title": "AutoBangumi notification test",
+            "message": "Notification test successful!",
             "priority": 5,
         }
         try:

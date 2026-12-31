@@ -1,4 +1,4 @@
-"""宿主侧的 PluginContext 实现。"""
+"""Host-side PluginContext implementation."""
 
 import asyncio
 import logging
@@ -14,20 +14,20 @@ from .bus import EventBus, Handler
 
 PLUGIN_DATA_ROOT = Path("config") / "plugin-data"
 
-# 插件可通知事件的 fire-and-forget 发送任务，保留强引用防止被 GC
+# Fire-and-forget send tasks for plugin notification events; strong refs prevent GC
 _notify_tasks: set[asyncio.Task] = set()
 
 
 def _database():
-    # 延迟 import：module.plugin.host 被网络层、解析器等底层模块引用，
-    # 顶层 import module.database 会形成循环依赖
+    # Deferred import: module.plugin.host is imported by low-level modules (network,
+    # parser), so a top-level import of module.database would be a circular dependency
     from module.database import Database
 
     return Database()
 
 
 class DatabaseKV:
-    """每次读写开一个独立 session，遵守「session per operation」约定。"""
+    """Opens a separate session per read/write ("session per operation" rule)."""
 
     def __init__(self, plugin_id: str) -> None:
         self._plugin_id = plugin_id
@@ -47,11 +47,13 @@ class DatabaseKV:
 
 
 class PluginBus:
-    """插件视角的总线：订阅归属到插件（卸载时统一清理、失败计入熔断），
-    发布的事件 kind 必须以 ``<plugin-id>.`` 开头，防止冒充宿主事件。
+    """The bus as seen by a plugin: subscriptions belong to the plugin (cleaned up
+    together on unload, failures count towards the circuit breaker), and published
+    event kinds must start with ``<plugin-id>.`` so host events cannot be spoofed.
 
-    插件发布的 :class:`SystemEvent` 与宿主事件走同一条通知路径
-    （``NotificationManager.send_event``：通知中心 → 事件总线 → 外部渠道）。
+    A :class:`SystemEvent` published by a plugin takes the same notification path as
+    host events (``NotificationManager.send_event``: notification center → event
+    bus → external channels).
     """
 
     def __init__(self, bus: EventBus, plugin_id: str) -> None:
@@ -61,11 +63,11 @@ class PluginBus:
     def publish(self, event: Event) -> None:
         if not event.kind.startswith(f"{self._plugin_id}."):
             raise ValueError(
-                f"插件 {self._plugin_id} 只能发布以 '{self._plugin_id}.' 开头的事件，"
-                f"收到 {event.kind!r}"
+                f"Plugin {self._plugin_id} may only publish events starting with "
+                f"'{self._plugin_id}.', got {event.kind!r}"
             )
         if isinstance(event, SystemEvent):
-            # 延迟 import：notification 依赖 module.plugin.host
+            # Deferred import: notification depends on module.plugin.host
             from module.notification import NotificationManager
 
             task = asyncio.create_task(NotificationManager().send_event(event))

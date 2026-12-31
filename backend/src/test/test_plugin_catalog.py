@@ -1,4 +1,6 @@
-"""签名目录来源：通用插件的安装管线、加载器的 catalog 来源与安装 API。"""
+"""Signed catalog source: generic plugin install pipeline, the loader's catalog source
+and the install API.
+"""
 
 import base64
 import hashlib
@@ -50,7 +52,9 @@ def keypair(tmp_path):
 
 
 def build_zip(tmp_path: Path, *, edit=None, extra: dict[str, bytes] | None = None):
-    """用 ab-plugin 脚手架与打包生成插件 zip；``edit`` 可在打包前改动目录。"""
+    """Generate a plugin zip with the ab-plugin scaffold and packaging; ``edit`` can
+    modify the directory before packaging.
+    """
     assert main(["new", PLUGIN_ID, "--dir", str(tmp_path / "src")]) == 0
     plugin_dir = tmp_path / "src" / PLUGIN_ID
     if edit:
@@ -183,7 +187,7 @@ class TestInstall:
             ("id", "id mismatch"),
             ("version", "version mismatch"),
             ("sdk", "ab_sdk"),
-            ("native", "原生扩展"),
+            ("native", "native extension"),
             ("zip-slip", "Unsafe path"),
         ],
     )
@@ -239,7 +243,8 @@ class TestInstall:
         self, tmp_path, keypair
     ):
         installer = make_installer(tmp_path, keypair, build_zip(tmp_path))
-        # 本地插件目录与没有 installed.json 的目录都不属于安装器
+        # local plugin directories and directories without installed.json are not the
+        # installer's
         unmanaged = tmp_path / "plugins" / "hand-made"
         unmanaged.mkdir(parents=True)
 
@@ -250,12 +255,13 @@ class TestInstall:
     def test_default_pubkey_is_the_plugin_key_not_the_update_key(self):
         assert PluginInstaller().pubkey_path == PLUGIN_PUBKEY_PATH
         assert PLUGIN_PUBKEY_PATH != DEFAULT_PUBKEY_PATH
-        # 公钥随 module/ 进入在线更新包，旧镜像更新后也有它
+        # the public key ships in the module/ online update bundle, so old images have
+        # it after updating
         assert PLUGIN_PUBKEY_PATH.is_file()
 
     async def test_uninstall_leaves_llm_provider_plugins_alone(self, tmp_path, keypair):
         installer = make_installer(tmp_path, keypair, build_zip(tmp_path))
-        # LLM 插件：有 installed.json 与 plugin.json，没有 plugin.toml
+        # LLM plugin: has installed.json and plugin.json, no plugin.toml
         llm_dir = tmp_path / "plugins" / "github-copilot"
         (llm_dir / "1.0.0").mkdir(parents=True)
         (llm_dir / "1.0.0" / "plugin.json").write_text("{}")
@@ -278,7 +284,7 @@ class TestReleaseScript:
         assert json.loads(catalog.read_text())["plugins"] == []
         assert (tmp_path / "release" / "catalog.json.sig").is_file()
 
-    # 默认 --min-ab 须放行 4.0 的 beta 宿主（semver 中 4.0.0-beta.N < 4.0.0）
+    # The default --min-ab must admit 4.0 beta hosts (in semver 4.0.0-beta.N < 4.0.0)
     @pytest.mark.parametrize("app_version", ["4.0.0-beta.1", "4.0.0"])
     async def test_catalog_built_by_release_script_installs(
         self, tmp_path, keypair, app_version

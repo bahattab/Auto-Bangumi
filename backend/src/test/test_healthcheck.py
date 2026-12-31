@@ -1,4 +1,4 @@
-"""Docker HEALTHCHECK 端口解析（#1106）。"""
+"""Port parsing for the Docker HEALTHCHECK (#1106)."""
 
 import json
 from pathlib import Path

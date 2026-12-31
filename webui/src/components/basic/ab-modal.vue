@@ -5,9 +5,10 @@ import AbBottomSheet from './ab-bottom-sheet.vue';
 import AbIconButton from './ab-icon-button.vue';
 import { useBreakpointQuery } from '@/hooks/useBreakpointQuery';
 
-// 唯一的自适应弹窗组件（合并旧 ab-popup / ab-adaptive-modal）：
-// 桌面居中对话框，移动端底部抽屉。naive-ui NModal 提供焦点陷阱与 Esc/遮罩关闭，
-// 无 preset 时不带 aria，dialog 语义写在面板上。
+// The single adaptive modal component (merges the old ab-popup / ab-adaptive-modal):
+// centered dialog on desktop, bottom sheet on mobile. naive-ui NModal provides the
+// focus trap and Esc/mask closing;
+// without a preset it has no aria, so the dialog semantics are written on the panel.
 const {
   title = '',
   size = 'md',
@@ -19,14 +20,15 @@ const {
 } = defineProps<{
   title?: string;
   size?: 'sm' | 'md' | 'lg';
-  /** false 时禁用遮罩点击/关闭按钮（用于流程中不可中断的弹窗） */
+  /** When false, disables mask clicks and the close button (for modals that must not
+      be interrupted mid-flow) */
   closable?: boolean;
-  /** 隐藏右上角 X（confirm 类弹窗：Esc/遮罩仍可关闭） */
+  /** Hide the top-right X (confirm-style modals: Esc/mask can still close) */
   showClose?: boolean;
   maxHeight?: string;
-  /** 移动端用整屏抽屉承载长表单 */
+  /** Use a full-screen sheet on mobile to hold long forms */
   mobileFullscreen?: boolean;
-  /** 移动端软键盘出现时是否把抽屉整体上移 */
+  /** Whether to shift the whole sheet up when the soft keyboard appears on mobile */
   avoidKeyboard?: boolean;
 }>();
 
@@ -45,7 +47,7 @@ function close() {
 </script>
 
 <template>
-  <!-- 移动端：底部抽屉 -->
+  <!-- Mobile: bottom sheet -->
   <AbBottomSheet
     v-if="isMobile"
     :show="show"
@@ -65,7 +67,7 @@ function close() {
     </template>
   </AbBottomSheet>
 
-  <!-- 桌面/平板：居中对话框 -->
+  <!-- Desktop/tablet: centered dialog -->
   <NModal
     v-else
     :show="show"
@@ -113,7 +115,7 @@ function close() {
 .ab-modal-panel {
   display: flex;
   flex-direction: column;
-  // 原 wrapper 的 16px 留白；NModal 的滚动容器负责居中
+  // The original wrapper's 16px margin; NModal's scroll container handles centering
   width: calc(100% - 32px);
   background: var(--color-surface);
   border-radius: var(--radius-md);
@@ -132,7 +134,8 @@ function close() {
     max-width: 680px;
   }
 
-  // 无正文的紧凑形态（confirm）：头/脚之间没有 body，去掉多余分割线
+  // Compact form without a body (confirm): no body between header and footer, so drop
+  // the extra divider
   &--bare {
     .ab-modal-header {
       border-bottom: none;

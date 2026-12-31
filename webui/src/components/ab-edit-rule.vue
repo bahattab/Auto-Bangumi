@@ -57,7 +57,8 @@ const deleteFileDialog = reactive<{
 });
 const deleteLocalFiles = ref(false);
 
-// 插件经 bangumi.detail.tab 挂载点追加的标签；'rule' 是原有的编辑表单
+// Tabs appended by plugins through the bangumi.detail.tab mount point; 'rule' is the
+// original edit form
 const pluginTabs = useUiSlots('bangumi.detail.tab');
 const activeTab = ref('rule');
 const tabOptions = computed(() => [
@@ -107,13 +108,14 @@ const episodeTypeOptions = computed(() => [
   { label: t('homepage.rule.type_special'), value: 'special' },
 ]);
 
-// 常见分辨率作预设，filterable+tag 允许输入任意值
+// Common resolutions as presets; filterable+tag allows any value
 const resolutionOptions = ['2160p', '1080p', '720p'].map((r) => ({
   label: r,
   value: r,
 }));
 
-// 下载器实例：留空跟随默认实例；只有一个实例时不显示
+// Downloader instance: empty follows the default instance; hidden when there is only
+// one instance
 const downloaders = useDownloaderInstances(show);
 
 // Auto detect offset using the new detectOffset API
@@ -170,7 +172,8 @@ async function dismissReview() {
 
 const close = () => (show.value = false);
 
-// 种子管理页入口：关闭弹窗后跳转到该规则的种子列表
+// Entry to the torrent management page: after closing the modal, go to this rule's
+// torrent list
 const router = useRouter();
 
 function goToTorrents() {
@@ -249,7 +252,8 @@ function emitUnarchive() {
     :avoid-keyboard="false"
     @close="close"
   >
-    <!-- Needs Review Warning Banner：忽略/检测后按行高收起，下方内容不跳 -->
+    <!-- Needs Review Warning Banner: collapses by row height after ignore/detect,
+         so content below doesn't jump -->
     <Transition name="collapse">
       <div v-if="localRule.needs_review" class="review-collapse">
         <div class="review-collapse-inner">
@@ -389,8 +393,9 @@ function emitUnarchive() {
       </advanced-section>
     </div>
 
-    <!-- 删除确认：叠在主弹窗之上，naive-ui 的焦点陷阱栈只让最上层响应
-         Escape，遮罩点击也只关闭内层 -->
+    <!-- Delete confirmation: stacked above the main modal; naive-ui's focus-trap stack
+         lets only the top layer respond to
+         Escape, and a mask click closes only the inner layer -->
     <!-- Delete confirmation dialog -->
     <ab-modal
       v-model:show="deleteFileDialog.show"
@@ -468,7 +473,7 @@ function emitUnarchive() {
   opacity: 0;
 }
 
-// 间距放在收起容器内部，随横幅一起收起
+// Spacing lives inside the collapsing container, so it collapses with the banner
 .review-warning {
   flex-wrap: wrap;
   margin-bottom: 14px;
@@ -478,7 +483,7 @@ function emitUnarchive() {
   }
 
   :deep(.ab-alert-action) {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 }
 
@@ -489,7 +494,8 @@ function emitUnarchive() {
 
 .edit-tabs {
   margin-bottom: 12px;
-  // 插件页签过多或标题过长时横向滚动，而不是撑破弹窗
+  // Scroll horizontally when there are too many plugin tabs or titles are too long,
+  // instead of bursting the modal
   overflow-x: auto;
 
   :deep(.ab-segmented-tab) {
@@ -504,9 +510,9 @@ function emitUnarchive() {
   gap: 14px;
 }
 
-// 归档/删除靠左，应用靠右
+// Archive/delete on the left, apply on the right
 .footer-delete {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 // Footer
@@ -517,7 +523,8 @@ function emitUnarchive() {
   margin: 0 0 12px;
 }
 
-// filterable 下拉按占位文字撑宽（204px）；钉回与其它控件同宽
+// A filterable dropdown is sized by its placeholder text (204px); pin it to the same
+// width as the other controls
 .edit-content .resolution-select {
   @include forTablet {
     max-width: 200px;

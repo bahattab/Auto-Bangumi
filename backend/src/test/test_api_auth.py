@@ -84,7 +84,8 @@ class TestRefresh:
 
     def test_refresh_rejects_legacy_jwt(self, client, service):
         service.refresh_session.return_value = None
-        # 3.2 时代的 JWT 形态 cookie：不再有任何解码路径，只会查无此会话
+        # A 3.2-era JWT-style cookie: no decode path remains, it is just an unknown
+        # session
         legacy_jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0dXNlciJ9.c2lnbmF0dXJl"
         client.cookies.set("token", legacy_jwt)
         response = client.post("/api/v1/auth/refresh_token")

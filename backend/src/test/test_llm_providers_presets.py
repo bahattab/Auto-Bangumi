@@ -1,4 +1,6 @@
-"""国产提供商 base_url 预设 + OpenAI 兼容降级路径 + 按提供商配置覆盖。"""
+"""base_url presets for Chinese providers + OpenAI-compatible fallback path +
+per-provider config overrides.
+"""
 
 import json
 from types import SimpleNamespace
@@ -67,8 +69,9 @@ class TestPresetRegistry:
 
 
 class TestJsonObjectFallback:
-    """json_schema 不受支持的预设（DeepSeek/MiniMax）降级为
-    json_object + schema 写入提示词。"""
+    """Presets without json_schema support (DeepSeek/MiniMax) fall back to json_object
+    with the schema written into the prompt.
+    """
 
     def _completion(self, content: str):
         return SimpleNamespace(
@@ -85,7 +88,7 @@ class TestJsonObjectFallback:
         assert result == EPISODE_DICT
         kwargs = mock_create.call_args.kwargs
         assert kwargs["response_format"] == {"type": "json_object"}
-        # schema 字段清单进入系统提示词
+        # the schema field list goes into the system prompt
         assert "title_en" in kwargs["messages"][0]["content"]
 
     @pytest.mark.parametrize(
@@ -112,7 +115,9 @@ class TestJsonObjectFallback:
         assert await parser.parse("raw") is None
 
     async def test_openai_still_uses_beta_parse(self):
-        """内置 openai 提供商不受降级影响，仍走 beta 结构化输出。"""
+        """The built-in openai provider is unaffected by the fallback and still uses
+        beta structured output.
+        """
         parser = LLMParser(api_key="sk-test", provider="openai", model="m")
         mock_parse = AsyncMock(
             return_value=SimpleNamespace(
@@ -151,8 +156,10 @@ class TestLLMEffective:
         assert conf.effective() == ("flat-key", "m0", "b0")
 
     def test_effective_blank_override_fields_stay_blank(self):
-        """有覆盖项时不跨提供商回退到扁平 openai 字段：空模型保持空，
-        由适配器回退到本提供商默认（避免把 openai 的默认型号发给 Kimi）。"""
+        """With overrides present, do not fall back across providers to the flat openai
+        fields: an empty model stays empty and the adapter falls back to its provider
+        default (so openai's default model is not sent to Kimi).
+        """
         conf = LLM(
             provider="kimi",
             api_key="flat-key",
@@ -162,11 +169,13 @@ class TestLLMEffective:
         )
         api_key, model, base_url = conf.effective()
         assert api_key == "kimi-key"
-        assert model == ""  # 不再串到 flat-model
-        assert base_url == ""  # 不再串到 flat-url
+        assert model == ""  # no longer leaks to flat-model
+        assert base_url == ""  # no longer leaks to flat-url
 
     def test_blank_model_falls_back_to_provider_default(self):
-        """空模型的预设适配器使用自己的 default_model，而非 openai 的默认。"""
+        """A preset adapter with an empty model uses its own default_model, not
+        openai's.
+        """
         parser = LLMParser(api_key="sk", provider="kimi", model="")
         assert parser._adapter.model == "kimi-k2.5"
 

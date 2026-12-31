@@ -21,8 +21,9 @@ const open = defineModel<boolean>('open', { default: false });
       {{ $t('search.confirm.advanced') }}
     </button>
 
-    <!-- 0fr↔1fr 行高过渡：高度可插值，展开/收起不再一帧跳到终值；
-         收起时 inert，隐藏的控件不可聚焦 -->
+    <!-- 0fr↔1fr row-height transition: the height can be interpolated, so
+         expand/collapse no longer jumps to the end value in one frame;
+         inert when collapsed, so hidden controls can't be focused -->
     <div class="advanced-collapse" :class="{ 'is-open': open }">
       <div class="advanced-inner" :inert="!open">
         <div class="advanced-content">

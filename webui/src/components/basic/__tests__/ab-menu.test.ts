@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import AbMenu from '../ab-menu.vue';
 
-// NDropdown 把菜单传送到 document.body，断言从 document 查，测试之间清空
+// NDropdown teleports the menu to document.body; assert against document and clear it
+// between tests
 afterEach(() => {
   document.body.innerHTML = '';
 });

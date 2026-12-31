@@ -14,9 +14,11 @@ import type {
   TMDBSummary,
 } from '#/bangumi';
 
+const { tr } = useTranslator();
 const props = defineProps<{
   bangumi: BangumiRule;
-  /** 由父组件控制显隐，关闭时保持挂载，让 ab-modal 的离场过渡跑完 */
+  /** Visibility is controlled by the parent; stays mounted when closed so ab-modal's
+      leave transition can finish */
   show: boolean;
 }>();
 
@@ -44,7 +46,8 @@ const showOffsetDialog = ref(false);
 const offsetSuggestion = ref<OffsetSuggestionDetail | null>(null);
 const tmdbInfo = ref<TMDBSummary | null>(null);
 
-// 每次打开时从 prop 重新拷贝并检测偏移（组件在关闭后保持挂载）
+// Re-copy from the prop and detect the offset on every open (the component stays
+// mounted after closing)
 watch(
   () => props.show,
   (open) => {
@@ -61,7 +64,8 @@ watch(
 async function detectOffsetMismatch() {
   if (!localBangumi.value.official_title || !localBangumi.value.season) return;
 
-  // 组件关闭后保持挂载：晚到的结果只在同一次打开里有效
+  // The component stays mounted after closing: late results are valid only within the
+  // same open
   const target = localBangumi.value;
   try {
     const result: DetectOffsetResponse = await apiBangumi.detectOffset({
@@ -107,7 +111,8 @@ onMounted(() => {
 });
 
 // Info tags for display (just values, no labels)
-// 标记色与搜索结果一致：组=info、分辨率=success、字幕=warning、季=neutral
+// Marker colors match the search results: group=info, resolution=success,
+// subtitle=warning, season=neutral
 const infoTags = computed(() => {
   const tags: {
     value: string;
@@ -117,7 +122,7 @@ const infoTags = computed(() => {
   const { season, season_raw, dpi, subtitle, group_name } = localBangumi.value;
 
   if (season || season_raw) {
-    const seasonDisplay = season_raw || (season ? `第${season}季` : '');
+    const seasonDisplay = season_raw || (season ? `S${season}` : '');
     tags.push({ value: seasonDisplay, type: 'season', tagType: 'neutral' });
   }
 
@@ -187,10 +192,10 @@ function handleConfirm() {
       </div>
       <div class="bangumi-meta">
         <h3 class="bangumi-title">
-          {{ localBangumi.official_title }}
+          {{ tr(localBangumi.official_title) }}
         </h3>
         <p v-if="localBangumi.title_raw" class="bangumi-subtitle">
-          {{ localBangumi.title_raw }}
+          {{ tr(localBangumi.title_raw, true) }}
         </p>
         <p v-if="localBangumi.year" class="bangumi-year">
           {{ localBangumi.year }}
@@ -235,9 +240,10 @@ function handleConfirm() {
         {{ $t('search.confirm.advanced') }}
       </button>
 
-      <!-- 与 ab-fold-panel 同一高度过渡 -->
+      <!-- Same height transition as ab-fold-panel -->
       <NCollapseTransition :show="showAdvanced">
-        <!-- 两列网格：标签一列，控件统一左对齐在第二列 -->
+        <!-- Two-column grid: labels in one column, controls uniformly left-aligned
+             in the second -->
         <div class="advanced-content">
           <label class="advanced-label">{{
             $t('search.confirm.filter')
@@ -468,7 +474,8 @@ function handleConfirm() {
   align-items: center;
   gap: 12px 16px;
   padding: 16px;
-  // surface 底加发丝边框：内部 surface-2 填充的输入框和按钮才有可见边界
+  // surface background with a hairline border: needed for the surface-2 filled inputs
+  // and buttons inside to have visible edges
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

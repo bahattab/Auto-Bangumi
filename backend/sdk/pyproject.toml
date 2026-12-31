@@ -1,6 +1,7 @@
-# AutoBangumi 插件 SDK 的独立打包：源码仍在 backend/src/ab_sdk，宿主直接 import，
-# 这里只负责把它构建成 autobangumi-sdk 轮子（uv build --wheel backend/sdk），
-# 供插件作者安装 ab_sdk 与 ab-plugin 命令行，无需整个宿主。
+# Standalone packaging of the AutoBangumi plugin SDK: sources stay in backend/src/ab_sdk
+# (imported directly by the host); this only builds the autobangumi-sdk wheel
+# (uv build --wheel backend/sdk) so plugin authors can install ab_sdk and the ab-plugin
+# command line without the whole host.
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
@@ -18,7 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# ab_sdk.testing 的契约测试套件以 pytest 运行
+# ab_sdk.testing's contract suites run under pytest
 test = ["pytest>=8.0.0"]
 
 [project.scripts]

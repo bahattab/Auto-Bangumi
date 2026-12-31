@@ -4,8 +4,8 @@ type EventSourceStatus = 'OPEN' | 'CONNECTING' | 'CLOSED';
 
 export const apiSearch = {
   get() {
-    // shallowRef：ref() 会把 EventSource 包成 reactive 代理，
-    // 导致下面 `eventSource.value !== es` 的同流判定永远为真
+    // shallowRef: ref() would wrap the EventSource in a reactive proxy,
+    // which makes the same-stream check `eventSource.value !== es` below always true
     const eventSource = shallowRef<EventSource | null>(null);
     const status = ref<EventSourceStatus>('CLOSED');
     const data = ref<BangumiRule[]>([]);
@@ -36,7 +36,7 @@ export const apiSearch = {
         status.value = 'OPEN';
       };
       es.onmessage = (e) => {
-        // 已被新一次搜索替换的旧流：关掉自己，不再往结果里追加
+        // Stale stream replaced by a newer search: close itself and stop appending results
         if (eventSource.value !== es) {
           es.close();
           return;
@@ -48,7 +48,7 @@ export const apiSearch = {
           filter: filter.split(','),
           rss_link: rss_link.split(','),
         };
-        // 兜底去重：服务端每条流内已按订阅链接去重，这里防异常场景的重复项
+        // Safety dedup: the server already dedups by subscription link per stream; this guards against abnormal duplicates
         const id = newData.rss_link?.[0] || newData.title_raw;
         if (data.value.some((d) => (d.rss_link?.[0] || d.title_raw) === id)) {
           return;
@@ -56,8 +56,8 @@ export const apiSearch = {
         data.value = [...data.value, newData];
       };
       es.onerror = (err) => {
-        // 旧流的 onerror 绝不能碰共享状态（会把新流关掉）；但必须 close
-        // 自己——不关的话浏览器会对已结束的流无限自动重连（空转）
+        // A stale stream's onerror must never touch shared state (it would close the new stream), but it must close()
+        // itself, or the browser keeps auto-reconnecting the finished stream forever (busy loop)
         if (eventSource.value !== es) {
           es.close();
           return;
@@ -74,8 +74,8 @@ export const apiSearch = {
     };
 
     const open = () => {
-      // 先关上一条流再开新流：不关的话旧流泄漏——结果被重复追加
-      // （重复的条目/tag），且服务端关闭后旧流会无限自动重连（空转）
+      // Close the previous stream before opening a new one, else the old stream leaks: results are appended twice
+      // (duplicate entries/tags), and after the server closes it the old stream auto-reconnects forever (busy loop)
       close();
       data.value = [];
       error.value = false;

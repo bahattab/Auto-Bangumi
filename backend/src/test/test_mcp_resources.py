@@ -52,7 +52,7 @@ def _mock_sync_manager(bangumi_list=None, single=None):
 
 
 async def handle_resource(uri: str) -> str:
-    """经 ``mcp.read_resource`` 读取资源，返回文本内容。"""
+    """Read a resource via ``mcp.read_resource`` and return the text content."""
     [content] = await mcp.read_resource(uri)
     assert isinstance(content, ReadResourceContents)
     assert isinstance(content.content, str)
@@ -383,6 +383,8 @@ class TestHandleResourceUnknown:
         ],
     )
     async def test_unknown_uri_raises_not_found(self, uri):
-        """未知 URI 抛出 ResourceNotFoundError（客户端收到 JSON-RPC 错误），消息带上 URI。"""
+        """An unknown URI raises ResourceNotFoundError (the client receives a JSON-RPC
+        error) with the URI in the message.
+        """
         with pytest.raises(ResourceNotFoundError, match=f"Unknown resource: {uri}"):
             await mcp.read_resource(uri)

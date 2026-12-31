@@ -3,7 +3,7 @@ import { dirtyConfigGroups } from '@/utils/config-diff';
 
 export const useConfigStore = defineStore('config', () => {
   const config = ref<Config>(initConfig);
-  // 最近一次从服务端加载/成功保存的快照，用于脏值比对
+  // Snapshot from the last server load / successful save, used for dirty comparison
   const savedConfig = ref<Config>(initConfig);
   const lastSaveError = ref<unknown>(null);
 
@@ -25,7 +25,7 @@ export const useConfigStore = defineStore('config', () => {
   const { execute: set } = useApi(apiConfig.updateConfig, {
     showMessage: true,
     onSuccess() {
-      // 保存 config 后重启，以应用最新配置
+      // Restart after saving config to apply the latest configuration
       const { restart } = useProgramStore();
       restart();
     },
@@ -41,9 +41,9 @@ export const useConfigStore = defineStore('config', () => {
   };
 
   /**
-   * 某个配置段在别处（如插件卡片走 /plugins 接口）被直接保存后，用服务端的值
-   * 同时刷新编辑态与快照，避免之后的全局保存用旧值把它覆盖回去。
-   * 只刷新 ``fields``，段内其它未保存的修改（如下载器实例）保留。
+   * After a config section is saved elsewhere (e.g. plugin cards via the /plugins API), refresh both the edit state
+   * and the snapshot with server values, so a later global save does not overwrite it with stale values.
+   * Only ``fields`` are refreshed; other unsaved edits in the section (e.g. downloader instances) are kept.
    */
   async function refreshGroup<Tkey extends keyof Config>(
     key: Tkey,

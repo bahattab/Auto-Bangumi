@@ -2,7 +2,7 @@ import { useIntervalFn } from '@vueuse/core';
 import type { InboxMessage } from '@/api/notification';
 import { idLabel } from '@/utils/id-label';
 
-/** 有 i18n 文案的消息类型；未知 kind 回退到后端存储的 title/body。 */
+/** Message kinds that have i18n text; unknown kinds fall back to the backend's stored title/body. */
 const KNOWN_KINDS = [
   'rss_failure',
   'download_failure',
@@ -20,6 +20,7 @@ const KNOWN_KINDS = [
 export const useNotificationStore = defineStore('notification', () => {
   const message = useMessage();
   const { t } = useMyI18n();
+  const { tr } = useTranslator();
   const { isLoggedIn } = useAuth();
   const { connected: sseConnected, notificationData } = useEventStream();
 
@@ -28,27 +29,37 @@ export const useNotificationStore = defineStore('notification', () => {
   const unreadCount = ref(0);
   const isLoading = ref(false);
   const panelOpen = ref(false);
-  // null = 尚未收到第一帧；第一帧只同步未读数，不为历史积压弹 toast
+  // null = no first frame yet; the first frame only syncs the unread count, no toasts for the backlog
   let lastLatestId: number | null = null;
 
   function titleOf(msg: InboxMessage): string {
     if (!(KNOWN_KINDS as readonly string[]).includes(msg.kind)) {
-      return msg.title;
+      return tr(msg.title);
     }
     return t(`notifications.kind.${msg.kind}.title`);
   }
 
   function bodyOf(msg: InboxMessage): string {
     if (!(KNOWN_KINDS as readonly string[]).includes(msg.kind)) {
-      return msg.body;
+      return tr(msg.body);
     }
-    const payload = msg.payload ?? {};
+    // Translate the external values; the sentence around them is localized
+    const payload: Record<string, unknown> = { ...msg.payload };
+    for (const key of ['official_title', 'error', 'reason', 'message']) {
+      if (
+        msg.kind !== 'downloader_unavailable' &&
+        typeof payload[key] === 'string'
+      )
+        payload[key] = tr(payload[key]);
+    }
+    if (typeof payload.torrent_name === 'string')
+      payload.torrent_name = tr(payload.torrent_name, true);
     if (msg.kind === 'downloader_unavailable') {
       const reason = String(payload.reason || 'unreachable');
       return `${payload.host ?? ''}: ${t(`notifications.reason.${reason}`)}`;
     }
     if (msg.kind === 'rename_skipped') {
-      // 重命名方式显示名称而非内部 id；插件自定义的方式回退为 id
+      // Show the renaming method's display name, not the internal id; plugin custom methods fall back to the id
       const strategy = idLabel(
         t,
         'config.manage_set.strategy_labels',
@@ -68,14 +79,14 @@ export const useNotificationStore = defineStore('notification', () => {
       total.value = res.total;
       unreadCount.value = res.unread_count;
     } catch {
-      // 后台刷新失败保留旧数据
+      // Keep old data if the background refresh fails
     } finally {
       isLoading.value = false;
     }
   }
 
-  // SSE 帧：同步未读数；latest_id 增大 = 有新消息 → 刷新列表并对
-  // error 级新消息弹 toast（跳过登录后的第一帧，避免为历史积压刷屏）。
+  // SSE frame: sync unread count; a larger latest_id means new messages → refresh the list and toast
+  // new error-level messages (skip the first frame after login to avoid spamming the backlog).
   watch(notificationData, (frame) => {
     if (!frame) return;
     unreadCount.value = frame.unread_count;
@@ -90,12 +101,12 @@ export const useNotificationStore = defineStore('notification', () => {
         }
       });
     } else if (panelOpen.value && !isFirstFrame) {
-      // 其它端的已读/删除操作也让打开中的面板保持同步
+      // Keep an open panel in sync with read/delete actions from other clients
       fetchMessages();
     }
   });
 
-  // SSE 断开时的回退：30s 轮询一次未读数（静默）。
+  // Fallback while SSE is disconnected: poll the unread count every 30s (silently).
   async function pollUnread() {
     if (sseConnected.value || document.hidden || !isLoggedIn.value) return;
     try {
@@ -134,7 +145,7 @@ export const useNotificationStore = defineStore('notification', () => {
       target.read = true;
       unreadCount.value = Math.max(0, unreadCount.value - 1);
     } catch {
-      // 失败保持原状，下一次 SSE 帧会校正
+      // On failure keep the state; the next SSE frame corrects it
     }
   }
 
@@ -146,7 +157,7 @@ export const useNotificationStore = defineStore('notification', () => {
       });
       unreadCount.value = 0;
     } catch {
-      // 同上
+      // Same as above
     }
   }
 
@@ -160,7 +171,7 @@ export const useNotificationStore = defineStore('notification', () => {
         unreadCount.value = Math.max(0, unreadCount.value - 1);
       }
     } catch {
-      // 同上
+      // Same as above
     }
   }
 
@@ -171,7 +182,7 @@ export const useNotificationStore = defineStore('notification', () => {
       total.value = 0;
       unreadCount.value = 0;
     } catch {
-      // 同上
+      // Same as above
     }
   }
 

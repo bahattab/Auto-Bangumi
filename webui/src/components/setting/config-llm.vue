@@ -10,9 +10,10 @@ const { getSettingGroup } = useConfigStore();
 
 const llm = getSettingGroup('llm');
 
-// --- 提供商列表（内置 / 已安装 / 可下载）-----------------------------------
+// --- Provider list (built-in / installed / downloadable) ---------------------
 const providerList = ref<LLMProviderView[]>([]);
-// 已在 /config/llm/providers 中出现的都算"可用"；不在列表里的 = 可下载插件
+// Anything already in /config/llm/providers counts as "available"; anything not listed
+// = downloadable plugin
 const KNOWN_DOWNLOADABLE: { id: string; display_name: string }[] = [
   { id: 'github-copilot', display_name: 'GitHub Copilot' },
   { id: 'codex-chatgpt', display_name: 'ChatGPT (Codex)' },
@@ -39,15 +40,16 @@ const isSubscription = computed(
     selected.value?.auth_kind === 'oauth' ||
     selected.value?.auth_kind === 'device_code'
 );
-// 可下载 = 列表已加载、未在列表中、且是已知可下载插件。
+// Downloadable = list loaded, not in the list, and a known downloadable plugin.
 const isDownloadable = computed(
   () =>
     providersLoaded.value &&
     !selected.value &&
     KNOWN_DOWNLOADABLE.some((p) => p.id === llm.value.provider)
 );
-// API-Key 表单：选中的是 api_key 类，或列表未加载/加载失败时的安全兜底
-// （避免给内置 openai 误显示"未安装/安装"）。
+// API-Key form: the selection is of the api_key kind, or a safe fallback when the list
+// isn't loaded / failed to load
+// (so built-in openai isn't wrongly shown as "not installed / install").
 const isBuiltinLike = computed(
   () =>
     selected.value?.auth_kind === 'api_key' ||
@@ -102,7 +104,8 @@ const providerOptions = computed<SelectGroupOption[]>(() => {
   return groups;
 });
 
-// --- 按提供商读写凭据/模型/端点：内置写扁平字段，其它写 providers[id] -------
+// --- Read/write credentials/model/endpoint per provider: built-ins use flat fields,
+// others providers[id] ---
 function fieldGet(field: 'api_key' | 'model' | 'base_url'): string {
   const pid = llm.value.provider;
   const builtin = selected.value?.builtin ?? pid === 'openai';
@@ -134,7 +137,8 @@ const baseUrl = computed({
   set: (v: string) => fieldSet('base_url', v),
 });
 
-// 解析模式选项需要本地化标签，用 computed 保证语言切换时同步更新
+// Parse mode options need localized labels; computed keeps them in sync on language
+// change
 const modeItems = computed<SelectItem[]>(() => [
   { id: 1, label: t('config.llm_set.mode_fallback'), value: 'fallback' },
   { id: 2, label: t('config.llm_set.mode_primary'), value: 'primary' },
@@ -147,12 +151,12 @@ const baseUrlPlaceholder = computed(
   () => selected.value?.preset_base_url || 'https://api.openai.com/v1'
 );
 
-// --- 安装 / 卸载 / 认证 -----------------------------------------------------
+// --- Install / uninstall / authenticate ----------------------------------------
 const showAuthDialog = ref(false);
 const confirmRisk = ref(false);
 const pendingInstallId = ref('');
 
-// Copilot/Codex 属于 ToS 灰色区，安装前弹风险确认
+// Copilot/Codex are a ToS gray area: show a risk confirmation before installing
 function needsRiskNotice(id: string): boolean {
   return id === 'github-copilot' || id === 'codex-chatgpt';
 }
@@ -170,7 +174,7 @@ async function onInstall(id: string) {
     await loadProviders();
     message.success(t('config.llm_set.install_success'));
   } catch {
-    // 失败详情由通知中心呈现
+    // Failure details are presented by the notification center
     message.error(t('config.llm_set.install_failed'));
   } finally {
     busyProvider.value = '';
@@ -198,7 +202,7 @@ function onAuthConnected() {
   loadProviders();
 }
 
-// --- 模型列表按需拉取（api_key 类）-----------------------------------------
+// --- Fetch the model list on demand (api_key kind) -----------------------------
 const modelOptions = ref<SelectOption[]>([]);
 const modelsLoading = ref(false);
 let fetchedFor = '';
@@ -239,7 +243,7 @@ watch(
 
 const showTuning = ref(false);
 
-// 超时/缓存/并发/熔断调优项，收进高级折叠区
+// Timeout/cache/concurrency/circuit-breaker tuning items, tucked into the advanced fold
 const tuningItems = computed(() => [
   { key: 'timeout' as const, label: t('config.llm_set.timeout') },
   { key: 'cache_ttl' as const, label: t('config.llm_set.cache_ttl') },
@@ -286,7 +290,7 @@ const tuningItems = computed(() => [
           :prop="{ items: modeItems }"
         />
 
-        <!-- 订阅类提供商：连接状态 chip 或 Connect 按钮 -->
+        <!-- Subscription providers: connection status chip or Connect button -->
         <div v-if="isSubscription" class="llm-subscription">
           <div v-if="selected?.connected" class="llm-connected">
             <ab-status
@@ -315,7 +319,7 @@ const tuningItems = computed(() => [
           </ab-button>
         </div>
 
-        <!-- api_key 类（内置 + 预设）：密钥 + 模型 + base_url -->
+        <!-- api_key kind (built-in + presets): key + model + base_url -->
         <template v-if="isBuiltinLike">
           <ab-setting
             v-model:data="apiKey"
@@ -347,7 +351,8 @@ const tuningItems = computed(() => [
           />
         </template>
 
-        <!-- 可下载插件：安装按钮（灰色插件先弹风险确认） -->
+        <!-- Downloadable plugin: install button (gray-area plugins show a risk
+             confirmation first) -->
         <div v-if="isDownloadable" class="llm-install">
           <p class="llm-install-hint">
             {{ t('config.llm_set.not_installed') }}
@@ -385,7 +390,7 @@ const tuningItems = computed(() => [
           </div>
         </div>
 
-        <!-- 已安装的非内置提供商：卸载入口 -->
+        <!-- Installed non-built-in provider: uninstall entry -->
         <div
           v-if="selected && !selected.builtin && selected.plugin_version"
           class="llm-uninstall"
@@ -400,7 +405,7 @@ const tuningItems = computed(() => [
           </ab-button>
         </div>
 
-        <!-- 超时/缓存/并发/熔断调优项 -->
+        <!-- Timeout/cache/concurrency/circuit-breaker tuning items -->
         <advanced-section v-model:open="showTuning">
           <ab-setting
             v-for="item in tuningItems"
@@ -439,7 +444,8 @@ const tuningItems = computed(() => [
   padding-top: 4px;
 }
 
-// 与 ab-field 控件列同宽（.n-select 提高优先级，压过 ab-field 的 width: auto）
+// Same width as the ab-field control column (.n-select raises specificity to override
+// ab-field's width: auto)
 .llm-config .model-select.n-select {
   @include forTablet {
     width: 200px;
@@ -454,7 +460,8 @@ const tuningItems = computed(() => [
   gap: 8px;
 }
 
-// 按钮落在控件列的右边缘，不拉成整行
+// The button sits at the right edge of the control column, not stretched into a full
+// row
 .llm-subscription,
 .llm-uninstall {
   align-items: flex-end;

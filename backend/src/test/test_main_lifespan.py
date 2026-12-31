@@ -28,7 +28,9 @@ def _lifespan_ctx(first_run_boot: bool = False) -> MagicMock:
 
 class TestCreateApp:
     def test_import_main_skips_mcp_and_webauthn(self):
-        """启动不加载 mcp 与 webauthn 库（其它测试已导入它们，须在子进程里检查）。"""
+        """Startup loads neither the mcp nor webauthn libraries (other tests already
+        imported them, so check in a subprocess).
+        """
         src = Path(main.__file__).parent
         code = (
             "import sys, main; print(sorted({'mcp', 'webauthn'} & sys.modules.keys()))"
@@ -83,12 +85,15 @@ class TestLifespan:
             app = main.create_app()
             with pytest.raises(RuntimeError, match="startup boom"), TestClient(app):
                 pass
-        # 迁移失败时插件不应启动（插件 KV 表由迁移创建）
+        # plugins must not start when migration fails (the plugin KV table is created by
+        # migrations)
         ctx.plugins.start.assert_not_called()
 
 
 class TestMcpEndpoint:
-    """MCP 走 Streamable HTTP，端点就是 /mcp；会话管理器由应用 lifespan 启动。"""
+    """MCP uses Streamable HTTP at the /mcp endpoint; the session manager is started by
+    the app lifespan.
+    """
 
     HEADERS: ClassVar[dict[str, str]] = {
         "Authorization": "Bearer mcp-token",
@@ -136,9 +141,9 @@ class TestMcpEndpoint:
                 )
                 assert listed.status_code == 200
                 assert '"list_anime"' in listed.text
-                # 旧的 SSE 端点已删除
+                # the old SSE endpoint is removed
                 assert client.get("/mcp/sse", headers=self.HEADERS).status_code == 404
-        # 关停时会话管理器随 lifespan 的任务组停止
+        # on shutdown the session manager stops with the lifespan's task group
         assert manager._task_group is None
 
     async def test_concurrent_first_requests_build_once(self):

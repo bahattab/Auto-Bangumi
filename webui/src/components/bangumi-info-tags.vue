@@ -8,7 +8,8 @@ defineProps<{
 
 <template>
   <div v-if="tags.length > 0" class="info-tags">
-    <!-- 剧场版/特别篇用 info 标记与常规元数据区分，其余为中性标签 -->
+    <!-- Movies/specials get an info marker to set them apart from regular metadata;
+         the rest are neutral tags -->
     <ab-tag
       v-for="tag in tags"
       :key="tag.type"

@@ -1,15 +1,15 @@
 <script lang="ts" setup>
-// 图标按钮：label 必填（即 aria-label）；触屏下命中区 ≥ 44px。
+// Icon button: label is required (used as aria-label); hit area ≥ 44px on touch.
 const {
   size = 'md',
   variant = 'ghost',
   round = false,
   disabled = false,
 } = defineProps<{
-  /** 无文本按钮的可访问名称（必填） */
+  /** Accessible name for the text-less button (required) */
   label: string;
   size?: 'sm' | 'md';
-  /** solid：主色填充（用于卡片上的主要动作）；round：圆形 */
+  /** solid: primary fill (for the main action on cards); round: circular */
   variant?: 'ghost' | 'solid';
   round?: boolean;
   disabled?: boolean;

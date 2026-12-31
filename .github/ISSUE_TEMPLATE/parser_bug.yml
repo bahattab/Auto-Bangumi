@@ -1,28 +1,28 @@
-name: 解析器错误
+name: Parser bug
 description: Report parser bug
-title: "[解析器错误]"
+title: "[Parser Bug]"
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        描述问题前，请先更新到最新版本。
-        最新版本: [version](https://img.shields.io/docker/v/estrellaxd/auto_bangumi)
-        本模板仅限于解析器匹配错误。目前 AB 并不能解析类似 `[1-12]` 这样的合集
+        Before describing the problem, please update to the latest version.
+        Latest version: [version](https://img.shields.io/docker/v/estrellaxd/auto_bangumi)
+        This template is only for parser matching errors. AB cannot yet parse collections like `[1-12]`
   - type: input
     id: version
     attributes:
-      label: 当前程序版本
-      description: 遇到问题时程序所在的版本号
+      label: Current program version
+      description: The version running when the problem occurred
     validations:
       required: true
   - type: dropdown
     id: language
     attributes:
-      label: 解析器语言设置
-      description: 你是用那种语言碰到了问题
+      label: Parser language setting
+      description: Which language were you using when you hit the problem
       options:
-        - 默认：zh
+        - "Default: zh"
         - en
         - jp
     validations:
@@ -30,23 +30,23 @@ body:
   - type: dropdown
     id: TMDB
     attributes:
-      label: TMDB 解析
-      description: 是否开启 TMDB 解析
+      label: TMDB parsing
+      description: Whether TMDB parsing is enabled
       options:
-        - 是
-        - 否
+        - "Yes"
+        - "No"
     validations:
       required: true
   - type: input
     id: RawName
     attributes:
-      label: 字幕组提供的名称
+      label: Name given by the subtitle group
     validations:
       required: true
   - type: input
     id: ErrorName
     attributes:
-      label: 错误识别名称
-      description: 解析错误的名称，如果出现 `Not Matched` 确实非合集之类的无法解析的名称后再提交 issue
+      label: Misrecognized name
+      description: The wrongly parsed name. If you see `Not Matched`, make sure it is not an unparseable name such as a collection before filing an issue
     validations:
       required: true

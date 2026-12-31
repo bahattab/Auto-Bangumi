@@ -4,6 +4,7 @@ import PluginSlot from './plugin-slot.vue';
 import type { BangumiRule } from '#/bangumi';
 import { useUiSlots } from '@/hooks/usePluginUi';
 
+const { tr } = useTranslator();
 const { type = 'primary', bangumi } = defineProps<{
   type?: 'primary' | 'search' | 'mobile';
   bangumi: BangumiRule;
@@ -11,14 +12,15 @@ const { type = 'primary', bangumi } = defineProps<{
 
 defineEmits(['click']);
 
-// 插件经 bangumi.card.action 挂载点追加的操作
+// Actions appended by plugins through the bangumi.card.action mount point
 const actionSlots = useUiSlots('bangumi.card.action');
 
 const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
 </script>
 
 <template>
-  <!-- Grid poster card：插件操作与 role=button 的卡片并列，避免交互元素嵌套 -->
+  <!-- Grid poster card: plugin actions sit beside the role=button card to avoid
+       nesting interactive elements -->
   <div v-if="type === 'primary'" class="card-wrap">
     <div
       class="card"
@@ -46,7 +48,10 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
 
         <div class="card-overlay">
           <div class="card-overlay-tags">
-            <ab-tag :title="`Season ${bangumi.season}`" type="info" />
+            <ab-tag
+              :title="`${$t('offset.season')} ${bangumi.season}`"
+              type="info"
+            />
             <ab-tag
               v-if="bangumi.group_name"
               :title="bangumi.group_name"
@@ -65,7 +70,7 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
 
       <div class="card-info">
         <div class="card-title" :title="bangumi.official_title">
-          {{ bangumi.official_title }}
+          {{ tr(bangumi.official_title) }}
         </div>
       </div>
     </div>
@@ -99,13 +104,13 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
           </template>
         </div>
         <div class="search-card-meta">
-          <div class="search-card-title">
-            {{ bangumi.official_title }}
+          <div class="search-card-title" :title="bangumi.official_title">
+            {{ tr(bangumi.official_title) }}
           </div>
           <div class="card-tags">
             <ab-tag
               v-if="bangumi.season"
-              :title="`Season ${bangumi.season}`"
+              :title="`${$t('offset.season')} ${bangumi.season}`"
               type="info"
             />
             <ab-tag
@@ -249,7 +254,7 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
     .card-edit-btn {
       position: absolute;
       bottom: 8px;
-      right: 8px;
+      inset-inline-end: 8px;
       width: 32px;
       height: 32px;
     }
@@ -259,8 +264,8 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
 .card-overlay-tags {
   position: absolute;
   bottom: 6px;
-  left: 6px;
-  right: 6px;
+  inset-inline-start: 6px;
+  inset-inline-end: 6px;
   display: flex;
   gap: 3px;
   flex-wrap: wrap;
@@ -272,7 +277,7 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
     font-size: 9px;
     padding: 1px 6px;
 
-    // 海报叠层上的信息 chip 不需要语义色标记
+    // Info chips on the poster overlay need no semantic color marker
     &::before {
       display: none;
     }
@@ -280,7 +285,7 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
 
   // On touch, move tags to avoid overlap with edit button
   @include forTouch {
-    right: 44px;
+    inset-inline-end: 44px;
   }
 }
 
@@ -317,7 +322,8 @@ const posterSrc = computed(() => resolvePosterUrl(bangumi.poster_link));
   font-weight: 500;
   line-height: 1.4;
   color: var(--color-text);
-  // 两行截断代替单行：动画标题普遍偏长，单行几乎总在截断
+  // Two-line clamp instead of one line: anime titles tend to be long, and a single line
+  // is almost always truncated
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;

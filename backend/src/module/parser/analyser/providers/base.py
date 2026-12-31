@@ -1,4 +1,5 @@
-"""LLM 适配器契约的宿主侧入口：定义已移至 ``ab_sdk.llm``，此处重新导出。"""
+"""Host-side entry of the LLM adapter contract: definitions moved to ``ab_sdk.llm``,
+re-exported here."""
 
 from ab_sdk.llm import (
     AdapterContext,

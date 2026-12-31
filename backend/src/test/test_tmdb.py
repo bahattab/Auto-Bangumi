@@ -263,7 +263,9 @@ def test_search_urls_encode_query_and_language(
 
 
 def test_search_url_uses_custom_api_key():
-    """用户自配的 TMDB API key 优先于内置共享 key (#975)。"""
+    """A user-configured TMDB API key takes priority over the built-in shared key
+    (#975).
+    """
     with patch.object(tmdb_parser_module, "settings") as mock_settings:
         mock_settings.network.tmdb_base_url = "https://api.themoviedb.org"
         mock_settings.network.tmdb_api_key = "customkey123"
@@ -321,7 +323,7 @@ async def test_tmdb_parser_live():
 
 
 async def test_tmdb_parser_negative_result_is_cached_until_ttl_expires(mocker):
-    """查不到的标题在 TTL 内只请求一次，过期后重新请求。"""
+    """A title not found is requested only once within the TTL and again after expiry."""
     requests: list[str] = []
 
     async def fake_get_json(url: str) -> dict:
@@ -357,7 +359,9 @@ async def test_tmdb_parser_negative_result_is_cached_until_ttl_expires(mocker):
     ],
 )
 async def test_tmdb_parser_airing_show_cache_expires(mocker, status, refetched):
-    """未完结剧集的集数会变，缓存过期后重新查询；已完结/已取消的永久缓存（#1072）。"""
+    """Unfinished series' episode counts change, so requery after cache expiry;
+    ended/cancelled ones are cached forever (#1072).
+    """
     requests: list[str] = []
 
     async def fake_get_json(url: str) -> dict:
@@ -381,7 +385,9 @@ async def test_tmdb_parser_airing_show_cache_expires(mocker, status, refetched):
 
 
 async def test_tmdb_parser_cache_hit_refreshes_lru_order(mocker):
-    """命中的条目移到队尾，满员淘汰的是最久未用而非最早写入的条目。"""
+    """A hit entry moves to the tail; when full, the least recently used is evicted, not
+    the oldest written.
+    """
     mocker.patch.object(tmdb_parser_module, "_TMDB_CACHE_MAX", 2)
     mocker.patch.object(
         tmdb_parser_module.RequestContent, "get_json", side_effect=_fake_get_json
@@ -390,8 +396,8 @@ async def test_tmdb_parser_cache_hit_refreshes_lru_order(mocker):
 
     await tmdb_parser("A", "zh", test=True)
     await tmdb_parser("B", "zh", test=True)
-    await tmdb_parser("A", "zh", test=True)  # 命中，A 变为最近使用
-    await tmdb_parser("C", "zh", test=True)  # 淘汰 B
+    await tmdb_parser("A", "zh", test=True)  # hit, A becomes most recently used
+    await tmdb_parser("C", "zh", test=True)  # evicts B
 
     assert list(tmdb_parser_module._tmdb_cache) == [
         "A:zh:True:False",
@@ -400,7 +406,9 @@ async def test_tmdb_parser_cache_hit_refreshes_lru_order(mocker):
 
 
 async def test_tmdb_parser_request_failure_is_not_cached(mocker):
-    """请求失败（get_json 返回 None）不当作「无匹配」缓存，下次照常请求。"""
+    """A failed request (get_json returns None) is not cached as "no match"; it is
+    requested again.
+    """
     requests: list[str] = []
 
     async def fake_get_json(url: str) -> dict | None:
@@ -420,7 +428,7 @@ async def test_tmdb_parser_request_failure_is_not_cached(mocker):
 
 
 async def test_tmdb_parser_failed_animation_check_does_not_cache_movie(mocker):
-    """判断动画的请求失败时不回退成电影，也不缓存。"""
+    """When the is-animation request fails, do not fall back to movie, and do not cache."""
 
     async def fake_get_json(url: str) -> dict | None:
         if "/search/tv" in url:

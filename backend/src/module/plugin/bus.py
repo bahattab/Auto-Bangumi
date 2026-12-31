@@ -1,8 +1,9 @@
-"""进程内事件总线。
+"""In-process event bus.
 
-每个订阅者有独立的有界队列与 worker 任务：同一订阅者按发布顺序处理事件，
-单个订阅者变慢、抛错或超时都不会阻塞发布方和其他订阅者。``publish`` 是同步
-调用，只负责入队。
+Each subscriber has its own bounded queue and worker task: one subscriber processes
+events in publish order, and a slow, raising or timing-out subscriber never blocks
+the publisher or other subscribers. ``publish`` is a synchronous call that only
+enqueues.
 """
 
 import asyncio
@@ -113,9 +114,11 @@ class EventBus:
         self._timeout = handler_timeout
         self._queue_size = queue_size
         self._subscribers: list[_Subscriber] = []
-        # 退订时异步关闭订阅者的任务；事件循环只弱引用任务，这里持有强引用防止被 GC
+        # Tasks closing subscribers after unsubscribe; the event loop only holds tasks
+        # weakly, so keep strong references here to prevent GC
         self._closing: set[asyncio.Future] = set()
-        # 订阅者失败 / 成功回调，宿主用它驱动插件熔断（成功时清零连续失败计数）
+        # Subscriber failure / success callbacks; the host uses them for the plugin
+        # circuit breaker (success resets the consecutive failure count)
         self.on_error = on_error
         self.on_success = on_success
 
@@ -153,7 +156,7 @@ class EventBus:
                 sub.offer(event)
 
     async def drain(self) -> None:
-        """等待当前已入队的事件全部处理完（测试使用）。"""
+        """Wait until all currently queued events are processed (used by tests)."""
         await asyncio.gather(*(sub.join() for sub in list(self._subscribers)))
 
     async def close_owner(self, owner: str) -> None:

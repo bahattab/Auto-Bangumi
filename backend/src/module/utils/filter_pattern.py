@@ -1,4 +1,4 @@
-"""排除过滤词编译为正则。"""
+"""Compile exclude filter words into a regex."""
 
 import logging
 import re
@@ -8,11 +8,13 @@ logger = logging.getLogger(__name__)
 
 
 def compile_filter(terms: Iterable[str], flags: int = 0) -> re.Pattern[str] | None:
-    """把排除过滤词编译成一个交替正则；没有有效过滤词时返回 ``None``（不排除）。
+    """Compile exclude words into one alternation regex; ``None`` (exclude nothing)
+    when there are no valid words.
 
-    空白过滤词会被丢掉：``"720|"`` 里的空分支能匹配任何标题，会把所有种子都排除。
-    这种空项很容易出现，例如设置里多留了一个空行、规则 filter 末尾多一个逗号。
-    整体不是合法正则时退回按字面匹配每个过滤词。
+    Blank words are dropped: the empty branch of ``"720|"`` matches any title and
+    would exclude every torrent. Such empties arise easily, e.g. an extra blank line
+    in settings or a trailing comma in a rule filter.
+    If the whole isn't a valid regex, fall back to matching each word literally.
     """
     kept = [t for t in terms if t and t.strip()]
     if not kept:
@@ -20,5 +22,5 @@ def compile_filter(terms: Iterable[str], flags: int = 0) -> re.Pattern[str] | No
     try:
         return re.compile("|".join(kept), flags)
     except re.error:
-        logger.warning("过滤词 %s 不是合法正则，改为按字面匹配", kept)
+        logger.warning("Filter %s is not a valid regex, matching literally", kept)
         return re.compile("|".join(re.escape(t) for t in kept), flags)

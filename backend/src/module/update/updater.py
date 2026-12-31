@@ -1,18 +1,22 @@
-"""在线自动更新的核心逻辑：GitHub Release 检查 + bundle 下载/校验/落地。
+"""Core of online auto-update: GitHub Release check + bundle download/verify/install.
 
-设计要点（见 docs/plans 与 CLAUDE.md）：
+Design points (see docs/plans and CLAUDE.md):
 
-- 仓库固定为本项目（``EstrellaXD/Auto_Bangumi``），只从项目 Release 下载，
-  不接受任意 URL。
-- ``check_update`` 查询 Release 列表，按 channel（stable / 含预发布的 beta）用
-  semver 选出最新版本并与当前运行版本比较，结果缓存约 15 分钟。
-- ``apply_update`` 下载 bundle → 校验 sha256 → 解包读取 manifest → 检查
-  ``min_image_version`` 兼容性 → 原子地把 staging 提升为 current（旧 current
-  移到 backup）→ 写入 applied.json。真正的“重启以生效”由 API 层触发（进程退出，
-  交给 Docker 的 restart 策略重跑 entrypoint 的覆盖层逻辑）。
-- ``rollback`` 把 backup 换回 current（无 backup 则清除覆盖层回退到镜像版本）。
+- The repository is fixed to this project (``EstrellaXD/Auto_Bangumi``); only its
+  Releases are downloaded, never arbitrary URLs.
+- ``check_update`` queries the Release list, picks the latest version by semver per
+  channel (stable / beta including prereleases) and compares with the running
+  version; the result is cached for about 15 minutes.
+- ``apply_update`` downloads the bundle → checks sha256 → unpacks and reads the
+  manifest → checks ``min_image_version`` compatibility → atomically promotes staging
+  to current (old current moves to backup) → writes applied.json. The actual
+  "restart to take effect" is triggered by the API layer (process exits and Docker's
+  restart policy reruns the entrypoint's overlay logic).
+- ``rollback`` swaps backup back to current (without a backup, the overlay is removed
+  to return to the image version).
 
-覆盖层文件都放在持久卷 ``config/updates/`` 下，因此容器重建后仍然保留。
+Overlay files live on the persistent volume ``config/updates/``, so they survive
+container recreation.
 """
 
 import asyncio
@@ -42,15 +46,15 @@ from module.update.signing import DEFAULT_PUBKEY_PATH, verify_bundle_signature
 
 logger = logging.getLogger(__name__)
 
-# 固定的项目仓库，禁止从任意来源下载（安全约束）。
+# Fixed project repository; downloads from other sources are forbidden (security).
 GITHUB_OWNER = "EstrellaXD"
 GITHUB_REPO = "Auto_Bangumi"
 _API_BASE = "https://api.github.com"
 
-# check_update 结果缓存时长（秒）。
+# check_update result cache lifetime (seconds).
 _CACHE_TTL = 15 * 60
 
-# 覆盖层持久化根目录（相对运行时 cwd=/app，即 /app/config/updates）。
+# Persistent overlay root (relative to cwd=/app, i.e. /app/config/updates).
 DEFAULT_UPDATES_ROOT = Path("config") / "updates"
 
 _DL_HEADERS = {"User-Agent": "AutoBangumi-Updater"}
@@ -61,11 +65,11 @@ _API_HEADERS = {
 }
 
 
-# --------------------------------------------------------------------------- 模型
+# --------------------------------------------------------------------------- Models
 
 
 class UpdateCheckResult(BaseModel):
-    """``GET /update/check`` 的返回体：远端最新版本 + 本地覆盖层状态。"""
+    """``GET /update/check`` response: latest remote version + local overlay state."""
 
     current: str
     latest: str | None = None
@@ -77,14 +81,14 @@ class UpdateCheckResult(BaseModel):
     bundle_url: str | None = None
     sha256_url: str | None = None
     signature_url: str | None = None
-    # 本地覆盖层状态
+    # Local overlay state
     applied_version: str | None = None
     can_rollback: bool = False
     error: str | None = None
 
 
 class ApplyResult(BaseModel):
-    """``apply_update`` / ``rollback`` 的结果。"""
+    """Result of ``apply_update`` / ``rollback``."""
 
     success: bool
     message: str = ""
@@ -94,7 +98,7 @@ class ApplyResult(BaseModel):
 
 @dataclass
 class Progress:
-    """在线更新进度，供 SSE 推送给前端。"""
+    """Online update progress, pushed to the frontend over SSE."""
 
     phase: str = "idle"  # idle|checking|downloading|verifying|unpacking|promoting|restarting|error|done
     percent: int = 0
@@ -104,7 +108,7 @@ class Progress:
     error: str | None = None
 
 
-# --------------------------------------------------------------------------- 纯函数辅助
+# --------------------------------------------------------------------------- Helpers
 
 
 def _parse_semver(value: str) -> semver.VersionInfo | None:
@@ -115,7 +119,7 @@ def _parse_semver(value: str) -> semver.VersionInfo | None:
 
 
 def _is_newer(candidate: str, base: str) -> bool:
-    """candidate 是否严格新于 base（任一无法解析则返回 False）。"""
+    """Whether candidate is strictly newer than base (False if either is unparsable)."""
     a = _parse_semver(candidate)
     b = _parse_semver(base)
     if a is None or b is None:
@@ -132,14 +136,14 @@ def _sha256_file(path: Path) -> str:
 
 
 def _reset_dir(path: Path) -> None:
-    """清空并重建目录（用于 staging 暂存区）。"""
+    """Empty and recreate a directory (used for staging)."""
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
 
 
 def _safe_extract(zip_path: Path, dest: Path) -> None:
-    """解压 zip 到 dest，拒绝绝对路径/`..` 越界成员（防 zip-slip）。"""
+    """Extract zip into dest, rejecting absolute paths / `..` escapes (zip-slip)."""
     _reset_dir(dest)
     dest_resolved = dest.resolve()
     with zipfile.ZipFile(zip_path) as zf:
@@ -163,7 +167,8 @@ def _read_manifest(unpacked: Path) -> dict:
 
 
 class Updater:
-    """检查/应用/回滚在线更新。依赖（root、版本、http client）可注入以便测试。"""
+    """Check / apply / roll back online updates. Dependencies (root, version, http
+    client) can be injected for tests."""
 
     def __init__(
         self,
@@ -199,7 +204,7 @@ class Updater:
         self._cache: tuple[float, str, UpdateCheckResult] | None = None
         self.progress = Progress()
 
-    # -------------------------------------------------------------- 进度
+    # -------------------------------------------------------------- Progress
 
     def _set_progress(self, **kwargs) -> None:
         for key, value in kwargs.items():
@@ -236,7 +241,7 @@ class Updater:
             resp.raise_for_status()
             total = int(resp.headers.get("content-length", 0) or 0)
             done = 0
-            # 写盘放到线程里，避免大文件下载时阻塞事件循环
+            # Write in a thread so large downloads do not block the event loop
             async with await anyio.open_file(dest, "wb") as f:
                 async for chunk in resp.aiter_bytes(1 << 16):
                     await f.write(chunk)
@@ -248,7 +253,7 @@ class Updater:
                             message="downloading bundle",
                         )
 
-    # -------------------------------------------------------------- 检查
+    # -------------------------------------------------------------- Check
 
     def _find_bundle(
         self, assets: list[dict]
@@ -309,7 +314,7 @@ class Updater:
 
         try:
             releases = await self._fetch_releases()
-        except Exception as exc:  # 网络错误优雅降级
+        except Exception as exc:  # degrade gracefully on network errors
             logger.warning("release check failed: %s", exc)
             return self._local_state(
                 UpdateCheckResult(
@@ -349,13 +354,14 @@ class Updater:
         self._cache = (now, channel, result)
         return self._local_state(result.model_copy())
 
-    # -------------------------------------------------------------- 应用
+    # -------------------------------------------------------------- Apply
 
     def _image_supports(self, min_image_version: str) -> bool:
         current = _parse_semver(self.image_version)
         required = _parse_semver(min_image_version)
         if current is None or required is None:
-            # 镜像版本无法解析（开发/本地构建）时，不允许应用覆盖层。
+            # Do not apply an overlay when the image version is unparsable (dev/local
+            # builds).
             return False
         return current >= required
 
@@ -375,7 +381,7 @@ class Updater:
         bundle_zip: Path | None = None,
         signature_b64: str | None = None,
     ) -> None:
-        """把解包好的 staging 提升为 current，旧 current 移到 backup。"""
+        """Promote the unpacked staging to current, moving old current to backup."""
         current = self.root / "current"
         backup = self.root / "backup"
         if backup.exists():
@@ -384,9 +390,10 @@ class Updater:
             os.rename(current, backup)
         os.rename(unpacked, current)
 
-        # 留存已验签的 zip + 签名：boot_overlay 每次启动都据此重新验签并
-        # 从 zip 解包（信任边界在镜像侧，不信任 ab 可写的 current/ 树）。
-        # 旧的 bundle 挪到 -backup 供回滚换回。
+        # Keep the verified zip + signature: boot_overlay re-verifies and unpacks from
+        # the zip on every start (the trust boundary is on the image side; the
+        # ab-writable current/ tree is not trusted). The old bundle moves to -backup
+        # for rollback to swap back.
         if bundle_zip is not None and signature_b64 is not None:
             retained = self.root / "bundle.zip"
             retained_sig = self.root / "bundle.zip.sig"
@@ -401,8 +408,9 @@ class Updater:
 
         lockfile = current / "backend" / "uv.lock"
         lock_sha = _sha256_file(lockfile) if lockfile.exists() else None
-        # schema_version_after 不能在这里记录：新版本的迁移要到下次启动才会
-        # 执行，此刻读库得到的仍是旧值。回滚时直接读活库比较。
+        # schema_version_after cannot be recorded here: the new version's migrations
+        # run only at next start, so reading the DB now still gives the old value.
+        # Rollback reads the live DB to compare.
         applied = {
             "version": version,
             "applied_at": int(time.time()),
@@ -427,9 +435,9 @@ class Updater:
         backup_dir.mkdir(parents=True, exist_ok=True)
         dest = backup_dir / self.data_db.name
 
-        # sqlite3 backup API 透过 WAL 读出一致的独立快照，不需要（也不能）
-        # 搭配活库的 -wal/-shm 边车文件——那属于另一个数据库实例，配对恢复
-        # 会导致 WAL 帧错乱。
+        # The sqlite3 backup API reads a consistent standalone snapshot through WAL;
+        # it needs no (and must not have) the live DB's -wal/-shm sidecars: those
+        # belong to another database instance, and pairing them corrupts WAL frames.
         with sqlite3.connect(self.data_db) as src, sqlite3.connect(dest) as dst:
             src.backup(dst)
 
@@ -473,8 +481,9 @@ class Updater:
         )
 
     def _restore_database_snapshot(self, applied: dict) -> int | None:
-        # 只认 applied.json 里显式记录的快照；不回退到磁盘上残留的
-        # db-backup/ 目录，否则第二次回滚会误还原上一轮更新的陈旧快照。
+        # Only trust the snapshot recorded in applied.json; do not fall back to a
+        # leftover db-backup/ directory, or a second rollback would restore a stale
+        # snapshot from the previous update.
         snapshot = applied.get("db_backup") or {}
         rel_path = snapshot.get("path") if isinstance(snapshot, dict) else None
         if not rel_path:
@@ -487,7 +496,8 @@ class Updater:
         tmp = self.data_db.with_name(self.data_db.name + ".rollback_tmp")
         shutil.copy2(backup_db, tmp)
         os.replace(tmp, self.data_db)
-        # 快照是 backup API 生成的独立文件；活库残留的 -wal/-shm 必须清掉。
+        # The snapshot is a standalone file from the backup API; leftover live -wal/-shm
+        # must be removed.
         for suffix in ("-wal", "-shm"):
             sidecar = self.data_db.with_name(self.data_db.name + suffix)
             with contextlib.suppress(FileNotFoundError):
@@ -579,7 +589,7 @@ class Updater:
                     zip_path,
                     signature_b64,
                 )
-                self._cache = None  # 版本已变，作废检查缓存
+                self._cache = None  # version changed: invalidate the check cache
 
                 self._set_progress(
                     phase="restarting",
@@ -599,7 +609,7 @@ class Updater:
                 logger.exception("apply failed")
                 return self._fail(f"apply failed: {exc}")
 
-    # -------------------------------------------------------------- 回滚
+    # -------------------------------------------------------------- Rollback
 
     async def rollback(self) -> ApplyResult:
         async with self._lock:
@@ -619,11 +629,13 @@ class Updater:
                         "refusing rollback"
                     )
 
-                # backup 树必须连同它的已验签 bundle 一起换回：boot_overlay
-                # 只认 bundle.zip(.sig)，缺了它互换会把现有 bundle.zip 换丢，
-                # 下次启动被判"legacy/unsigned"整体清除——报告回滚成功、
-                # 实际落在镜像版本。旧 beta 遗留的 backup 树可能没有留存
-                # bundle-backup.zip，此时走"回退镜像版本"分支才是诚实结果。
+                # The backup tree must be swapped back together with its verified
+                # bundle: boot_overlay only trusts bundle.zip(.sig); without it the
+                # swap would lose the current bundle.zip and the next start would
+                # judge it "legacy/unsigned" and wipe it all, reporting success while
+                # really on the image version. Backup trees left by old betas may have
+                # no bundle-backup.zip; taking the "back to image version" branch is
+                # then the honest outcome.
                 has_signed_backup = (
                     backup.exists()
                     and (self.root / "bundle-backup.zip").exists()
@@ -635,7 +647,7 @@ class Updater:
                         "reverting to the image version instead of swapping."
                     )
                 if has_signed_backup:
-                    # current <-> backup 互换，使回滚本身可再次撤销。
+                    # Swap current <-> backup so the rollback itself can be undone.
                     swap = self.root / "_swap_tmp"
                     if swap.exists():
                         shutil.rmtree(swap)
@@ -645,8 +657,8 @@ class Updater:
                     if swap.exists():
                         os.rename(swap, backup)
 
-                    # bundle.zip(.sig) 与 bundle-backup.zip(.sig) 同步互换，
-                    # boot_overlay 验签的对象要跟 current 树保持一致。
+                    # Swap bundle.zip(.sig) and bundle-backup.zip(.sig) too: what
+                    # boot_overlay verifies must match the current tree.
                     for name in ("bundle.zip", "bundle.zip.sig"):
                         cur = self.root / name
                         bak = self.root / name.replace("bundle", "bundle-backup", 1)
@@ -662,9 +674,9 @@ class Updater:
                         version = _read_manifest(current).get("version")
                     except OSError, ValueError:
                         version = None
-                    # 只有当 schema 自 apply 后确实前进过（旧代码读不了新库）
-                    # 才还原快照；schema 没变时保留活库，避免丢掉更新之后
-                    # 写入的全部数据。
+                    # Restore the snapshot only if the schema really advanced since
+                    # apply (old code cannot read the new DB); otherwise keep the live
+                    # DB so data written after the update is not lost.
                     snapshot_schema = applied_data.get("schema_version_before")
                     restored_schema = None
                     if (
@@ -699,7 +711,8 @@ class Updater:
                     )
                     message = "rolled back to previous version; restarting"
                 else:
-                    # 无（可验签的）备份：删除覆盖层，回退到镜像自带版本。
+                    # No (verifiable) backup: remove the overlay, back to the image's
+                    # own version.
                     if current.exists():
                         shutil.rmtree(current)
                     if backup.exists():
@@ -736,12 +749,12 @@ class Updater:
                 return self._fail(f"rollback failed: {exc}")
 
 
-# 进程级单例：API 与 SSE 共享同一个实例，使 apply 期间设置的进度对 SSE 可见。
+# Process singleton shared by API and SSE so progress set during apply reaches SSE.
 updater = Updater()
 
 
 def get_update_progress() -> dict:
-    """供 SSE 端点读取当前更新进度。"""
+    """Current update progress for the SSE endpoint."""
     return updater.progress_dict()
 
 

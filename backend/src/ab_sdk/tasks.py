@@ -1,4 +1,4 @@
-"""定时任务契约。"""
+"""Scheduled task contract."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -6,14 +6,15 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ScheduledTask:
-    """由宿主调度器周期执行的任务。
+    """A task run periodically by the host scheduler.
 
-    ``run`` 执行一次后等待 ``interval`` 秒再执行下一次；``interval`` 与
-    ``enabled`` 可以是可调用对象，每轮都会重新读取，以便跟随插件配置变化。
-    ``initial_delay`` 大于 0 时首次执行前先等待。任务只在程序运行时执行
-    （与 RSS 刷新等内置任务一同启停），失败会计入插件熔断。
-    Provider id 只需在插件内唯一：重载或卸载一个插件不会替换或停止其它插件
-    的同名任务。
+    ``run`` executes, waits ``interval`` seconds, then runs again; ``interval`` and
+    ``enabled`` may be callables re-read each round, to follow plugin config changes.
+    With ``initial_delay`` > 0 it waits before the first run. Tasks run only while the
+    program runs (started and stopped with builtins such as RSS refresh), and failures
+    count towards the breaker. Provider ids need only be unique within the plugin:
+    reloading or unloading one plugin never replaces or stops same-named tasks of
+    others.
     """
 
     run: Callable[[], Awaitable[None]]

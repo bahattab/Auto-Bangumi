@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-// 列表上方的操作行：搜索 / 筛选 / 动作三个插槽，一处定义响应式换行。
+// Action row above a list: search / filters / actions slots, with responsive wrapping
+// defined in one place.
 const { sticky = false } = defineProps<{
-  /** 吸顶（长列表页） */
+  /** Sticky at the top (long list pages) */
   sticky?: boolean;
 }>();
 </script>
@@ -54,6 +55,6 @@ const { sticky = false } = defineProps<{
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 </style>
