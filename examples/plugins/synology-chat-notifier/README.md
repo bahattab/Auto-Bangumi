@@ -1,32 +1,32 @@
-# Synology Chat 通知（示例插件）
+# Synology Chat Notifications (example plugin)
 
-把通知发到群晖 Synology Chat 的传入 Webhook。演示：
+Sends notifications to a Synology Chat incoming webhook. It demonstrates:
 
-- `@provider(points.NOTIFIER, id="synology-chat")`：返回 `NotifierFactory`
-- Webhook 地址含 token，用 `secret_field` 声明，读取配置时只返回掩码
-- 后端返回 HTTP 200 但 `{"success": false}` 时，`send` 同样返回 `False`
-- 契约套件 `NotifierContract`
+- `@provider(points.NOTIFIER, id="synology-chat")`: returns a `NotifierFactory`
+- The webhook URL contains a token, so it is declared with `secret_field` and only a mask is returned when the config is read
+- When the backend returns HTTP 200 with `{"success": false}`, `send` also returns `False`
+- The contract suite `NotifierContract`
 
-## 获取 Webhook 地址
+## Get the webhook URL
 
-在 Synology Chat 中打开「整合 → 传入 Webhook」，新建一个并复制地址（形如 `https://<nas>:5001/webapi/entry.cgi?api=SYNO.Chat.External&method=incoming&version=2&token=...`）。
+In Synology Chat, open "Integration → Incoming Webhooks", create one and copy its URL (like `https://<nas>:5001/webapi/entry.cgi?api=SYNO.Chat.External&method=incoming&version=2&token=...`).
 
-请求为表单字段 `payload=<JSON>`，JSON 为 `{"text": "标题\n正文"}`；配置了 `notification.base_url` 时单集通知带海报地址 `file_url`，Chat 会下载并显示该图片，所以海报地址必须能被 NAS 访问。
+The request is the form field `payload=<JSON>`, where the JSON is `{"text": "title\nbody"}`. When `notification.base_url` is configured, single-episode notifications carry the poster URL in `file_url`; Chat downloads and shows the image, so the poster URL must be reachable by the NAS.
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/synology-chat-notifier config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写 Webhook 地址；再到「设置 → 通知 → 添加渠道」选择类型 `synology-chat`。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the webhook URL. Then, in Settings → Notification → Add Provider, select the type `synology-chat`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/synology-chat-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```
 
-对应 issue：[#887](https://github.com/EstrellaXD/Auto_Bangumi/issues/887)
+Related issue: [#887](https://github.com/EstrellaXD/Auto_Bangumi/issues/887)

@@ -1,35 +1,35 @@
-# WPUSH 通知
+# WPUSH Notifications
 
-把通知发到 [WPUSH](https://wpush.cn)，支持微信、短信、邮件等渠道。
+Sends notifications to [WPUSH](https://wpush.cn), which supports WeChat, SMS, email and other channels.
 
-- `@provider(points.NOTIFIER, id="wpush")`：返回 `NotifierFactory`
-- 向 `https://api.wpush.cn/api/v1/send` POST JSON：`apikey`、`title`、`content`、`channel`，填写了群组编码时附带 `topic_code`
-- HTTP 2xx 且返回的 `code` 为 0 才算成功；否则 `send` 返回 `False`，「测试」显示 WPUSH 返回的错误信息
+- `@provider(points.NOTIFIER, id="wpush")`: returns a `NotifierFactory`
+- POSTs JSON to `https://api.wpush.cn/api/v1/send`: `apikey`, `title`, `content`, `channel`, plus `topic_code` when a topic code is set
+- Success requires HTTP 2xx and a returned `code` of 0; otherwise `send` returns `False` and "Test" shows the error message returned by WPUSH
 
-## 配置
+## Configuration
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `apikey` | WPUSH 控制台中的 apikey（秘密字段） |
-| `channel` | 推送渠道，默认 `wechat` |
-| `topic_code` | 可选：群组编码 |
+| `apikey` | The apikey from the WPUSH console (secret field) |
+| `channel` | Push channel, default `wechat` |
+| `topic_code` | Optional: topic (group) code |
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/wpush-notifier config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写 apikey；再到「设置 → 通知 → 添加渠道」选择类型 `wpush`。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the apikey. Then, in Settings → Notification → Add Provider, select the type `wpush`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/wpush-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```
 
 ---
 
-基于 @anhao 在 [#1116](https://github.com/EstrellaXD/Auto_Bangumi/pull/1116) 中的实现
+Based on the implementation by @anhao in [#1116](https://github.com/EstrellaXD/Auto_Bangumi/pull/1116)

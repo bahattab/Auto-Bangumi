@@ -1,28 +1,28 @@
-# 群晖 NAS（DSM 7.2）部署（威联通类似）
+# Synology NAS (DSM 7.2) Deployment (QNAP Similar)
 
-DSM 7.2 支持 Docker Compose，因此我们建议使用 Docker Compose 进行一键部署。
+DSM 7.2 supports Docker Compose, so we recommend using Docker Compose for one-click deployment.
 
-::: tip 从 3.3 升级
-本页使用 `latest` 标签，安装的是 4.0 正式版。正在使用 3.3 时，拉取新镜像前请先阅读 [从 3.3 升级到 4.0](./upgrade-4.0)；暂时不升级，就把标签固定为 `3.3.7`。
+::: tip Upgrade from 3.3
+This page uses the `latest` tag, which installs the 4.0 stable release. If you use 3.3 now, read [Upgrade from 3.3 to 4.0](./upgrade-4.0) before you pull the new image. To stay on 3.3, set the tag to `3.3.7`.
 :::
 
-## 创建配置和数据目录
+## Create Configuration and Data Directories
 
-在 `/volume1/docker/` 下创建 `AutoBangumi` 文件夹，然后在其中创建 `config` 和 `data` 子文件夹。
+Create an `AutoBangumi` folder under `/volume1/docker/`, then create `config` and `data` subfolders inside it.
 
-## 安装 Container Manager（Docker）套件
+## Install Container Manager (Docker) Package
 
-打开套件中心，安装 Container Manager（Docker）套件。
+Open Package Center and install the Container Manager (Docker) package.
 
 ![install-docker](/image/dsm/install-docker.png){data-zoomable}
 
-## 通过 Docker Compose 安装 AB
+## Install AB via Docker Compose
 
-点击**项目**，然后点击**新增**，选择 **Docker Compose**。
+Click **Project**, then click **Create**, and select **Docker Compose**.
 
 ![new-compose](/image/dsm/new-compose.png){data-zoomable}
 
-将以下内容复制粘贴到 **Docker Compose** 中：
+Copy and paste the following content into **Docker Compose**:
 ```yaml
 version: "3.4"
 
@@ -45,19 +45,19 @@ services:
       - UMASK=022
 ```
 
-点击**下一步**，然后点击**完成**。
+Click **Next**, then click **Done**.
 
 ![create](/image/dsm/create.png){data-zoomable}
 
-创建完成后，访问 `http://<NAS IP>:7892` 进入 AB 并进行配置。
+After creation, access `http://<NAS IP>:7892` to enter AB and configure it.
 
-## 通过 Docker Compose 安装 AB 和 qBittorrent
+## Install AB and qBittorrent via Docker Compose
 
-当您同时拥有代理和 IPv6 时，在群晖 NAS 的 Docker 中配置 IPv6 可能比较复杂。我们建议将 AB 和 qBittorrent 都安装在主机网络上以降低复杂性。
+When you have both a proxy and IPv6, configuring IPv6 in Docker on Synology NAS can be complex. We recommend installing both AB and qBittorrent on the host network to reduce complexity.
 
-以下配置假设您已在 Docker 中部署了 Clash 代理，可通过本地 IP 的指定端口访问。
+The following configuration assumes you have a Clash proxy deployed in Docker that is accessible via a local IP at a specified port.
 
-按照上一节的方法，调整并将以下内容粘贴到 **Docker Compose** 中：
+Following the previous section, adjust and paste the following content into **Docker Compose**:
 
 ```yaml
   qbittorrent:
@@ -65,13 +65,13 @@ services:
     image: linuxserver/qbittorrent
     hostname: qbittorrent
     environment:
-      - PGID=1000  # 根据需要修改
-      - PUID=1000  # 根据需要修改
+      - PGID=1000  # Modify as needed
+      - PUID=1000  # Modify as needed
       - WEBUI_PORT=8989
       - TZ=Asia/Shanghai
     volumes:
       - ./qb_config:/config
-      - your_anime_path:/downloads # 修改为您的番剧存储目录。在 AB 中将下载路径设置为 /downloads
+      - your_anime_path:/downloads # Change this to your anime storage directory. Set download path in AB as /downloads
     networks:
       - host
     restart: unless-stopped
@@ -80,10 +80,10 @@ services:
     container_name: AutoBangumi
     environment:
       - TZ=Asia/Shanghai
-      - PGID=1000  # 根据需要修改
-      - PUID=1000  # 根据需要修改
+      - PGID=1000  # Modify as needed
+      - PUID=1000  # Modify as needed
       - UMASK=022
-      - AB_DOWNLOADER_HOST=127.0.0.1:8989  # 根据需要修改端口
+      - AB_DOWNLOADER_HOST=127.0.0.1:8989  # Modify port as needed
     volumes:
       - /volume1/docker/ab/config:/app/config
       - /volume1/docker/ab/data:/app/data
@@ -99,27 +99,27 @@ services:
 
 ```
 
-## 附加说明
+## Additional Notes
 
-PGID 和 PUID 的值需要根据您的系统确定。对于较新的群晖 NAS 设备，通常为：`PUID=1026, PGID=100`。修改 qBittorrent 端口时，请确保在所有位置都进行更新。
+The PGID and PUID values need to be determined for your system. For newer Synology NAS devices, they are typically: `PUID=1026, PGID=100`. When modifying the qBittorrent port, make sure to update it in all locations.
 
-代理设置请参阅：[代理设置](../config/proxy)
+For proxy setup, refer to: [Proxy Settings](../config/proxy)
 
-在性能较低的设备上，默认配置可能会大量占用 CPU，导致 AB 无法连接到 qB，qB WebUI 也无法访问。
+On lower-performance machines, the default configuration may heavily use the CPU, causing AB to fail connecting to qB and the qB WebUI to become inaccessible.
 
-对于 220+ 等设备，建议使用以下 qBittorrent 设置以降低 CPU 使用率：
+For devices like the 220+, recommended qBittorrent settings to reduce CPU usage:
 
-- 设置 -> 连接 -> 连接限制
-  - 全局最大连接数：300
-  - 每个种子最大连接数：60
-  - 全局上传槽位限制：15
-  - 每个种子上传槽位：4
+- Settings -> Connections -> Connection Limits
+  - Global maximum number of connections: 300
+  - Maximum number of connections per torrent: 60
+  - Global upload slots limit: 15
+  - Upload slots per torrent: 4
 - BitTorrent
-  - 最大活动检查种子数：1
-  - 种子队列
-    - 最大活动下载数：3
-    - 最大活动上传数：5
-    - 最大活动种子数：10
+  - Maximum active checking torrents: 1
+  - Torrent Queueing
+    - Maximum active downloads: 3
+    - Maximum active uploads: 5
+    - Maximum active torrents: 10
 - RSS
-  - RSS 阅读器
-    - 每个订阅源最大文章数：50
+  - RSS Reader
+    - Maximum number of articles per feed: 50

@@ -1,30 +1,30 @@
-# Slack 通知（示例插件）
+# Slack Notifications (example plugin)
 
-把通知发到 Slack 的 [Incoming Webhook](https://api.slack.com/messaging/webhooks)。演示：
+Sends notifications to a Slack [Incoming Webhook](https://api.slack.com/messaging/webhooks). It demonstrates:
 
-- `@provider(points.NOTIFIER, id="slack")`：返回 `NotifierFactory`
-- Webhook 地址含密钥，用 `secret_field` 声明，读取配置时只返回掩码
-- 只有 HTTP 2xx 且响应体为 `ok` 才算成功
-- 契约套件 `NotifierContract`
+- `@provider(points.NOTIFIER, id="slack")`: returns a `NotifierFactory`
+- The webhook URL contains a key, so it is declared with `secret_field` and only a mask is returned when the config is read
+- Success requires HTTP 2xx and the response body `ok`
+- The contract suite `NotifierContract`
 
-## 消息格式
+## Message format
 
-请求体为 `{"text": "*标题*\n正文"}`（Slack 的 mrkdwn，`&`、`<`、`>` 已转义）。配置了 `notification.base_url` 时单集通知带海报：再加 `blocks`（一段文字和一张图片），`text` 作为手机通知的摘要。海报地址必须能被 Slack 访问；Slack 取不到图片时会以 HTTP 400 `invalid_blocks` 拒绝整条消息，插件只在这种情况下去掉 `blocks` 只发文字再试一次；令牌失效、限流等其它失败不重试，避免重复发送。
+The request body is `{"text": "*title*\nbody"}` (Slack mrkdwn, with `&`, `<` and `>` escaped). When `notification.base_url` is configured, single-episode notifications carry the poster: `blocks` is added (a text section and an image), and `text` is the summary in phone notifications. The poster URL must be reachable by Slack; if Slack cannot fetch the image it rejects the whole message with HTTP 400 `invalid_blocks`, and only in that case does the plugin retry once without `blocks`, as text only. Other failures such as an invalid token or rate limiting are not retried, to avoid sending duplicates.
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/slack-notifier config/plugins/local/
 ```
 
-在 Slack 中创建 App，开启 Incoming Webhooks 并添加到频道，复制 Webhook 地址。在「设置 → 插件」中开启「允许未签名插件」，启用并填写地址；再到「设置 → 通知 → 添加渠道」选择类型 `slack`。
+In Slack, create an app, turn on Incoming Webhooks, add it to a channel and copy the webhook URL. In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the URL. Then, in Settings → Notification → Add Provider, select the type `slack`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/slack-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```
 
-对应 issue：[#277](https://github.com/EstrellaXD/Auto_Bangumi/issues/277)
+Related issue: [#277](https://github.com/EstrellaXD/Auto_Bangumi/issues/277)

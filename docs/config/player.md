@@ -1,14 +1,14 @@
-# 播放器设置
+# Player Settings
 
-播放器设置用于侧边栏中的 **播放器** 页面，方便在 WebUI 内跳转或嵌入媒体服务器。
+Player settings control the **Player** page in the sidebar.
 
-![player](/image/config/player.png){width=700}{class=ab-shadow-card}
+![player](/image/en/config/player.png){width=700}{class=ab-shadow-card}
 
-- **类型**：
-  - `jump`：打开播放器页面时跳转到外部媒体服务器。
-  - `iframe`：在 AB 页面内嵌入媒体服务器。
-- **播放器地址**：Jellyfin、Emby、Plex 等服务的访问地址。未填写协议时，前端会自动补 `http://`。
+- **Type**:
+  - `jump`: opening the Player page jumps to the external media server.
+  - `iframe`: embeds the media server inside AutoBangumi.
+- **Player URL**: Jellyfin, Emby, Plex or another media server URL. If no protocol is provided, the frontend adds `http://`.
 
 ::: tip
-播放器设置保存在浏览器本地存储中，不属于 `config.json`，也不需要点击底部 **保存并重启**。
+Player settings are stored in browser local storage. They are not part of `config.json` and do not require **Save & restart**.
 :::

@@ -1,20 +1,20 @@
-# 文件重命名
+# File Renaming
 
-AB 提供四种重命名方式：`pn`、`advance`、`template` 和 `none`。在 **设置 → 番剧管理设置 → 重命名方式** 中选择，默认为 `pn`。
+AB has four rename methods: `pn`, `advance`, `template` and `none`. Select one in **Settings → Manage Setting → Rename Method**. The default is `pn`.
 
-从 4.0 开始，重命名方式由插件提供：
+Since 4.0, plugins supply the rename methods:
 
-- `none` 由 AB 自带，始终可用。
-- `pn`、`advance`、`template` 由内置插件「重命名」（`rename`）提供，默认启用。
-- 其它插件也可以提供重命名方式，启用后出现在下拉框中。
+- AB supplies `none`. It is always available.
+- The built-in `rename` plugin supplies `pn`, `advance` and `template`. This plugin is enabled by default.
+- Other plugins can add rename methods. When you enable such a plugin, its methods appear in the drop-down.
 
-在 **设置 → 插件** 中停用「重命名」插件后，所有番剧按 `none` 处理。插件连续 5 次出错被自动停用时也是如此。所选方式不可用时，AB 记录一次日志，并按 `none` 处理。
+If you disable the `rename` plugin in **Settings → Plugins**, AB handles every series as `none`. The same occurs when AB disables the plugin after 5 errors in a row. When the selected method is not available, AB writes one log entry and uses `none`.
 
 ### pn
 
-`pure name` 的缩写。以从文件名解析出的标题命名。
+Short for `pure name`. This method uses the title that AB parses from the file name.
 
-示例：
+Example:
 ```
 [Lilith-Raws] 86 - Eighty Six - 01 [Baha][WEB-DL][1080p][AVC AAC][CHT][MKV].mkv
 >>
@@ -23,7 +23,7 @@ AB 提供四种重命名方式：`pn`、`advance`、`template` 和 `none`。在 
 
 ### advance
 
-高级重命名。以番剧文件夹名命名。
+Advanced renaming. This method uses the name of the series folder.
 
 ```
 /downloads/Bangumi/86 - Eighty Six(2023)/Season 1/[Lilith-Raws] 86 - Eighty Six - 01 [Baha][WEB-DL][1080p][AVC AAC][CHT][MKV].mkv
@@ -31,94 +31,94 @@ AB 提供四种重命名方式：`pn`、`advance`、`template` 和 `none`。在 
 86 - Eighty Six(2023) S01E01.mkv
 ```
 
-`pn` 与 `advance` 的结果与 3.x 完全相同。剧场版不加 `SxxExx`；字幕文件在扩展名前加语言，如 `.zh.ass`。
+`pn` and `advance` give the same result as in 3.x. Movies do not get `SxxExx`. Subtitle files get the language before the extension, for example `.zh.ass`.
 
 ### template
 
-按自定义模板命名。模板在 **设置 → 插件 → 重命名** 的「文件名模板」中填写。
+This method uses your own template. Write the template in the `template` option of the `rename` plugin in **Settings → Plugins**.
 
 ### none
 
-不重命名。文件保持原样。
+No renaming. Files keep their names.
 
-## 模板重命名
+## Template Rename
 
 ::: v-pre
-默认模板如下。普通剧集的结果与 `pn` 相同；剧场版 `pn` 不加 `SxxExx`，默认模板会加：
+The default template is below. For normal episodes it gives the same result as `pn`. For movies, `pn` adds no `SxxExx`, but the default template does:
 
 ```
 {{ title }} S{{ season|pad(2) }}E{{ episode|pad(2) }}
 ```
 
-模板使用 [Jinja2](https://jinja.palletsprojects.com/) 语法，在沙箱中渲染。可用变量：
+The template uses [Jinja2](https://jinja.palletsprojects.com/) syntax. AB renders it in a sandbox. Variables:
 
-| 变量 | 含义 | 示例 |
+| Variable | Meaning | Example |
 | --- | --- | --- |
-| `title` | 从文件名解析出的标题 | `葬送的芙莉莲` |
-| `bangumi_name` | 番剧文件夹名 | `葬送的芙莉莲 (2023)` |
-| `season` | 季度，取自 Season 文件夹，已含季度偏移 | `1` |
-| `episode` | 集数，已含集数偏移；半集保留小数 | `5`、`12.5` |
-| `episode_type` | `episode`、`movie` 或 `special` | `episode` |
-| `group` | 字幕组，可能为空 | `ANi` |
-| `kind` | `media`（正片）或 `subtitle`（字幕） | `media` |
-| `language` | 字幕语言，正片为空 | `zh` |
+| `title` | Title that AB parses from the file name | `Frieren` |
+| `bangumi_name` | Name of the series folder | `Frieren (2023)` |
+| `season` | Season, from the Season folder. It includes the season offset | `1` |
+| `episode` | Episode. It includes the episode offset. Half episodes keep the decimal | `5`, `12.5` |
+| `episode_type` | `episode`, `movie` or `special` | `episode` |
+| `group` | Release group. It can be empty | `ANi` |
+| `kind` | `media` (video) or `subtitle` | `media` |
+| `language` | Subtitle language. It is empty for videos | `zh` |
 
-过滤器 `pad(n)` 把数字的整数部分补零到 n 位（省略 n 时为 2），小数部分保留：`{{ episode|pad(3) }}` 得到 `005`，`{{ 12.5|pad(2) }}` 得到 `12.5`。
+The filter `pad(n)` adds zeros to the integer part of a number until it has n digits. If you do not give n, n is 2. The decimal part does not change. `{{ episode|pad(3) }}` gives `005`. `{{ 12.5|pad(2) }}` gives `12.5`.
 
-- 模板只生成文件名主体。AB 自动追加扩展名；字幕在扩展名前追加 `.语言`，如 `.zh.ass`。
-- 模板对剧场版不做特殊处理。需要区分时，用 `episode_type` 判断，例如 `{% if episode_type == "movie" %}{{ bangumi_name }}{% else %}…{% endif %}`。保存时的检查只渲染一个普通剧集示例，示例不经过的分支中的错误，要到重命名时才出现。
+- The template makes only the base of the file name. AB adds the extension. For subtitles, AB adds `.<language>` before the extension, for example `.zh.ass`.
+- The template does not handle movies in a special way. To name movies differently, use `episode_type`, for example `{% if episode_type == "movie" %}{{ bangumi_name }}{% else %}…{% endif %}`. The check at save time renders only one sample episode. An error in a branch that the sample does not use shows only when AB renames a file.
 
-示例：`[{{ group }}] {{ bangumi_name }} - {{ episode|pad(2) }}` → `[ANi] 葬送的芙莉莲 (2023) - 05.mkv`
+Example: `[{{ group }}] {{ bangumi_name }} - {{ episode|pad(2) }}` → `[ANi] Frieren (2023) - 05.mkv`
 :::
 
-### 模板出错时
+### Template errors
 
-- **保存时**：AB 用一个示例文件试渲染模板。语法错误、使用了不存在的变量、渲染结果不合法时，保存被拒绝，原模板保持不变。
-- **运行时**：某个文件渲染失败、结果为空，或含 `/`、`\`、控制字符时，该文件**保留原名**，AB 发送「文件未重命名」通知。同一种子、同一原因在 AB 运行期间只通知一次。该种子不打 `ab:renamed` 标签，修正模板后下一轮自动重试。**不会退回 `pn`。**
-- **手工修改 `config.json`**：已保存的模板不合法时，整个「重命名」插件加载失败，`pn`、`advance`、`template` 都不可用，所有番剧按 `none` 处理。插件卡片上显示错误原因。
+- **When you save**: AB renders the template once with a sample file. If the syntax is incorrect, a variable does not exist, or the result is not a valid file name, AB does not save the template. The old template stays.
+- **When AB renames**: if a file does not render, the result is empty, or the result contains `/`, `\` or a control character, the file **keeps its name**. AB sends a "Files kept their names" notification. AB sends it one time for each torrent and reason while AB runs. AB does not add the `ab:renamed` tag to the torrent. After you correct the template, AB tries again in the next round. **AB does not use `pn` as a fallback.**
+- **When you edit `config.json` manually**: if the saved template is not valid, the full `rename` plugin does not load. Then `pn`, `advance` and `template` are not available, and AB handles every series as `none`. The plugin card shows the error.
 
 ::: warning
-更换重命名方式（包括修改模板）只影响之后整理的种子。已整理完成（带 `ab:renamed` 标签）的种子不会被重新命名。
+A change of rename method (or of the template) applies only to torrents that AB organizes after the change. AB does not rename torrents that it organized before (torrents with the `ab:renamed` tag).
 :::
 
-`config.json` 中的位置见 [番剧管理设置](../config/manager.md)。
+For the `config.json` keys, see [Bangumi Manager](../config/manager.md).
 
-## 收藏重命名
+## Collection Renaming
 
-AB 支持收藏重命名。收藏重命名需要：
-- 剧集位于收藏的一级目录中
-- 可以从文件名解析出剧集编号
+AB supports renaming collections. Collection renaming requires:
+- Episodes are in the collection's first-level directory
+- Episode numbers can be parsed from file names
 
-AB 还可以重命名一级目录中的字幕文件。
+AB can also rename subtitle files in the first-level directory.
 
-重命名后，剧集和目录将放置在 `Season` 文件夹中。
+After renaming, episodes and directories are placed in the `Season` folder.
 
-重命名后的收藏将被移动并归类到 `BangumiCollection` 下。
+Renamed collections are moved and categorized under `BangumiCollection`.
 
-## 剧集偏移
+## Episode Offset
 
-从 v3.2 开始，AB 支持重命名时的剧集偏移。在以下情况下很有用：
-- RSS 显示的剧集编号与预期不同（例如 S2E01 应该是 S1E29）
-- 番剧因播出间隔而产生"虚拟季度"
+Since v3.2, AB supports episode offset for renaming. This is useful when:
+- RSS shows different episode numbers than expected (e.g., S2E01 should be S1E29)
+- Anime has "virtual seasons" due to broadcast gaps
 
-当为番剧配置偏移后，AB 会在重命名时自动应用：
+When an offset is configured for a bangumi, AB automatically applies it during renaming:
 
 ```
-原始：S02E01.mkv
-应用偏移（季度：-1，剧集：+28）：S01E29.mkv
+Original: S02E01.mkv
+With offset (season: -1, episode: +28): S01E29.mkv
 ```
 
-配置偏移：
-1. 点击番剧海报
-2. 打开高级设置
-3. 设置季度偏移和/或剧集偏移值
-4. 或使用"自动检测"让 AB 建议正确的偏移
+To configure offset:
+1. Click on the anime poster
+2. Open Advanced Settings
+3. Set Season Offset and/or Episode Offset values
+4. Or use "Auto Detect" to let AB suggest the correct offset
 
-有关自动检测的更多详情，请参阅[番剧管理](./bangumi.md#剧集偏移自动检测)。
+See [Bangumi Management](./bangumi.md#episode-offset-auto-detection) for more details on auto-detection.
 
-## 整理之后
+## After Renaming
 
-重命名完成后，AB 发布「整理完成」事件，重命名方式为 `none` 时也会发布。内置插件可以在此之后继续处理文件：
+After AB renames a torrent, it publishes a "torrent organized" event. AB also publishes this event when the rename method is `none`. Built-in plugins can then do more work on the files:
 
-- [硬链接到媒体库](./hardlink.md)：把整理好的文件链接到另一个目录，下载目录继续做种。
-- 「媒体库刷新」（`media-server-refresh`）：请求 Jellyfin、Emby 或 Plex 刷新媒体库。见 [番剧管理设置](../config/manager.md)。
+- [Hard Links to a Media Library](./hardlink.md): links the organized files into a different folder. The torrent continues to seed from the download folder.
+- `media-server-refresh`: asks Jellyfin, Emby or Plex to refresh the library. See [Bangumi Manager](../config/manager.md).

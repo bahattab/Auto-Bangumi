@@ -1,6 +1,6 @@
-# 重命名方式（rename_strategy）
+# Rename Strategy (rename_strategy)
 
-下载完成后，AB 为种子里的每个正片与字幕调用「重命名方式」（`plugins.slots.rename_strategy`）对应的 Provider。宿主只自带 `none`（保留原名）；`pn`、`advance`、`template` 由内置插件 `rename` 提供。插件登记的 `id` 出现在 设置 → 番剧管理设置 → 重命名方式 的下拉框里。
+After a download completes, AB calls the Provider that the setting "rename method" (`plugins.slots.rename_strategy`) selects, for each media file and subtitle in the torrent. The host has only `none` (keep the name). The built-in plugin `rename` provides `pn`, `advance` and `template`. The `id` that a plugin registers appears in the list in Settings → Series management → Rename method.
 
 ```python
 from ab_sdk import Plugin, points, provider
@@ -13,7 +13,7 @@ class JellyfinStyle:
         if f.episode_type == "movie":
             return f"{f.bangumi_name}{language}{f.suffix}"
         if not f.bangumi_name:
-            raise RenameSkipped("缺少番剧文件夹名")
+            raise RenameSkipped("the series folder name is missing")
         return f"{f.bangumi_name} - S{pad(f.season)}E{pad(f.episode)}{language}{f.suffix}"
 
 
@@ -25,32 +25,32 @@ class MyRename(Plugin):
 
 ## RenameInput
 
-冻结快照。
+A frozen snapshot.
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `kind` | `media` 或 `subtitle`（字幕没有单独的方式，按 `kind` 区分） |
-| `media_path` | 种子内的原相对路径 |
-| `title` | 解析自文件名的标题 |
-| `bangumi_name` | 保存目录的番剧文件夹名（电影为 `Title (Year)`） |
-| `season`、`episode` | 季与集；`episode` 已应用集数偏移 |
-| `suffix` | 含点的扩展名，如 `.mkv` |
-| `episode_type` | `episode`、`movie` 或 `special` |
-| `language` | 字幕语言，如 `zh`、`zh-tw` |
-| `group` | 字幕组，可能为 `None` |
+| `kind` | `media` or `subtitle` (subtitles have no separate method; use `kind`) |
+| `media_path` | The original relative path in the torrent |
+| `title` | The title parsed from the file name |
+| `bangumi_name` | The series folder name of the save directory (`Title (Year)` for a movie) |
+| `season`, `episode` | Season and episode. `episode` already has the episode offset |
+| `suffix` | The extension with the dot, for example `.mkv` |
+| `episode_type` | `episode`, `movie` or `special` |
+| `language` | The subtitle language, for example `zh`, `zh-tw` |
+| `group` | The release group; can be `None` |
 
-`title` 和 `bangumi_name` 来自磁盘上已有的文件名或文件夹名，是单个路径分量，AB 不做保留字符清洗。
+`title` and `bangumi_name` come from file names and folder names that already exist on disk. Each is one path component. AB does not remove reserved characters from them.
 
-## 返回值与错误
+## Return values and errors
 
-- 返回种子内的新相对路径，通常只是文件名。扩展名和字幕语言由策略自己拼上。返回 `f.media_path` 表示不改名。
-- `pad(n, width=2)` 补零并保留半集的小数：`pad(9.5) == "09.5"`。总集篇等半集必须保留小数，否则会覆盖同季的整数集。
-- 抛出 `RenameSkipped(原因)`：该文件保留原名，种子不打「已重命名」标签，每个种子按原因发一条 `rename_skipped` 通知。修正后下一轮自动重试。它表示输入或配置有问题，不计入熔断。**不要在失败时退回别的命名方式。**
-- 抛出其它异常、返回空串或非字符串：同样保留原名并通知，同时计入熔断。
-- `target_name` 是同步调用，没有超时，不要在里面做网络或磁盘 IO。
-- 设置里选择的 `id` 没有登记（插件被停用或熔断）时，AB 记录一次日志并按 `none` 处理。
+- Return the new relative path in the torrent. Usually this is only a file name. The strategy adds the extension and the subtitle language. Return `f.media_path` for no rename.
+- `pad(n, width=2)` pads with zeros and keeps the fraction: `pad(9.5) == "09.5"`. Half episodes such as recap episodes must keep the fraction. Otherwise they overwrite the whole episode of the same season.
+- Raise `RenameSkipped(reason)`: the file keeps its name, the torrent does not get the "renamed" tag, and AB sends one `rename_skipped` notification per torrent with the reason. AB retries in the next round after you fix the problem. This exception means that the input or the configuration has a problem. It does not count toward the breaker. **Do not fall back to another naming method on failure.**
+- Another exception, an empty string or a value that is not a string: the file also keeps its name and AB sends a notification, and the failure counts toward the breaker.
+- `target_name` is a synchronous call with no timeout. Do not do network or disk IO in it.
+- If the `id` in the settings is not registered (the plugin is disabled or tripped), AB writes one log line and acts as `none`.
 
-## 测试
+## Tests
 
 ```python
 from ab_sdk.testing import RenameStrategyContract, create_plugin
@@ -61,6 +61,6 @@ class TestStrategy(RenameStrategyContract):
         return plugin.jellyfin()
 ```
 
-套件检查：返回非空的相对路径、不含 `..`、保留扩展名、结果确定。适用于特定输入时，覆盖 `samples()`。
+The suite checks: a non-empty relative path, no `..`, the suffix is kept, the result is deterministic. If your strategy fits only some inputs, override `samples()`.
 
-示例：`examples/plugins/template-rename`（自带过滤器的模板）。
+Example: `examples/plugins/template-rename` (a template with its own filters).

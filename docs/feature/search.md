@@ -1,66 +1,66 @@
-# 种子搜索
+# Torrent Search
 
-从 v3.1 开始，AB 包含搜索功能，可快速查找番剧。
+Since v3.1, AB includes a search feature for quickly finding anime.
 
-## 使用搜索功能
+## Using the Search Feature
 
 ::: warning
-搜索功能依赖主程序的解析器。当前版本不支持解析收藏。解析收藏时出现 `warning` 是正常现象。
+The search feature relies on the main program's parser. The current version does not support parsing collections. A `warning` when parsing collections is normal behavior.
 :::
 
-搜索栏位于 AB 顶栏。点击打开搜索面板。
+The search bar is located in the AB top bar. Click to open the search panel.
 
-![Search Panel](/image/feature/search-panel.png)
+![Search Panel](/image/en/feature/search-panel.png)
 
-选择资源站，输入关键词，AB 将自动解析并显示搜索结果。要添加番剧，点击卡片右侧的添加按钮。
+Select the source site, enter keywords, and AB will automatically parse and display search results. To add an anime, click the add button on the right side of the card.
 
-从搜索添加的番剧使用默认下载器。配置了多个下载器时，可以之后在番剧的高级设置中修改，见 [多下载器](./downloaders.md)。
+A series that you add from search uses the default downloader. When you have more than one downloader, you can change it later in the Advanced Settings of the series. See [Multiple Downloaders](./downloaders.md).
 
 ::: tip
-当资源站为 **Mikan** 时，AB 默认使用 `mikan` 解析器。其他资源站使用 TMDB 解析器。
+When the source is **Mikan**, AB uses the `mikan` parser by default. For other sources, the TMDB parser is used.
 :::
 
-## 管理搜索源
+## Managing Search Sources
 
-从 v3.2 开始，您可以直接在设置页面管理搜索源，无需编辑 JSON 文件。
+Since v3.2, you can manage search sources directly in the Settings page without editing JSON files.
 
-### 搜索源设置面板
+### Search Provider Settings Panel
 
-导航至 **配置** → **搜索源** 访问设置面板。
+Navigate to **Config** → **Search Provider** to access the settings panel.
 
-![Search Provider Settings](/image/feature/search-provider.png)
+![Search Provider Settings](/image/en/feature/search-provider.png)
 
-在这里您可以：
-- **查看** 所有已配置的搜索源
-- **添加** 新搜索源，使用"添加源"按钮
-- **编辑** 现有源的 URL
-- **删除** 自定义源（默认源 mikan、anibt、nyaa、dmhy 不能删除）
+From here you can:
+- **View** all configured search sources
+- **Add** new search sources with the "Add Provider" button
+- **Edit** existing source URLs
+- **Delete** custom sources (default sources mikan, anibt, nyaa, dmhy cannot be deleted)
 
-### URL 模板格式
+### URL Template Format
 
-添加自定义源时，URL 必须包含 `%s` 作为搜索关键词的占位符。
+When adding a custom source, the URL must contain `%s` as a placeholder for the search keyword.
 
-示例：
+Example:
 ```
 https://example.com/rss/search?q=%s
 ```
 
-`%s` 将被替换为用户的搜索查询。
+The `%s` will be replaced with the user's search query.
 
-### 默认源
+### Default Sources
 
-以下源为内置源，不能删除：
+The following sources are built-in and cannot be deleted:
 
-| 源 | URL 模板 |
-|----|----------|
+| Source | URL Template |
+|--------|--------------|
 | mikan | `https://mikanani.me/RSS/Search?searchstr=%s` |
 | anibt | `https://anibt.net/rss/magnets.xml?q=%s` |
 | nyaa | `https://nyaa.si/?page=rss&q=%s&c=0_0&f=0` |
 | dmhy | `http://dmhy.org/topics/rss/rss.xml?keyword=%s` |
 
-### 通过配置文件添加源
+### Adding Sources via Config File
 
-您也可以通过编辑 `config/search_provider.json` 手动添加源：
+You can also manually add sources by editing `config/search_provider.json`:
 
 ```json
 {

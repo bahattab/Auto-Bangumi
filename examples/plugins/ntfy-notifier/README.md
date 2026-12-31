@@ -1,24 +1,24 @@
-# ntfy 通知（示例插件）
+# ntfy Notifications (example plugin)
 
-把通知发到 [ntfy](https://ntfy.sh) 主题。演示：
+Sends notifications to an [ntfy](https://ntfy.sh) topic. It demonstrates:
 
-- `@provider(points.NOTIFIER, id="ntfy")`：返回 `NotifierFactory`
-- 凭据放在插件的 `config_model` 里，渠道条目只带通用模板
-- 后端拒绝时 `send` 返回 `False` 而不抛异常
-- 契约套件 `NotifierContract`
+- `@provider(points.NOTIFIER, id="ntfy")`: returns a `NotifierFactory`
+- Credentials live in the plugin's `config_model`; the channel entry only carries the generic template
+- `send` returns `False`, without raising, when the backend rejects a message
+- The contract suite `NotifierContract`
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/ntfy-notifier config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写主题；再到「设置 → 通知 → 添加渠道」选择类型 `ntfy`。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the topic. Then, in Settings → Notification → Add Provider, select the type `ntfy`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/ntfy-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```

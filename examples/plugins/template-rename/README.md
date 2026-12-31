@@ -1,24 +1,24 @@
-# 过滤器模板重命名（示例插件）
+# Filter Template Rename (example plugin)
 
-自带过滤器的文件名模板，如 `{bangumi_name|sanitize} S{season|pad:2}E{episode|pad:2}`。演示：
+A file name template with its own filters, such as `{bangumi_name|sanitize} S{season|pad:2}E{episode|pad:2}`. It demonstrates:
 
-- `@provider(points.RENAME_STRATEGY)`：返回 `RenameStrategy`
-- 渲染不出可用文件名时抛 `RenameSkipped`：宿主保留原文件名并通知，不计入熔断
-- 在 `field_validator` 里提前校验模板，写错的模板保存时就被拒绝
-- 契约套件 `RenameStrategyContract`
+- `@provider(points.RENAME_STRATEGY)`: returns a `RenameStrategy`
+- Raises `RenameSkipped` when no usable file name can be rendered: the host keeps the original name and notifies, and it does not count towards the circuit breaker
+- Validates the template early in a `field_validator`, so a broken template is rejected on save
+- The contract suite `RenameStrategyContract`
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/template-rename config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」并启用，再到「番剧管理设置 → 重命名方式」选择 `mini-template`。
+In Settings → Plugins, turn on "Allow unsigned plugins" and enable the plugin. Then, in Settings → Series management → Rename method, select `mini-template`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/template-rename
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```

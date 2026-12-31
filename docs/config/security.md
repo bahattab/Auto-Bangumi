@@ -1,27 +1,27 @@
-# 安全设置
+# Security Settings
 
-![security](/image/config/security.png){width=700}{class=ab-shadow-card}
+![security](/image/en/config/security.png){width=700}{class=ab-shadow-card}
 
-安全设置用于限制登录入口和 MCP 服务访问。修改后需要点击底部 **保存并重启**。
+Security settings restrict login and MCP access. Click **Save & restart** after changing them.
 
-- **登录 IP 白名单**：允许访问登录接口的 IPv4/IPv6 CIDR。为空表示允许所有 IP。
-- **MCP IP 白名单**：允许访问 MCP 服务的 IPv4/IPv6 CIDR。为空表示拒绝所有基于 IP 的 MCP 访问。
+- **Login IP Whitelist**: IPv4/IPv6 CIDR ranges allowed to access login. Empty means all IPs are allowed.
+- **MCP IP Whitelist**: CIDR ranges allowed to access MCP. Empty means deny IP-based MCP access.
 
-API 令牌与 MCP 令牌不在本节。请在 **设置 → 用户与访问控制 → API 令牌** 中创建与撤销，见 [REST API](/api/)。
+API tokens and MCP tokens are not in this section. Create and revoke them in **Settings → Users & Access → API Tokens**. See [REST API](/api/).
 
-## `config.json` 配置选项
+## `config.json`
 
-配置节：`security`
+Section: `security`
 
-| 参数 | 说明 | 类型 | WebUI 选项 | 默认值 |
+| Key | Description | Type | WebUI field | Default |
 | --- | --- | --- | --- | --- |
-| `login_whitelist` | 登录 IP 白名单 | 字符串数组 | 登录 IP 白名单 | `[]` |
-| `login_tokens` | 旧版登录 API 令牌，见下方说明 | 字符串数组 | 无 | `[]` |
-| `mcp_whitelist` | MCP IP 白名单 | 字符串数组 | MCP IP 白名单 | `[]` |
-| `mcp_tokens` | 旧版 MCP API 令牌，见下方说明 | 字符串数组 | 无 | `[]` |
-| `webauthn_rp_id` | Passkey RP ID | 字符串 | 暂无 WebUI 项 | `""` |
-| `webauthn_origin` | Passkey Origin | 字符串 | 暂无 WebUI 项 | `""` |
+| `login_whitelist` | Login IP whitelist | string array | Login IP Whitelist | `[]` |
+| `login_tokens` | Legacy login API tokens, see the note below | string array | none | `[]` |
+| `mcp_whitelist` | MCP IP whitelist | string array | MCP IP Whitelist | `[]` |
+| `mcp_tokens` | Legacy MCP API tokens, see the note below | string array | none | `[]` |
+| `webauthn_rp_id` | Passkey RP ID | string | config only | `""` |
+| `webauthn_origin` | Passkey origin | string | config only | `""` |
 
 ::: info
-`login_tokens` 与 `mcp_tokens` 是 3.x 的旧配置项。AB 启动时把其中的令牌导入为 API 令牌（作用域分别为 `api` 与 `mcp`），然后清空这两项。
+`login_tokens` and `mcp_tokens` are legacy 3.x keys. At startup, AB imports their tokens as API tokens (scope `api` and `mcp`) and then clears both keys.
 :::

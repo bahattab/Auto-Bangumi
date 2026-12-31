@@ -1,39 +1,39 @@
-# 代理与反向代理
+# Proxy And Reverse Proxy
 
-## 代理
+## Proxy
 
-![proxy](/image/config/proxy.png){width=700}{class=ab-shadow-card}
+![proxy](/image/en/config/proxy.png){width=700}{class=ab-shadow-card}
 
-AB 支持 HTTP、HTTPS 和 SOCKS5 代理，用于访问 RSS、搜索源、TMDB、Bangumi、LLM provider 等外部服务。
+AutoBangumi supports HTTP, HTTPS and SOCKS5 proxies for RSS, search providers, TMDB, Bangumi, LLM providers and other outbound requests.
 
-- **启用**：是否启用代理。
-- **类型**：`http`、`https` 或 `socks5`。
-- **地址 / 端口**：代理服务地址与端口。
-- **用户名 / 密码**：代理需要认证时填写。配置值支持使用环境变量引用。
+- **Enable**: enables the proxy.
+- **Type**: `http`, `https` or `socks5`.
+- **Host / Port**: proxy address and port.
+- **Username / Password**: fill them when your proxy requires authentication. Values can reference environment variables.
 
-修改代理设置后，需要点击底部 **保存并重启**。
+Click **Save & restart** after changing proxy settings.
 
-## `config.json` 配置选项
+## `config.json`
 
-配置节：`proxy`
+Section: `proxy`
 
-| 参数 | 说明 | 类型 | WebUI 选项 | 默认值 |
+| Key | Description | Type | WebUI field | Default |
 | --- | --- | --- | --- | --- |
-| `enable` | 启用代理 | 布尔值 | 启用 | `false` |
-| `type` | 代理类型 | 字符串 | 类型 | `http` |
-| `host` | 代理地址 | 字符串 | 地址 | `""` |
-| `port` | 代理端口 | 整数 | 端口 | `0` |
-| `username` | 代理用户名 | 字符串 | 用户名 | `""` |
-| `password` | 代理密码 | 字符串 | 密码 | `""` |
+| `enable` | Enable proxy | boolean | Enable | `false` |
+| `type` | Proxy type | string | Type | `http` |
+| `host` | Proxy host | string | Host | `""` |
+| `port` | Proxy port | integer | Port | `0` |
+| `username` | Proxy username | string | Username | `""` |
+| `password` | Proxy password | string | Password | `""` |
 
-## 反向代理
+## Reverse Proxy
 
-如果 Mikan Project 主域名无法访问，可以：
+If the main Mikan Project domain is unreachable, you can:
 
-- 使用备用域名 `mikanime.tv` 替换 RSS 订阅链接中的 `mikanani.me`。
-- 使用 Cloudflare Workers 等服务搭建反向代理，并替换 RSS 中的域名。
+- Use the alternate domain `mikanime.tv` in place of `mikanani.me` in the RSS subscription link.
+- Set up a reverse proxy with a service such as Cloudflare Workers, and replace the domain in the RSS.
 
-## Cloudflare Workers 示例
+## Cloudflare Workers Example
 
 ```js
 const TELEGRAPH_URL = 'https://mikanani.me';

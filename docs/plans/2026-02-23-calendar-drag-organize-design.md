@@ -22,7 +22,7 @@ In `backend/src/module/models/bangumi.py`, after the `air_weekday` field (line 3
 
 ```python
 weekday_locked: bool = Field(
-    default=False, alias="weekday_locked", title="放送星期锁定"
+    default=False, alias="weekday_locked", title="Air weekday lock"
 )
 ```
 
@@ -32,7 +32,7 @@ In the same file, after `air_weekday` in `BangumiUpdate` (line 79), add:
 
 ```python
 weekday_locked: bool = Field(
-    default=False, alias="weekday_locked", title="放送星期锁定"
+    default=False, alias="weekday_locked", title="Air weekday lock"
 )
 ```
 
@@ -210,8 +210,8 @@ In `webui/src/api/bangumi.ts`, add method to `apiBangumi`:
 
 ```typescript
 /**
- * 手动设置番剧的放送星期
- * @param bangumiId - bangumi 的 id
+ * Set the air weekday of a bangumi manually
+ * @param bangumiId - the bangumi id
  * @param weekday - 0-6 for Mon-Sun, null to reset
  */
 async setWeekday(bangumiId: number, weekday: number | null) {

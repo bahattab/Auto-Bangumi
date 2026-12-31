@@ -1,60 +1,60 @@
-# 下载器设置
+# Downloader Settings
 
-## WebUI 配置
+## WebUI
 
-![downloader](/image/config/downloader.png){width=700}{class=ab-shadow-card}
+![downloader](/image/en/config/downloader.png){width=700}{class=ab-shadow-card}
 
-![downloader type](/image/config/downloader-type.png){width=700}{class=ab-shadow-card}
+![downloader type](/image/en/config/downloader-type.png){width=700}{class=ab-shadow-card}
 
-- **下载器类型**：支持 `qbittorrent` 与 `aria2`。
-- **下载器地址**：下载器 Web API 或 RPC 地址。[详见下方说明](#下载器地址)
-- **用户名 / 密码**：qBittorrent 使用 WebUI 账户密码；aria2 会忽略用户名，并把密码栏作为 RPC secret。
-- **下载地址**：下载器中的保存路径，必须与下载器容器或宿主机看到的路径一致。[详见下方说明](#下载路径问题)
-- **SSL**：连接下载器时使用 HTTPS。
+- **Downloader Type**: `qbittorrent` or `aria2`.
+- **Host**: Web API or RPC address. See [Downloader address](#downloader-address).
+- **Username / Password**: qBittorrent uses WebUI credentials. aria2 ignores username and uses the password field as the RPC secret.
+- **Download Path**: the path as seen by the downloader. See [Download path](#download-path).
+- **SSL**: use HTTPS when connecting to the downloader.
 
-修改下载器设置后，需要点击底部的 **保存并重启**。保存后下载器连接会重新建立。
+After changing downloader settings, click **Save & restart** so the downloader client is recreated.
 
-## 多个下载器
+## Multiple downloaders
 
-设置页顶部列出所有下载器实例。点击一个实例即可在下方编辑它；输入新的 id 后点击 **添加** 新建实例，类型可以选 qBittorrent、aria2 或插件提供的下载器。**设为默认** 改变默认实例，默认实例不能删除。
+The top of the settings section lists every downloader instance. Click an instance to edit it below. Type a new id and click **Add** to create an instance; its type can be qBittorrent, aria2 or a downloader from a plugin. **Set default** changes the default instance. You cannot delete the default instance.
 
-- 规则编辑（高级选项）与添加订阅中可以选择下载器，留空跟随默认实例。只有一个下载器时不显示该选项。
-- 新种子投递到规则选择的下载器；规则未选择时用订阅选择的，再退回默认实例。由订阅新建的规则继承订阅的选择。
-- 每个种子记录它被添加到的下载器，之后的重命名、删除都在该下载器上进行。规则改用另一个下载器后，已有的种子留在原下载器的原位置，不会迁移。
-- 重命名按下载器逐个进行。某个下载器连不上时跳过它，并在它第一次连不上时发送「下载器连接异常」通知，其它下载器照常处理。
-- 下载器页与种子列表在有多个下载器时标出每个种子所在的下载器。
-- 删除下载器后，选择它的规则与订阅改用默认实例，其中已有的种子不受影响。
+- The rule editor (advanced options) and the add-subscription dialog have a downloader field. Leave it empty to use the default instance. The field is hidden when there is only one downloader.
+- A new torrent goes to the downloader of its rule. If the rule has none, it goes to the downloader of the subscription, then to the default instance. A rule created from a subscription takes the downloader of the subscription.
+- Each torrent records the downloader it was added to. Rename and delete use that downloader. When a rule moves to another downloader, its existing torrents stay where they are.
+- Rename runs once per downloader. An unreachable downloader is skipped, and a "Downloader unavailable" notification is sent the first time it becomes unreachable. The other downloaders continue.
+- With more than one downloader, the downloader page and the torrent lists show the downloader of each torrent.
+- After you delete a downloader, rules and subscriptions that used it use the default instance. Torrents already in the deleted downloader are not touched.
 
-## 常见问题
+## Common Problems
 
-### 下载器地址
+### Downloader Address
 
-::: warning 注意
-Docker Bridge 模式下，请勿把下载器地址写成 `127.0.0.1` 或 `localhost`，除非下载器和 AutoBangumi 在同一个网络命名空间中。
+::: warning
+In Docker Bridge mode, do not use `127.0.0.1` or `localhost` unless the downloader and AutoBangumi share the same network namespace.
 :::
 
-如果 AB 在 Docker Bridge 模式下运行，`127.0.0.1` 会指向 AB 容器自身，而不是宿主机或另一个下载器容器。
+If AutoBangumi runs in Docker Bridge mode, `127.0.0.1` points to the AutoBangumi container itself, not to the host or to another downloader container.
 
-- qBittorrent / aria2 也在 Docker 中运行：优先使用同一个 Docker 网络内的服务名，或使用 Docker 网关地址，例如 `172.17.0.1:8080`。
-- 下载器运行在宿主机上：使用宿主机局域网 IP。
-- AB 使用 Host 网络模式：可以使用 `127.0.0.1`。
-- aria2 示例：`172.17.0.1:6800`，密码栏填写 RPC secret。
+- Downloader in Docker: use a service name on the same Docker network, or a gateway address such as `172.17.0.1:8080`.
+- Downloader on the host: use the host LAN IP.
+- AutoBangumi in Host network mode: `127.0.0.1` can be used.
+- aria2 example: `172.17.0.1:6800`, with the RPC secret in the password field.
 
-::: warning 注意
-Macvlan 会隔离容器网络。如果没有额外的网桥配置，容器无法访问宿主机或其他容器。
+::: warning
+Macvlan isolates the container network. Without an extra bridge configuration, the container cannot reach the host or other containers.
 :::
 
-### 下载路径问题
+### Download Path
 
-AB 中的下载路径用于生成保存位置和后续整理路径。请填写**下载器视角下**的路径：
+AutoBangumi uses the download path to build the save location and the paths used for later file organization. Enter the path **as the downloader sees it**:
 
-- Docker：如果下载器把媒体目录挂载为 `/downloads`，可填写 `/downloads/Bangumi`。
-- Linux/macOS：例如 `/home/user/downloads/Bangumi`。
-- Windows：例如 `D:\Media\Bangumi`。
+- Docker: if the downloader mounts the media directory as `/downloads`, use `/downloads/Bangumi`.
+- Linux/macOS: for example `/home/user/downloads/Bangumi`.
+- Windows: for example `D:\Media\Bangumi`.
 
-## `config.json` 配置选项
+## `config.json`
 
-下载器是 `plugins.instances` 中 `point` 为 `downloader` 的实例，`plugins.slots.downloader` 是默认实例的 id（默认为 `default`）。在设置页新建实例时，id 只能包含字母、数字、`_` 与 `-`：
+A downloader is an entry in `plugins.instances` whose `point` is `downloader`. `plugins.slots.downloader` is the id of the default instance (`default` by default). When you add an instance on the settings page, its id can contain only letters, digits, `_` and `-`:
 
 ```json
 "plugins": {
@@ -70,16 +70,16 @@ AB 中的下载路径用于生成保存位置和后续整理路径。请填写**
 }
 ```
 
-3.3 的 `downloader` 配置节在升级到 4.0 后第一次启动时自动迁移到 `default` 实例，原文件备份为 `config.json.v3.bak`。迁移失败时 AB 恢复原文件并拒绝启动，见 [插件设置](/config/plugins#从-3-3-升级)。
+On the first start after an upgrade to 4.0, the 3.3 `downloader` section moves to the `default` instance automatically. The original file is kept as `config.json.v3.bak`. If the migration fails, AutoBangumi restores the original file and does not start. See [Plugin Settings](/config/plugins#upgrade-from-3-3).
 
-环境变量 `AB_DOWNLOADER_HOST`、`AB_DOWNLOADER_USERNAME`、`AB_DOWNLOADER_PASSWORD`、`AB_DOWNLOAD_PATH` 只在首次启动、还没有配置文件时读取，写入默认实例。`host`、`username`、`password` 的值可以写成 `$VAR` 形式的环境变量引用，使用时展开。
+AutoBangumi reads the environment variables `AB_DOWNLOADER_HOST`, `AB_DOWNLOADER_USERNAME`, `AB_DOWNLOADER_PASSWORD` and `AB_DOWNLOAD_PATH` only on the first start, when no config file exists. They set the default instance. The values of `host`, `username` and `password` can contain environment variable references in the form `$VAR`. AutoBangumi expands them when it uses the values.
 
-| 参数 | 说明 | 类型 | WebUI 选项 | 默认值 |
+| Key | Description | Type | WebUI field | Default |
 | --- | --- | --- | --- | --- |
-| `id` | 实例 id | 字符串 | 新下载器 id | `default` |
-| `provider` | 下载器类型 | 字符串 | 下载器类型 | `qbittorrent` |
-| `host` | 下载器地址 | 字符串 | 下载器地址 | `172.17.0.1:8080` |
-| `username` | 下载器用户名 | 字符串 | 用户名 | `admin` |
-| `password` | 下载器密码或 aria2 RPC secret | 字符串 | 密码 | `adminadmin` |
-| `path` | 下载路径 | 字符串 | 下载地址 | `/downloads/Bangumi` |
-| `ssl` | 启用 HTTPS | 布尔值 | SSL | `false` |
+| `id` | Instance id | string | New downloader id | `default` |
+| `provider` | Downloader type | string | Downloader Type | `qbittorrent` |
+| `host` | Downloader address | string | Host | `172.17.0.1:8080` |
+| `username` | Downloader username | string | Username | `admin` |
+| `password` | Downloader password or aria2 RPC secret | string | Password | `adminadmin` |
+| `path` | Download path | string | Download Path | `/downloads/Bangumi` |
+| `ssl` | Enable HTTPS | boolean | SSL | `false` |

@@ -1,67 +1,67 @@
-# 插件设置
+# Plugin Settings
 
-4.0 起，下载器、重命名、通知渠道、搜索站点等功能都通过插件扩展点接入。插件的启停、配置与 Provider 选择保存在 `config.json` 的 `plugins` 配置节。
+From 4.0, downloaders, rename methods, notification channels, search sites and other functions connect through plugin extension points. The `plugins` section of `config.json` keeps the enable switches, the plugin options and the provider choices.
 
-## WebUI 配置
+## WebUI
 
-在 **设置 → 插件** 中管理插件：
+Manage plugins under **Settings → Plugins**:
 
-![插件设置](/image/config/plugins.png)
+![Plugin settings](/image/en/config/plugins.png)
 
-- **允许未签名插件**：本地目录（`config/plugins/local/`）与 pip 安装的插件未经签名，开启后才会加载。插件与 AutoBangumi 在同一进程中运行，拥有完整权限，只启用你信任的插件。
-- **启用**：每个插件卡片上的开关。
-- **配置**：展开后按插件声明的配置表单填写，点击 **保存配置**。
+- **Allow unsigned plugins**: plugins from the local directory (`config/plugins/local/`) or from pip are unsigned. They load only when this switch is on. Plugins run inside the AutoBangumi process with full privileges. Enable only plugins that you trust.
+- **Enabled**: the switch on each plugin card.
+- **Options**: expand the card, fill in the form that the plugin declares, then click **Save options**.
 
-以上三项保存后立即生效，不需要点击底部 **保存并重启**。
+These three settings apply immediately. You do not need to click **Save & restart**.
 
-插件卡片显示来源（内置、本地、pip）、运行状态（运行中、未启用、错误）与声明的权限。插件加载失败、或连续失败 5 次被自动停用时，卡片显示原因；修改该插件的配置后会重新尝试加载。
+Each plugin card shows the source (built-in, local, pip), the state (running, disabled, error) and the declared permissions. If a plugin fails to load, or is disabled automatically after 5 failures in sequence, the card shows the reason. When you change the options of that plugin, AutoBangumi tries to load it again.
 
-以下设置不在插件页，而在对应功能的设置分区中，随全局配置一起保存（**保存并重启**）：
+These settings are not on the plugin page. They are in the related settings sections and are saved with the global configuration (**Save & restart**):
 
-- 下载器实例与默认下载器：[下载器设置](/config/downloader#多个下载器)
-- 重命名方式与版本冲突策略：[番剧管理设置](/config/manager)
+- Downloader instances and the default downloader: [Downloader Settings](/config/downloader#multiple-downloaders)
+- Rename method and revision conflict policy: [Bangumi Manager](/config/manager)
 
-## 内置插件
+## Built-in plugins
 
-| id | 默认 | 作用 | 说明 |
+| id | Default | Function | Details |
 | --- | --- | --- | --- |
-| `rename` | 启用 | 重命名方式 `pn`、`advance`、`template` | [番剧管理设置](/config/manager#模板重命名) |
-| `ingest-filters` | 启用 | 包含过滤：配置一组正则（忽略大小写）后，只下载名称匹配任一表达式的种子；留空不过滤，对所有订阅生效 | 见下文 |
-| `media-server-refresh` | 启用 | 整理完成后刷新 Jellyfin / Emby / Plex，未填写地址与 API Key 时什么也不做 | [番剧管理设置](/config/manager#媒体库刷新) |
-| `hardlink` | 停用 | 把整理好的文件硬链接到媒体库 | [番剧管理设置](/config/manager#硬链接到媒体库) |
+| `rename` | enabled | rename methods `pn`, `advance`, `template` | [Bangumi Manager](/config/manager#template-rename) |
+| `ingest-filters` | enabled | include filter: when you set a list of regular expressions (case-insensitive), only torrents whose name matches one of them are downloaded. Empty means no filter. It applies to all subscriptions | see below |
+| `media-server-refresh` | enabled | refreshes Jellyfin / Emby / Plex after organizing. Without a server URL and an API key it does nothing | [Bangumi Manager](/config/manager#media-server-refresh) |
+| `hardlink` | disabled | hard-links organized files into a media library | [Bangumi Manager](/config/manager#hard-links-to-a-media-library) |
 
-`ingest-filters` 的「包含过滤」（`include`）补充规则自带的「排除过滤」。非法正则按字面匹配。
+The include filter of `ingest-filters` (`include`) adds to the exclude filter of each rule. An invalid regular expression is matched as literal text.
 
-开发插件见 [插件开发](/dev/plugins)。
+To write plugins, see [Plugin development](/dev/plugins).
 
-## `config.json` 配置选项
+## `config.json`
 
-配置节：`plugins`
+Section: `plugins`
 
-| 参数 | 说明 | 类型 | WebUI 选项 | 默认值 |
+| Key | Description | Type | WebUI field | Default |
 | --- | --- | --- | --- | --- |
-| `allow_unsigned` | 加载未签名（本地目录、pip）插件 | 布尔值 | 允许未签名插件 | `false` |
-| `dev_mode` | 本地插件文件变更后自动重新加载 | 布尔值 | 暂无 WebUI 项 | `false` |
-| `enabled` | 按插件 id 保存的启用开关 | 对象 | 插件卡片的启用开关 | `{}` |
-| `options` | 按插件 id 保存的插件配置 | 对象 | 插件卡片的配置 | `{}` |
-| `hook_order` | 按扩展点指定钩子执行顺序 | 对象 | 暂无 WebUI 项 | `{}` |
-| `slots` | 各扩展点选用的 Provider | 对象 | 见下表 | 见下表 |
-| `instances` | 多实例扩展点的实例列表（目前只有下载器） | 数组 | 下载器设置 | 一个 id 为 `default` 的 qBittorrent 实例 |
+| `allow_unsigned` | Load unsigned plugins (local directory, pip) | boolean | Allow unsigned plugins | `false` |
+| `dev_mode` | Reload local plugins when their files change | boolean | config only | `false` |
+| `enabled` | Enable switch per plugin id | object | Enabled switch on the plugin card | `{}` |
+| `options` | Options per plugin id | object | Options on the plugin card | `{}` |
+| `hook_order` | Hook order per extension point | object | config only | `{}` |
+| `slots` | Provider selected for each extension point | object | see below | see below |
+| `instances` | Instances of multi-instance extension points (now only downloaders) | array | Downloader Settings | one qBittorrent instance with id `default` |
 
-- `enabled` 中没有出现的插件：内置插件按清单默认启用（`hardlink` 默认停用），其它来源的插件默认停用。
-- `options` 中保存的值必须通过插件配置模型的校验；在 WebUI 中保存时，不合法的配置被拒绝。密码类字段在接口返回时被掩码。
-- `hook_order` 的键是钩子扩展点：`torrent.filter`、`title.parsed`、`torrent.adding`、`http.request`、`message_template`；值是插件 id 列表。列出的插件按列出的顺序最先执行，其余插件按优先级、再按插件 id 排序。
+- A plugin that is not in `enabled`: a built-in plugin follows its manifest (enabled, except `hardlink`). A plugin from another source is disabled.
+- Values in `options` must pass the validation of the plugin's config model. The WebUI rejects invalid options on save. The API masks password-type fields in its responses.
+- The keys of `hook_order` are hook extension points: `torrent.filter`, `title.parsed`, `torrent.adding`, `http.request`, `message_template`. The values are lists of plugin ids. Listed plugins run first, in the listed order. The other plugins follow, sorted by priority and then by plugin id.
 
 ### `slots`
 
-| 参数 | 说明 | WebUI 选项 | 默认值 |
+| Key | Description | WebUI field | Default |
 | --- | --- | --- | --- |
-| `downloader` | 默认下载器实例 id，必须是 `instances` 中的下载器实例 | 下载器设置的 **设为默认** | `default` |
-| `rename_strategy` | 重命名方式：`none`（宿主自带），`pn`、`advance`、`template`（内置插件 `rename`），或其它插件提供的方式 | 番剧管理设置的重命名方式 | `pn` |
-| `conflict_policy` | 更高修订版的种子指向已有剧集时：`hold` 保留现有文件，`replace` 替换为更高修订版 | 番剧管理设置的修订版冲突处理 | `hold` |
-| `media_files` | 判断种子内文件是正片还是字幕的实现，宿主自带的实现按扩展名判断 | 暂无 WebUI 项 | `default` |
+| `downloader` | Id of the default downloader instance. It must be a downloader instance in `instances` | **Set default** in Downloader Settings | `default` |
+| `rename_strategy` | Rename method: `none` (host), `pn`, `advance`, `template` (built-in `rename` plugin), or a method from another plugin | Rename Method in Bangumi Manager | `pn` |
+| `conflict_policy` | What to do when a higher revision targets an existing episode: `hold` keeps the existing file, `replace` replaces it with the higher revision | Revision Conflict Policy in Bangumi Manager | `hold` |
+| `media_files` | Classifies the files in a torrent as video or subtitle. The host implementation uses the file extension | config only | `default` |
 
-选中的 Provider 没有登记（例如提供它的插件被停用或被熔断）时，`rename_strategy` 按 `none` 处理，`conflict_policy` 与 `media_files` 退回宿主自带的实现。
+If the selected provider is not registered (for example, its plugin is disabled or was stopped after failures), `rename_strategy` is handled as `none`, and `conflict_policy` and `media_files` use the host implementation.
 
 ### `instances`
 
@@ -76,19 +76,19 @@
 ]
 ```
 
-| 参数 | 说明 |
+| Key | Description |
 | --- | --- |
-| `id` | 实例 id，不能重复 |
-| `point` | 扩展点，目前只有 `downloader` |
-| `provider` | 实现该扩展点的 Provider id，例如 `qbittorrent`、`aria2` 或插件提供的下载器 |
-| `options` | 该实例的配置，下载器的字段见 [下载器设置](/config/downloader#config-json-配置选项) |
+| `id` | Instance id. It must be unique |
+| `point` | Extension point. Now only `downloader` |
+| `provider` | Provider id that implements the extension point, for example `qbittorrent`, `aria2` or a downloader from a plugin |
+| `options` | Options of the instance. For downloader fields, see [Downloader Settings](/config/downloader#config-json) |
 
-## 从 3.3 升级
+## Upgrade from 3.3
 
-升级到 4.0 后第一次启动时，AB 把 3.3 的配置迁移到 `plugins` 配置节：
+On the first start after an upgrade to 4.0, AutoBangumi moves 3.3 settings into the `plugins` section:
 
-- `downloader` → `plugins.instances` 中 id 为 `default` 的下载器实例，`plugins.slots.downloader` 设为 `default`。
-- `bangumi_manage.rename_method` → `plugins.slots.rename_strategy`（已废弃的 `normal` 改为 `none`）。
-- `bangumi_manage.revision_conflict_policy` → `plugins.slots.conflict_policy`。
+- `downloader` → the downloader instance with id `default` in `plugins.instances`. `plugins.slots.downloader` is set to `default`.
+- `bangumi_manage.rename_method` → `plugins.slots.rename_strategy` (the removed method `normal` becomes `none`).
+- `bangumi_manage.revision_conflict_policy` → `plugins.slots.conflict_policy`.
 
-迁移前原文件备份为 `config.json.v3.bak`；已有同名备份时不覆盖，改用 `config.json.v3.bak.1`、`config.json.v3.bak.2` 等。迁移失败时（例如迁移后的配置未通过校验），AB 从备份恢复原文件并**拒绝启动**，日志写明出错的字段。修正该字段后重新启动即可。
+Before the migration, AutoBangumi copies the original file to `config.json.v3.bak`. It does not overwrite an existing backup. It uses `config.json.v3.bak.1`, `config.json.v3.bak.2` and so on. If the migration fails (for example, the migrated configuration does not pass validation), AutoBangumi restores the original file from the backup and **does not start**. The log names the field that failed. Correct that field, then start again.

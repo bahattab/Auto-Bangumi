@@ -1,26 +1,26 @@
-# 获取 SDK
+# Get the SDK
 
-插件 SDK 不发布到 PyPI。每个 4.0 beta 与正式版的 [GitHub Release](https://github.com/EstrellaXD/Auto_Bangumi/releases) 都附带两个给插件作者的文件：
+The plugin SDK is not on PyPI. Each 4.0 beta and stable [GitHub release](https://github.com/EstrellaXD/Auto_Bangumi/releases) has two attachments for plugin authors:
 
-| 文件 | 内容 |
+| File | Content |
 | --- | --- |
-| `autobangumi_sdk-<SDK 版本>-py3-none-any.whl` | `ab_sdk` 包与 `ab-plugin` 命令行 |
-| `autobangumi-plugin-skill-<AB 版本>.zip` | 给 AI 编码助手使用的插件开发 skill |
+| `autobangumi_sdk-<SDK version>-py3-none-any.whl` | The `ab_sdk` package and the `ab-plugin` command |
+| `autobangumi-plugin-skill-<AB version>.zip` | A plugin-development skill for AI coding assistants |
 
-轮子文件名里是 SDK 版本（`ab_sdk.SDK_VERSION`，如 `0.6.0`），不是 AB 的版本号。请从目标 AB 版本的 Release 下载轮子，两者的 SDK 版本一致。插件清单里的 `sdk` 范围（如 `">=0.5,<1"`）必须包含这个版本。
+The wheel file name contains the SDK version (`ab_sdk.SDK_VERSION`, for example `0.6.0`). It does not contain the AB version. Download the wheel from the release of your target AB version, so that the two SDK versions are the same. The `sdk` range in the plugin manifest (for example `">=0.5,<1"`) must include this version.
 
-## 安装轮子
+## Install the wheel
 
-轮子要求 Python 3.14 或更高，依赖 `pydantic`、`httpx2` 与 `packaging`，不需要安装 AutoBangumi。
+The wheel needs Python 3.14 or later. It depends on `pydantic`, `httpx2` and `packaging`. You do not need to install AutoBangumi.
 
-只用命令行时，装成全局工具：
+To use only the command line, install the wheel as a global tool:
 
 ```bash
 uv tool install ./autobangumi_sdk-0.6.0-py3-none-any.whl
 ab-plugin --help
 ```
 
-写插件和跑测试时，把轮子加为插件项目的依赖：
+To write a plugin and run its tests, add the wheel as a dependency of the plugin project:
 
 ```bash
 cd my-plugin
@@ -28,15 +28,15 @@ uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl
 uv run pytest
 ```
 
-`uv add` 在 `pyproject.toml` 的 `[tool.uv.sources]` 里记下轮子的本地路径。`ab-plugin pack` 不打包 `pyproject.toml` 与 `uv.lock`，这个路径不会进入插件包。`ab-plugin new` 生成的 `pyproject.toml` 已经依赖 `autobangumi-sdk`，但没有指定来源，所以在新骨架里也要先执行一次 `uv add`。
+`uv add` writes the local path of the wheel in `[tool.uv.sources]` of `pyproject.toml`. `ab-plugin pack` does not pack `pyproject.toml` or `uv.lock`, so this path does not go into the plugin package. The `pyproject.toml` that `ab-plugin new` creates already needs `autobangumi-sdk`, but it gives no source. Thus, run `uv add` one time in a new skeleton too.
 
-契约测试需要 pytest。骨架的 `dev` 依赖组已带上 pytest；也可以安装可选依赖 `autobangumi-sdk[test]`。
+The contract tests need pytest. The `dev` dependency group of the skeleton already has pytest. You can also install the optional dependency `autobangumi-sdk[test]`.
 
-升级 SDK 时，下载新 Release 的轮子，再执行一次 `uv tool install --force <新轮子>` 或 `uv add <新轮子>`。
+To upgrade the SDK, download the wheel of the new release. Then run `uv tool install --force <new wheel>` or `uv add <new wheel>` again.
 
-## 在 AB 仓库里开发
+## Develop in the AB repository
 
-SDK 的源码在 `backend/src/ab_sdk`，打包配置在 `backend/sdk/pyproject.toml`。`backend` 的 `dev` 依赖组以可编辑方式安装它，所以在仓库里不需要轮子：
+The SDK source is in `backend/src/ab_sdk`. The package configuration is in `backend/sdk/pyproject.toml`. The `dev` dependency group of `backend` installs it in editable mode, so you do not need the wheel in the repository:
 
 ```bash
 cd backend
@@ -44,37 +44,37 @@ uv sync --group dev
 uv run ab-plugin validate ../examples/plugins/ntfy-notifier
 ```
 
-自己构建轮子（与 CI 相同的命令）：
+To build the wheel yourself (the same command as CI):
 
 ```bash
 uv build --wheel backend/sdk --out-dir sdk-dist
 ```
 
-## 插件开发 skill
+## The plugin-development skill
 
-skill 是一组 Markdown 说明，AI 编码助手读取它们来写、测试和打包 AB 插件。zip 内是 `autobangumi-plugin/` 目录：
+The skill is a set of Markdown instructions. An AI coding assistant reads them to write, test and pack AB plugins. The zip contains the directory `autobangumi-plugin/`:
 
 ```
 autobangumi-plugin/
-├── SKILL.md                    # 工作流程、扩展点一览、常见错误
+├── SKILL.md                    # workflow, extension point table, frequent errors
 └── references/
-    ├── extension-points.md     # 每个扩展点的签名与字段
-    ├── frontend.md             # 前端挂载点
-    └── testing.md              # 契约测试与 create_plugin
+    ├── extension-points.md     # signature and fields of each extension point
+    ├── frontend.md             # frontend slots
+    └── testing.md              # contract tests and create_plugin
 ```
 
-把它解压到助手的 skills 目录。以 Claude Code 为例，个人 skills 目录是 `~/.claude/skills/`：
+Unpack it in the skills directory of your assistant. For Claude Code, the personal skills directory is `~/.claude/skills/`:
 
 ```bash
-unzip autobangumi-plugin-skill-<AB 版本>.zip -d ~/.claude/skills/
+unzip autobangumi-plugin-skill-<AB version>.zip -d ~/.claude/skills/
 ```
 
-其它助手请按它们各自的 skills 目录放置。skill 的源码在仓库的 `skills/autobangumi-plugin/`。
+For other assistants, use their skills directory. The source of the skill is `skills/autobangumi-plugin/` in the repository.
 
-## CI 如何构建
+## How CI builds the files
 
-`.github/workflows/build.yml` 的 `release` 任务只在维护者推送版本标签时运行：
+The `release` job of `.github/workflows/build.yml` runs only when a maintainer pushes a version tag:
 
-1. `uv build --wheel backend/sdk --out-dir sdk-dist` 构建轮子，版本取自 `ab_sdk.SDK_VERSION`。
-2. 把 `skills/autobangumi-plugin` 压缩为 `autobangumi-plugin-skill-<AB 版本>.zip`。
-3. 把两者与 WebUI、在线更新包等文件一起附到该版本的 GitHub Release。beta（预发布）与正式版都带这两个文件。
+1. `uv build --wheel backend/sdk --out-dir sdk-dist` builds the wheel. The version comes from `ab_sdk.SDK_VERSION`.
+2. The job zips `skills/autobangumi-plugin` into `autobangumi-plugin-skill-<AB version>.zip`.
+3. The job attaches the two files to the GitHub release of that version, together with the WebUI, the online update bundle and other files. Beta (pre-release) and stable releases both have the two files.

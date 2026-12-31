@@ -1,23 +1,23 @@
-# 自定义 RSS 站点（示例插件）
+# Custom RSS Site (example plugin)
 
-给搜索框加一个站点，并为该站点的请求附带 Cookie。演示：
+Adds a site to the search box and attaches a cookie to that site's requests. It demonstrates:
 
-- `@provider(points.SEARCH_SITE)`：返回 `SearchSite`
-- `@hook(points.HTTP_REQUEST)`：transform 钩子，返回修改后的请求副本；返回 `None` 表示不修改
-- 契约套件 `SearchSiteContract`
+- `@provider(points.SEARCH_SITE)`: returns a `SearchSite`
+- `@hook(points.HTTP_REQUEST)`: a transform hook that returns a modified copy of the request; returning `None` means no change
+- The contract suite `SearchSiteContract`
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/custom-rss-site config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写搜索地址与 Cookie。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the search URL and cookie.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/custom-rss-site
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```

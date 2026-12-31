@@ -1,61 +1,61 @@
-# 多下载器
+# Multiple Downloaders
 
-从 4.0 开始，AB 可以同时连接多个下载器，例如本机的 qBittorrent 和 NAS 上的另一个 qBittorrent 或 aria2。每个下载器是一个**实例**，有自己的 id、类型、地址、账号与下载地址。其中一个实例是**默认实例**。
+Since 4.0, AB can connect to more than one downloader at the same time. For example, a qBittorrent on this computer and a qBittorrent or aria2 on a NAS. Each downloader is an **instance**. An instance has its own id, type, address, account and download path. One instance is the **default instance**.
 
-只有一个下载器时，一切与 3.x 相同，界面中也不显示下载器选择。
+With only one downloader, AB operates as in 3.x, and the interface does not show a downloader selection.
 
-## 管理下载器
+## Manage Downloaders
 
-打开 **设置 → 下载设置**。顶部列出所有下载器实例，默认实例带「默认」标记。
+Open **Settings → Downloader Setting**. The top of the section lists all downloader instances. The default instance has a "default" mark.
 
-- **编辑**：点击一个实例，在下方修改它的类型、地址、用户名、密码、下载地址与 SSL。
-- **添加**：输入新下载器 id，点击 **添加**。id 只能包含字母、数字、`_` 与 `-`。
-- **设为默认**：把一个实例设为默认实例。
-- **删除**：删除一个实例。默认实例不能删除。
+- **Edit**: click an instance. Change its type, host, username, password, download path and SSL below.
+- **Add**: type a new downloader id and click **Add**. The id can contain only letters, digits, `_` and `-`.
+- **Set default**: make an instance the default instance.
+- **Delete**: delete an instance. You cannot delete the default instance.
 
-下载器类型可以选 qBittorrent、aria2，或插件提供的下载器。修改后点击底部的 **保存并重启**。各选项与 `config.json` 格式见 [下载器设置](../config/downloader.md)。
+The downloader type can be qBittorrent, aria2 or a downloader from a plugin. After a change, click **Save & restart** at the bottom. For each option and the `config.json` format, see [Downloader Settings](../config/downloader.md).
 
-## 为规则选择下载器
+## Select a Downloader for a Rule
 
-有多个下载器时，以下位置出现 **下载器** 选项。留空表示跟随默认实例。
+When there is more than one downloader, a **Downloader** field shows at these locations. Leave it empty to use the default instance.
 
-- **添加 RSS**：为订阅选择下载器。订阅与收集都使用它。
-- **番剧编辑弹窗 → 高级设置**：为单个规则选择下载器。
+- **Add RSS**: select the downloader for the subscription. Subscribe and Collect both use it.
+- **Bangumi edit dialog → Advanced Settings**: select the downloader for one rule.
 
-新种子按以下顺序选择下载器：
+AB selects the downloader for a new torrent in this order:
 
-1. 规则选择的下载器。
-2. 规则未选择时，用订阅选择的下载器。
-3. 两者都未选择时，用默认实例。
+1. The downloader of the rule.
+2. If the rule has none, the downloader of the subscription.
+3. If both have none, the default instance.
 
-由订阅自动新建的规则，会继承订阅选择的下载器。从顶栏搜索添加的番剧使用默认实例，之后可以在高级设置中修改。
+A rule that AB makes from a subscription gets the downloader of the subscription. A series that you add from the search bar uses the default instance. You can change it later in Advanced Settings.
 
-种子保存在所选实例的下载地址下。
+AB saves the torrent below the download path of the selected instance.
 
-## 种子记录在哪个下载器
+## Where AB Records a Torrent
 
-AB 记录每个种子被添加到的下载器。之后的重命名、删除都在该下载器上进行。
+AB records the downloader that it added each torrent to. Rename and delete operations use that downloader.
 
-![下载器页面](/image/feature/downloader-page.png)
+![Downloader page](/image/en/feature/downloader-page.png)
 
-- **下载器页**：有多个下载器时，列表多出「下载器」列。暂停、恢复、删除等批量操作会发到每个种子所在的下载器。
-- **种子列表**：规则与未匹配种子的列表标出每个已下载种子所在的下载器。
+- **Downloader page**: with more than one downloader, the list has a "Downloader" column. Pause, resume and delete go to the downloader of each torrent.
+- **Torrent lists**: the torrent lists of rules and of unmatched torrents show the downloader of each downloaded torrent.
 
-## 修改之后已有的种子
+## Existing Torrents After a Change
 
-| 操作 | 已有的种子 | 新种子 |
+| Change | Existing torrents | New torrents |
 | --- | --- | --- |
-| 规则改用另一个下载器 | 留在原下载器的原位置，不迁移。AB 继续在原下载器上整理它们 | 进入新下载器的下载地址 |
-| 更改默认实例 | 不变 | 未选择下载器的规则与订阅改用新的默认实例 |
-| 删除一个下载器 | 不受影响，仍留在该下载器中。AB 不再连接它，也不再整理其中的种子 | 选择它的规则与订阅改用默认实例 |
-| 删除规则并删除文件 | AB 在记录的每个下载器上删除该规则的种子 | — |
+| A rule uses a different downloader | Stay in the old downloader at the old location. AB does not move them. AB continues to organize them in the old downloader | Go to the download path of the new downloader |
+| You change the default instance | No change | Rules and subscriptions without a downloader use the new default instance |
+| You delete a downloader | No change. They stay in that downloader. AB does not connect to it again and does not organize its torrents | Rules and subscriptions that used it use the default instance |
+| You delete a rule and its files | AB deletes the torrents of the rule in each downloader that it recorded | — |
 
-## 下载器连接不上时
+## When a Downloader Is Unavailable
 
-AB 逐个下载器运行重命名。某个下载器连不上时，AB 跳过它，其它下载器照常处理。该下载器从可用变为不可用时，AB 发送一次「下载器连接异常」通知；恢复后再次不可用时会再次通知。
+AB renames torrents one downloader at a time. If AB cannot connect to a downloader, it skips that downloader and continues with the others. When a downloader changes from available to unavailable, AB sends one "Downloader unavailable" notification. If it becomes available and then unavailable again, AB sends a new notification.
 
-添加种子时目标下载器不可用：该种子不入库，下一轮 RSS 刷新时重试。
+If the target downloader is unavailable when AB adds a torrent, AB does not record the torrent. AB tries again at the next RSS refresh.
 
-## 从 3.x 升级
+## Upgrade from 3.x
 
-升级到 4.0 后第一次启动时，AB 把 3.x 的下载器设置迁移为 id 为 `default` 的实例，并设为默认实例。已有的种子都记录在 `default` 中；已有的规则与订阅未选择下载器，跟随默认实例。原配置文件备份为 `config.json.v3.bak`。
+At the first start after the upgrade to 4.0, AB moves the 3.x downloader settings into an instance with the id `default`. This instance becomes the default instance. AB records all existing torrents in `default`. Existing rules and subscriptions have no downloader, so they use the default instance. AB keeps a copy of the old configuration file as `config.json.v3.bak`.

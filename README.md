@@ -10,30 +10,29 @@
 </p>
 
 <p align="center">
-  简体中文 | <a href="README.en.md">English</a> | <a href="README.ja.md">日本語</a>
+  <a href="https://www.autobangumi.org/en/">Website</a> | <a href="https://www.autobangumi.org/en/deploy/quick-start.html">Quick Start</a> | <a href="https://www.autobangumi.org/en/deploy/upgrade-4.0">Upgrade to 4.0</a> | <a href="https://www.autobangumi.org/en/changelog/4.0.html">Changelog</a> | <a href="https://t.me/autobangumi_update">Update channel</a> | <a href="https://t.me/autobangumi">Telegram group</a>
 </p>
 
-<p align="center">
-  <a href="https://www.autobangumi.org">官方网站</a> | <a href="https://www.autobangumi.org/deploy/quick-start.html">快速开始</a> | <a href="https://www.autobangumi.org/deploy/upgrade-4.0">升级到 4.0</a> | <a href="https://www.autobangumi.org/changelog/4.0.html">更新日志</a> | <a href="https://t.me/autobangumi_update">更新推送</a> | <a href="https://t.me/autobangumi">TG 群组</a>
-</p>
-
-# 项目说明
+# About
 
 <p align="center">
     <img title="AutoBangumi" src="docs/public/image/feature/bangumi-list.png" alt="" width=75%>
 </p>
 
-AutoBangumi 是基于 RSS 的全自动追番整理下载工具。在 [Mikan Project][mikan] 等网站订阅番剧后，AutoBangumi 解析种子标题、生成下载规则、把种子交给下载器，并把完成的文件整理成 [Plex][plex]、[Jellyfin][jellyfin] 等媒体库软件可以直接识别的目录与文件名，无需二次刮削。
+AutoBangumi is an RSS-based tool that downloads and organizes anime automatically. Subscribe to a series on a site such as [Mikan Project][mikan]. AutoBangumi parses the torrent titles, makes download rules, and sends the torrents to your downloader. It then gives the finished files folder and file names that [Plex][plex] and [Jellyfin][jellyfin] can identify without manual scraping.
 
-## 核心功能
+## Core features
 
-- 无需介入的 RSS 解析器：解析番组信息，自动生成下载规则；支持 Mikan、DMHY、Nyaa 等站点和聚合 RSS
-- 内置 Mikan 与 TMDB 元数据解析；可选 LLM 标题解析（OpenAI 兼容接口、Anthropic Claude、Google Gemini）
-- 季中追番可以补全当季遗漏的剧集；识别剧场版、OVA、OAD、SP 并单独整理
-- 单番发布偏好：为单个番剧设置字幕组与分辨率偏好，避免同集重复下载
-- 首次运行设置向导；程序内检查、应用和回滚更新（sha256 与 ed25519 签名校验）
-- 下载器：qBittorrent、aria2
-- 文件整理与重命名：
+- RSS parser that operates without user action. It parses series data and makes download rules. It supports Mikan, DMHY, Nyaa and aggregated RSS feeds.
+- Built-in Mikan and TMDB metadata parsers. Optional LLM title parser (OpenAI-compatible APIs, Anthropic Claude, Google Gemini).
+- Collection of missed episodes when you subscribe in the middle of a season. Movies, OVA, OAD and SP releases go into their own folders.
+- Release preference per series: set the subtitle group and resolution to prevent duplicate downloads of one episode.
+- Setup wizard on first start. In-app update check, apply and rollback, with sha256 and ed25519 signature checks.
+- Downloaders: qBittorrent, aria2.
+- Interface in English, Arabic (right-to-left) and Simplified Chinese.
+- Automatic translation of external text (titles, feed names, errors, plugin texts) into the interface language.
+- Single-file Windows program. Docker is optional.
+- File organization and rename:
 
     ```
     Bangumi
@@ -53,24 +52,40 @@ AutoBangumi 是基于 RSS 的全自动追番整理下载工具。在 [Mikan Proj
     Kakkou no Iinazuke S01E07.mp4
     ```
 
-## 4.0 新特性
+## New in 4.0
 
-- **插件运行时**：搜索站点、通知渠道、重命名方式、下载器等扩展点都基于 `ab_sdk` 契约。内置插件 `ingest-filters`（全局包含过滤）、`rename`、`hardlink`、`media-server-refresh`（整理后刷新 Jellyfin / Emby / Plex）。
-- **多下载器实例**：下载器在 `plugins.instances` 中配置，`plugins.slots.downloader` 指定默认实例。新种子按 规则 → 订阅 → 默认实例 的顺序选择下载器。
-- **硬链接插件 `hardlink`**：默认停用。整理完成后把正片与字幕链接到媒体库目录，下载目录继续做种。`path_map` 按下载器实例转换路径；跨文件系统时默认复制（`cross_device`: `copy` / `symlink` / `skip`）。
-- **重命名插件 `rename`**：提供 `pn`、`advance` 和 Jinja2 模板 `template`。模板渲染失败时跳过该文件并发送通知，不退回其它方式。
-- **事件与 MCP**：`/api/v1/events/stream`（SSE）推送宿主与插件事件；`/mcp` 提供 MCP 服务，插件可以注册自己的 MCP 工具与 REST 路由。
-- **前端插件挂载点**：插件可以在设置页、番剧详情页等位置挂载自己的组件。
-- **插件 SDK**：`autobangumi-sdk` 轮子（含 `ab-plugin` 命令行）与 `autobangumi-plugin` agent skill 随 GitHub Release 发布，不发布到 PyPI。
+- **Plugin runtime**: Search sites, notifiers, rename methods, downloaders and other extension points use the `ab_sdk` contracts. Built-in plugins: `ingest-filters` (global include filter), `rename`, `hardlink` and `media-server-refresh` (refreshes Jellyfin / Emby / Plex after organization).
+- **Multiple downloader instances**: You configure downloaders in `plugins.instances`. `plugins.slots.downloader` sets the default instance. For a new torrent, AutoBangumi selects the downloader in this order: rule, subscription, default instance.
+- **Hardlink plugin `hardlink`**: Disabled by default. After organization, it links the episodes and subtitles into the library folder. The download folder continues to seed. `path_map` changes paths for each downloader instance. Across file systems, it copies the file by default (`cross_device`: `copy` / `symlink` / `skip`).
+- **Rename plugin `rename`**: It supplies `pn`, `advance` and the Jinja2 `template` method. If a template fails to render, AutoBangumi skips the file and sends a notification. It does not use a different method.
+- **Events and MCP**: `/api/v1/events/stream` (SSE) sends host and plugin events. `/mcp` is an MCP server. Plugins can add their own MCP tools and REST routes.
+- **Frontend plugin slots**: Plugins can attach their own components to the settings page, the series detail page and other locations.
+- **Plugin SDK**: The `autobangumi-sdk` wheel (with the `ab-plugin` CLI) and the `autobangumi-plugin` agent skill are attached to the GitHub Release. They are not on PyPI.
 
-## 快速开始
+## Windows: no Docker
+
+1. Start qBittorrent and turn on its Web UI (port `8080`).
+2. Download `AutoBangumi.exe` from [Releases](https://github.com/bahattab/Auto-Bangumi/releases).
+3. Double-click it. Your browser opens `http://127.0.0.1:7892` with the setup wizard.
+
+The program is one file and needs no Python or Node.js. Settings and data are in `%LOCALAPPDATA%\AutoBangumi`. The file has no code-signing certificate, so Windows SmartScreen can show a warning. For options, start with Windows, updates and building the file yourself, see [Windows (.exe)](docs/deploy/windows.md).
+
+## Language and automatic translation
+
+Select the language with the globe button in the top bar. In English and Arabic, AutoBangumi translates text that comes from outside, for display only: file names, rules and stored titles do not change.
+
+**Privacy:** by default the text is sent to Google Translate, and to MyMemory if Google does not answer. To keep it on your own server, enter a [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate) address in **Settings → Automatic Translation**. You can also turn the translation off there.
+
+## Quick start with Docker
+
+Create the folders:
 
 ```bash
 mkdir -p ${HOME}/AutoBangumi/{config,data}
 cd ${HOME}/AutoBangumi
 ```
 
-创建 `docker-compose.yml`：
+Create `docker-compose.yml`:
 
 ```yaml
 services:
@@ -82,7 +97,7 @@ services:
       - ./data:/app/data
     ports:
       - "7892:7892"
-    # 程序内更新依赖此重启策略
+    # In-app update needs this restart policy
     restart: unless-stopped
     environment:
       - TZ=Asia/Shanghai
@@ -91,33 +106,35 @@ services:
       - UMASK=022
 ```
 
+Start the container:
+
 ```bash
 docker compose up -d
 ```
 
-打开 `http://<主机地址>:7892`，按设置向导完成配置。从 3.3 升级前请阅读 [从 3.3 升级到 4.0](https://www.autobangumi.org/deploy/upgrade-4.0)。更多部署方式见 [部署文档](https://www.autobangumi.org/deploy/quick-start.html)。
+Open `http://<host>:7892` and complete the setup wizard. Before you upgrade from 3.3, read [Upgrade from 3.3 to 4.0](https://www.autobangumi.org/en/deploy/upgrade-4.0). For other deployment methods, see the [deployment docs](https://www.autobangumi.org/en/deploy/quick-start.html).
 
-## 从 3.x 升级
+## Upgrade from 3.x
 
-- 4.0 只支持从 **3.3.x** 升级，更早的版本请先升级到 3.3。
-- 首次启动时，配置迁移器把 `downloader`、重命名方式与版本冲突策略移到 `plugins` 配置段，原文件备份为 `config/config.json.v3.bak`。迁移失败时程序恢复原文件并拒绝启动。
-- 详细步骤与回退方法见 [升级到 4.0](https://www.autobangumi.org/deploy/upgrade-4.0)。
+- 4.0 can upgrade only from **3.3.x**. Upgrade earlier versions to 3.3 first.
+- On the first start, the config migrator moves `downloader`, the rename method and the version conflict policy into the `plugins` section. It saves the original file as `config/config.json.v3.bak`. If the migration fails, AutoBangumi restores the original file and does not start.
+- For the full procedure and the rollback procedure, see [Upgrade to 4.0](https://www.autobangumi.org/en/deploy/upgrade-4.0).
 
-## 插件开发
+## Plugin development
 
 ```bash
-uv tool install ./autobangumi_sdk-<版本>-py3-none-any.whl   # 从 GitHub Release 下载
+uv tool install ./autobangumi_sdk-<version>-py3-none-any.whl   # download from the GitHub Release
 ab-plugin new my-plugin --kind rename
 ab-plugin validate my-plugin
 ab-plugin pack my-plugin
 ```
 
-- 开发文档：[插件开发](https://www.autobangumi.org/dev/plugins.html)
-- 示例插件：[`examples/plugins/`](examples/plugins)
+- Developer docs: [Plugin development](https://www.autobangumi.org/en/dev/plugins.html)
+- Example plugins: [`examples/plugins/`](examples/plugins)
 
-## 贡献
+## Contributing
 
-欢迎提供 ISSUE 或者 PR，贡献代码前建议阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。[Roadmap](https://github.com/users/EstrellaXD/projects/2)
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before you contribute code. [Roadmap](https://github.com/users/EstrellaXD/projects/2)
 
 <a href="https://github.com/EstrellaXD/Auto_Bangumi/graphs/contributors"><img src="https://contrib.rocks/image?repo=EstrellaXD/Auto_Bangumi"></a>
 

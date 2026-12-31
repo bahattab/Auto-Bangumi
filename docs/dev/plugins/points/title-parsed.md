@@ -1,6 +1,6 @@
-# 修正解析结果（title.parsed）
+# Parsed Title (title.parsed)
 
-transform 钩子。在确定性解析（以及启用时的 LLM 解析）之后、准入判定之前调用。收到冻结的解析结果，用 `dataclasses.replace` 返回修改后的副本；返回 `None` 表示不修改。返回其它类型会被忽略并计入熔断。
+A transform hook. AB calls it after the deterministic parse (and after the LLM parse, if enabled) and before the admission check. The hook receives the frozen parse result. Return a changed copy made with `dataclasses.replace`. `None` means no change. AB ignores a return value of another type, and it counts toward the breaker.
 
 ```python
 from dataclasses import replace
@@ -18,6 +18,6 @@ class GroupAlias(Plugin):
         return None
 ```
 
-- 可读字段：`raw`、`title_en`、`title_zh`、`title_jp`、`group`、`season`、`episode`、`resolution`、`source`、`subtitle`、`year`。这些之外的属性（`media_type`、`release_kind` 等）可读，但 SDK 1.0 之前不保证稳定。
-- 新规则的番剧名、季度、字幕组都来自这里的结果，所以修改会影响新建的规则。
-- 改成 PV、合集等类型会让该资源不被收录。
+- Readable fields: `raw`, `title_en`, `title_zh`, `title_jp`, `group`, `season`, `episode`, `resolution`, `source`, `subtitle`, `year`. You can read other attributes (`media_type`, `release_kind` and more), but they are not stable before SDK 1.0.
+- The series name, the season and the release group of a new rule come from this result. A change here therefore affects the rules that AB creates.
+- If you change the type to PV, batch release or similar, AB does not accept the resource.

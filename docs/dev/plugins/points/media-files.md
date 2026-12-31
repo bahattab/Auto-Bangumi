@@ -1,6 +1,6 @@
-# 文件分类（media_files）
+# Media Files (media_files)
 
-决定种子内哪些文件按正片、字幕重命名，哪些忽略。`@provider(points.MEDIA_FILES, id=...)` 返回 `MediaFiles`。
+Decides which files in a torrent AB renames as media, which as subtitles, and which AB ignores. `@provider(points.MEDIA_FILES, id=...)` returns a `MediaFiles`.
 
 ```python
 from ab_sdk.rename import MediaFiles, MediaKind
@@ -14,6 +14,6 @@ class ByExtension:
         return "ignore"
 ```
 
-- 返回 `media`（重命名为正片）、`subtitle`（随正片重命名）或 `ignore`（不处理）。
-- 宿主的实现 `default` 按扩展名判断：`.mp4`、`.mkv` 为正片，`.ass`、`.srt` 为字幕。
-- 用 `plugins.slots.media_files` 选择 Provider id（默认 `default`）。选中的 id 未登记（插件停用或被熔断）时，退回 `default`。
+- Return `media` (rename as media), `subtitle` (renamed together with the media) or `ignore` (not processed).
+- The host implementation `default` uses the extension: `.mp4` and `.mkv` are media, `.ass` and `.srt` are subtitles.
+- `plugins.slots.media_files` selects the Provider id (default `default`). If the selected id is not registered (the plugin is disabled or tripped), AB uses `default`.

@@ -1,23 +1,23 @@
-# 事件 Webhook（示例插件）
+# Event Webhook (example plugin)
 
-把选中的事件以 JSON POST 到一个 URL。演示：
+POSTs selected events as JSON to a URL. It demonstrates:
 
-- `@subscribe("*")` 订阅全部事件，按配置过滤
-- `config_model`（WebUI 自动生成表单）与 `secret_field`（密码框、读取时掩码）
-- 用 `ab_sdk.testing.create_plugin` 在不启动 AutoBangumi 的情况下测试
+- `@subscribe("*")` subscribes to all events and filters them by config
+- `config_model` (the WebUI generates the form automatically) and `secret_field` (password box, masked when read)
+- Testing with `ab_sdk.testing.create_plugin` without starting AutoBangumi
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/webhook-on-event config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写地址。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the URL.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/webhook-on-event
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```

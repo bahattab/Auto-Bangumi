@@ -1,6 +1,6 @@
-# 通知文案模板（message_template）
+# Message Template (message_template)
 
-transform 钩子。系统事件推送到外部渠道前，依次经过它。钩子拿到默认文案、事件和渠道类型，返回新的 `RenderedMessage` 即可改写，返回 `None` 表示不修改。
+A transform hook. Before AB pushes a system event to an external channel, the event passes through these hooks in order. A hook receives the default text, the event and the channel type. Return a new `RenderedMessage` to rewrite the text. `None` means no change.
 
 ```python
 from ab_sdk import Plugin, hook, points
@@ -14,12 +14,12 @@ class Alerts(Plugin):
             return None
         if channel == "telegram":
             return RenderedMessage(
-                f"[告警] {message.title}", f"<b>{event.rss_name}</b>\n{event.error}"
+                f"[ALERT] {message.title}", f"<b>{event.rss_name}</b>\n{event.error}"
             )
         return None
 ```
 
-- 只影响外部推送。通知中心里的文案由前端按 `i18n()` 渲染，不受影响。
-- 钩子对每个启用的渠道各调用一次；`channel` 是渠道类型，如 `telegram`。
-- 钩子出错、超时或返回的不是 `RenderedMessage` 时，AB 沿用上一步的文案，并计入熔断。后面的钩子照常执行。
-- 「新集数」通知暂不经过该钩子，仍使用通知渠道里配置的单集模板。
+- The hook affects only the external push. The frontend renders the text in the notification center from `i18n()`, so it does not change.
+- AB calls the hook one time for each enabled channel. `channel` is the channel type, for example `telegram`.
+- If a hook fails, times out or returns a value that is not a `RenderedMessage`, AB keeps the text of the previous step. The failure counts toward the breaker. The next hooks run as usual.
+- "New episode" notifications do not pass through this hook yet. They still use the single-episode template of the notification channel.

@@ -1,35 +1,35 @@
-# 使用 Docker CLI 部署
+# Deploy with Docker CLI
 
-::: tip 从 3.3 升级
-本页命令使用 `latest` 标签，安装的是 4.0 正式版。正在使用 3.3 时，拉取新镜像前请先阅读 [从 3.3 升级到 4.0](./upgrade-4.0)；暂时不升级，就把标签固定为 `3.3.7`。4.0 的硬链接插件需要把媒体库目录也挂载进容器，见 [番剧管理设置](../config/manager)。
+::: tip Upgrade from 3.3
+The commands on this page use the `latest` tag, which installs the 4.0 stable release. If you use 3.3 now, read [Upgrade from 3.3 to 4.0](./upgrade-4.0) before you pull the new image. To stay on 3.3, set the tag to `3.3.7`. The 4.0 hard link plugin also needs the media library directory mounted into the container. Refer to [Bangumi Manager](../config/manager).
 :::
 
-## 新版本说明
+## Note on New Versions
 
-从 AutoBangumi 2.6 开始，您可以直接在 WebUI 中配置所有设置。您可以先启动容器，然后在 WebUI 中进行配置。旧版本的环境变量配置将自动迁移。环境变量仍然有效，但仅在首次启动时生效。
+Since AutoBangumi 2.6, you can configure everything directly in the WebUI. You can start the container first and then configure it in the WebUI. Environment variable configuration from older versions will be automatically migrated. Environment variables still work but only take effect on the first startup.
 
-## 创建数据和配置目录
+## Create Data and Configuration Directories
 
-为确保 AB 的数据和配置在更新时持久化，我们建议使用 Docker 卷或绑定挂载。
+To ensure AB's data and configuration persist across updates, we recommend using Docker volumes or bind mounts.
 
 ```shell
-# 使用绑定挂载
+# Using bind mount
 mkdir -p ${HOME}/AutoBangumi/{config,data}
 cd ${HOME}/AutoBangumi
 ```
 
-选择绑定挂载或 Docker 卷：
+Choose either bind mount or Docker volume:
 ```shell
-# 使用 Docker 卷
+# Using Docker volume
 docker volume create AutoBangumi_config
 docker volume create AutoBangumi_data
 ```
 
-## 使用 Docker CLI 部署 AutoBangumi
+## Deploy AutoBangumi with Docker CLI
 
-复制并运行以下命令。
+Copy and run the following command.
 
-请确保您的工作目录为 AutoBangumi。
+Make sure your working directory is AutoBangumi.
 
 ```shell
 docker run -d \
@@ -49,14 +49,14 @@ docker run -d \
   ghcr.io/estrellaxd/auto_bangumi:latest
 ```
 
-如果使用 Docker 卷，请相应替换绑定路径：
+If using Docker volumes, replace the bind paths accordingly:
 ```shell
   -v AutoBangumi_config:/app/config \
   -v AutoBangumi_data:/app/data \
 ```
 
-AB WebUI 将自动启动，但主程序处于暂停状态。访问 `http://abhost:7892` 进行配置。
+The AB WebUI will start automatically, but the main program will be paused. Access `http://abhost:7892` to configure it.
 
-AB 会自动将环境变量写入 `config.json` 并开始运行。
+AB will automatically write environment variables to `config.json` and start running.
 
-我们建议使用 _[Portainer](https://www.portainer.io)_ 或类似的 Docker 管理界面进行高级部署。
+We recommend using _[Portainer](https://www.portainer.io)_ or similar Docker management UIs for advanced deployment.

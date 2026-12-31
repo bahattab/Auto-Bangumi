@@ -1,42 +1,42 @@
-# OneBot 通知
+# OneBot Notifications
 
-通过 [OneBot v11](https://github.com/botuniverse/onebot-11) HTTP API 把通知发到 QQ 私聊或群。NapCat、Lagrange.OneBot、LLOneBot 等实现都提供这个接口。
+Sends notifications to QQ private chats or groups through the [OneBot v11](https://github.com/botuniverse/onebot-11) HTTP API. Implementations such as NapCat, Lagrange.OneBot and LLOneBot all provide this API.
 
-- `@provider(points.NOTIFIER, id="onebot")`：返回 `NotifierFactory`
-- 向 `{url}/send_private_msg`（`user_id`）或 `{url}/send_group_msg`（`group_id`）POST JSON，消息为消息段数组
-- 填写了 Access Token 时附带 `Authorization: Bearer <token>`
-- HTTP 2xx 且返回 `status == "ok"` 或 `retcode == 0` 才算成功
+- `@provider(points.NOTIFIER, id="onebot")`: returns a `NotifierFactory`
+- POSTs JSON to `{url}/send_private_msg` (`user_id`) or `{url}/send_group_msg` (`group_id`); the message is an array of message segments
+- When an Access Token is set, sends `Authorization: Bearer <token>`
+- Success requires HTTP 2xx and a response with `status == "ok"` or `retcode == 0`
 
-## 配置
+## Configuration
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `url` | OneBot HTTP API 地址，如 `http://napcat:3000` |
-| `access_token` | 可选：Access Token（秘密字段） |
-| `message_type` | `private`（私聊）或 `group`（群聊） |
-| `target` | 私聊填 QQ 号，群聊填群号 |
-| `send_poster` | 是否附带海报图片，默认开启 |
+| `url` | OneBot HTTP API address, such as `http://napcat:3000` |
+| `access_token` | Optional: Access Token (secret field) |
+| `message_type` | `private` (private chat) or `group` (group chat) |
+| `target` | QQ number for private chat, group number for group chat |
+| `send_poster` | Whether to attach the poster image, on by default |
 
-## 海报
+## Posters
 
-插件只能拿到宿主给出的公开海报地址，拿不到本地海报文件。因此要发送海报，需要在「设置 → 通知」中配置 `base_url`，并保证 OneBot 实现能访问这个地址；它会自行下载图片。未配置时只发送文字。海报在文字之后作为单独一条消息发送：发送结果只看文字，图片失败（如 OneBot 实现取不到海报）不影响已送达的文字，也不重发。
+A plugin only gets the public poster URL given by the host, not the local poster file. To send posters you therefore need to configure `base_url` in Settings → Notification and make sure the OneBot implementation can reach that address; it downloads the image itself. Without it, only text is sent. The poster is sent as a separate message after the text: the send result reflects the text only, and an image failure (for example, the OneBot implementation cannot fetch the poster) does not affect the delivered text and nothing is resent.
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/onebot-notifier config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写 API 地址与目标；再到「设置 → 通知 → 添加渠道」选择类型 `onebot`。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the API address and target. Then, in Settings → Notification → Add Provider, select the type `onebot`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/onebot-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```
 
 ---
 
-基于 @AMYdd00 在 [#1033](https://github.com/EstrellaXD/Auto_Bangumi/pull/1033) 中的实现
+Based on the implementation by @AMYdd00 in [#1033](https://github.com/EstrellaXD/Auto_Bangumi/pull/1033)

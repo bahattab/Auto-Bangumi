@@ -1,13 +1,13 @@
-# 旧版实验性功能
+# Legacy Experimental Features
 
 ::: warning
-4.0 已移除旧版 `experimental_openai` 配置节，请改用 [LLM 解析器](/config/llm)。
+AutoBangumi 4.0 removes the old `experimental_openai` section. Use the [LLM Parser](/config/llm) instead.
 :::
 
-3.3 起，AB 每次启动都会把 `experimental_openai` 自动迁移到 `llm` 配置节，并写回配置文件。4.0 只支持从 3.3.x 升级，届时迁移早已完成，所以 4.0 不再读取这个旧配置节，保存配置时也会把它从文件中删除。
+Since 3.3, every startup migrated `experimental_openai` into the `llm` section and saved the result to the config file. 4.0 only supports upgrading from 3.3.x, so that migration has already happened. 4.0 no longer reads the old section, and drops it from the file the next time the config is saved.
 
-相关配置：
+Related settings:
 
-- [LLM 解析器](/config/llm)
-- [代理设置](/config/proxy)
-- [网络设置](/config/network)
+- [LLM Parser](/config/llm)
+- [Proxy](/config/proxy)
+- [Network](/config/network)
