@@ -1,6 +1,7 @@
 """
-WebAuthn 认证服务层
-封装 py_webauthn 库的复杂性，提供清晰的注册和认证接口
+WebAuthn authentication service layer
+Wraps the complexity of py_webauthn, providing clear registration and authentication
+interfaces
 """
 
 import base64
@@ -37,14 +38,14 @@ logger = logging.getLogger(__name__)
 
 
 class WebAuthnService:
-    """WebAuthn 核心业务逻辑"""
+    """WebAuthn core business logic"""
 
     def __init__(self, rp_id: str, rp_name: str, origin: str):
         """
         Args:
-            rp_id: 依赖方 ID (e.g., "localhost" or "autobangumi.example.com")
-            rp_name: 依赖方名称 (e.g., "AutoBangumi")
-            origin: 前端 origin (e.g., "http://localhost:5173")
+            rp_id: Relying party ID (e.g., "localhost" or "autobangumi.example.com")
+            rp_name: Relying party name (e.g., "AutoBangumi")
+            origin: Frontend origin (e.g., "http://localhost:5173")
         """
         self.rp_id = rp_id
         self.rp_name = rp_name
@@ -89,23 +90,23 @@ class WebAuthnService:
             return entry[0]
         return None
 
-    # ============ 注册流程 ============
+    # ============ Registration flow ============
 
     def generate_registration_options(
         self, username: str, user_id: int, existing_passkeys: list[Passkey]
     ) -> dict:
         """
-        生成 WebAuthn 注册选项
+        Generate WebAuthn registration options
 
         Args:
-            username: 用户名
-            user_id: 用户 ID（转为 bytes）
-            existing_passkeys: 用户已有的 Passkey（用于排除）
+            username: Username
+            user_id: User ID (converted to bytes)
+            existing_passkeys: The user's existing Passkeys (to exclude)
 
         Returns:
             JSON-serializable registration options
         """
-        # 将已有凭证转为排除列表
+        # Turn existing credentials into an exclude list
         exclude_credentials = [
             PublicKeyCredentialDescriptor(
                 id=self.base64url_decode(pk.credential_id),
@@ -141,18 +142,18 @@ class WebAuthnService:
         self, username: str, credential: dict, device_name: str
     ) -> Passkey:
         """
-        验证注册响应并创建 Passkey 对象
+        Verify the registration response and create a Passkey object
 
         Args:
-            username: 用户名
-            credential: 来自前端的 credential 响应
-            device_name: 用户输入的设备名称
+            username: Username
+            credential: Credential response from the frontend
+            device_name: Device name entered by the user
 
         Returns:
-            Passkey 对象（未保存到数据库）
+            Passkey object (not saved to the database)
 
         Raises:
-            ValueError: 验证失败
+            ValueError: Verification failed
         """
         expected_challenge = self._pop_challenge_by_key(f"reg_{username}")
         if not expected_challenge:
@@ -166,9 +167,9 @@ class WebAuthnService:
                 expected_origin=self.origin,
             )
 
-            # 构造 Passkey 对象
+            # Build the Passkey object
             passkey = Passkey(
-                user_id=0,  # 调用方设置
+                user_id=0,  # set by the caller
                 name=device_name,
                 credential_id=self.base64url_encode(verification.credential_id),
                 public_key=base64.b64encode(verification.credential_public_key).decode(
@@ -190,17 +191,17 @@ class WebAuthnService:
             logger.error(f"Registration verification failed: {e}")
             raise ValueError(f"Invalid registration response: {e!s}") from e
 
-    # ============ 认证流程 ============
+    # ============ Authentication flow ============
 
     def generate_authentication_options(
         self, username: str, passkeys: list[Passkey]
     ) -> dict:
         """
-        生成 WebAuthn 认证选项
+        Generate WebAuthn authentication options
 
         Args:
-            username: 用户名
-            passkeys: 用户的 Passkey 列表（限定可用凭证）
+            username: Username
+            passkeys: The user's Passkey list (limits usable credentials)
 
         Returns:
             JSON-serializable authentication options
@@ -227,7 +228,7 @@ class WebAuthnService:
 
     def generate_discoverable_authentication_options(self) -> dict:
         """
-        生成可发现凭证的认证选项（无需用户名）
+        Generate discoverable-credential authentication options (no username needed)
 
         Returns:
             JSON-serializable authentication options without allowCredentials
@@ -250,18 +251,18 @@ class WebAuthnService:
         self, username: str, credential: dict, passkey: Passkey
     ) -> int:
         """
-        验证认证响应
+        Verify an authentication response
 
         Args:
-            username: 用户名
-            credential: 来自前端的 credential 响应
-            passkey: 对应的 Passkey 对象
+            username: Username
+            credential: Credential response from the frontend
+            passkey: The corresponding Passkey object
 
         Returns:
-            新的 sign_count（用于更新数据库）
+            New sign_count (for updating the database)
 
         Raises:
-            ValueError: 验证失败
+            ValueError: Verification failed
         """
         expected_challenge = self._pop_challenge_by_key(f"auth_{username}")
         if not expected_challenge:
@@ -290,17 +291,17 @@ class WebAuthnService:
         self, credential: dict, passkey: Passkey
     ) -> int:
         """
-        验证可发现凭证的认证响应（无需用户名）
+        Verify a discoverable-credential authentication response (no username needed)
 
         Args:
-            credential: 来自前端的 credential 响应
-            passkey: 通过 credential_id 查找到的 Passkey 对象
+            credential: Credential response from the frontend
+            passkey: Passkey object found by credential_id
 
         Returns:
-            新的 sign_count
+            New sign_count
 
         Raises:
-            ValueError: 验证失败
+            ValueError: Verification failed
         """
         # Pop the challenge the authenticator actually signed over (from
         # clientDataJSON), not just the first stored discoverable challenge —
@@ -339,12 +340,12 @@ class WebAuthnService:
             logger.error(f"Discoverable authentication verification failed: {e}")
             raise ValueError(f"Invalid authentication response: {e!s}") from e
 
-    # ============ 辅助方法 ============
+    # ============ Helpers ============
 
     def _parse_transports(
         self, transports_json: str | None
     ) -> list[AuthenticatorTransport]:
-        """解析存储的 transports JSON"""
+        """Parse the stored transports JSON"""
         if not transports_json:
             return []
         try:
@@ -354,18 +355,18 @@ class WebAuthnService:
             return []
 
     def base64url_encode(self, data: bytes) -> str:
-        """Base64URL 编码（无 padding）"""
+        """Base64URL encode (no padding)"""
         return base64.urlsafe_b64encode(data).decode("utf-8").rstrip("=")
 
     def base64url_decode(self, data: str) -> bytes:
-        """Base64URL 解码（补齐 padding）"""
+        """Base64URL decode (restoring padding)"""
         padding = 4 - len(data) % 4
         if padding != 4:
             data += "=" * padding
         return base64.urlsafe_b64decode(data)
 
 
-# 全局 WebAuthn 服务实例存储
+# Global store of WebAuthn service instances
 # Keyed by "rp_id:origin"; when rp_id/origin are derived from request headers
 # (see api/passkey.py) a hostile client could otherwise grow this dict
 # without bound, so it is capped as an LRU cache.
@@ -375,8 +376,8 @@ _webauthn_services: OrderedDict[str, WebAuthnService] = OrderedDict()
 
 def get_webauthn_service(rp_id: str, rp_name: str, origin: str) -> WebAuthnService:
     """
-    获取或创建 WebAuthnService 实例
-    使用缓存以保持 challenge 状态；缓存容量有限（LRU 淘汰）
+    Get or create a WebAuthnService instance
+    Cached to keep challenge state; the cache has limited capacity (LRU eviction)
     """
     key = f"{rp_id}:{origin}"
     if key in _webauthn_services:

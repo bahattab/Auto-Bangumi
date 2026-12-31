@@ -1,4 +1,4 @@
-"""ab-plugin 命令行：脚手架、校验、打包与 dev 链接。"""
+"""The ab-plugin command line: scaffold, validate, package and dev link."""
 
 import json
 import subprocess
@@ -66,7 +66,7 @@ def test_validate_broken_plugin_fails(tmp_path, capsys, problem):
     _break(plugin_dir, problem)
 
     assert main(["validate", str(plugin_dir)]) == 1
-    assert "错误" in capsys.readouterr().err
+    assert "error" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("tooling_dir", [".venv", "node_modules", ".mypy_cache"])
@@ -100,7 +100,7 @@ def test_pack_puts_contents_at_zip_root_and_is_reproducible(tmp_path):
 
     first = tmp_path / "out1" / "my-plugin-0.1.0.zip"
     with zipfile.ZipFile(first) as zf:
-        # 测试、工程文件与缓存不进包
+        # tests, project files and caches are not packaged
         assert zf.namelist() == [
             "README.md",
             "my_plugin/__init__.py",
@@ -129,7 +129,7 @@ def test_dev_links_plugin_and_enables_dev_mode(tmp_path, config_dir):
     plugin_dir = _new(tmp_path)
 
     assert main(["dev", str(plugin_dir), "--config-dir", str(config_dir)]) == 0
-    # 再次运行是幂等的
+    # running again is idempotent
     assert main(["dev", str(plugin_dir), "--config-dir", str(config_dir)]) == 0
 
     link = config_dir / "plugins" / "local" / "my-plugin"

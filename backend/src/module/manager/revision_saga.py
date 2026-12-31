@@ -1,8 +1,10 @@
-"""重命名事务：普通重命名的「同一目标只执行一次」与 V1 → V2 revision 替换 saga。
+"""Rename transactions: "execute once per target" for ordinary renames and the
+V1 → V2 revision replacement saga.
 
-每一步外部操作（下载器重命名、删除）都先校验、再持久化到 ``rename_operation``
-表，进程崩溃后下一轮可以从记录的状态继续推进。由 :class:`Renamer` 继承，
-命名策略与编排留在 ``renamer.py``。
+Every external operation (downloader rename, delete) is validated first, then
+persisted to the ``rename_operation`` table, so that after a process crash the next
+round can resume from the recorded state. Inherited by :class:`Renamer`; naming
+policy and orchestration stay in ``renamer.py``.
 """
 
 import asyncio
@@ -33,9 +35,10 @@ logger = logging.getLogger(__name__)
 
 _PENDING_RENAME_COOLDOWN = 300  # 5 minutes cooldown before retrying same rename
 
-# 处理完成标记：供外部脚本（filebot、hlink 等）过滤 AB 已重命名的任务 (#147)。
-# 语义 = 顶层媒体文件全部就位；字幕在同一轮循环里紧随其后重命名，深层
-# 嵌套文件（特典/花絮）设计上从不重命名——两者都不阻塞打标
+# Processing-done marker: lets external scripts (filebot, hlink etc.) filter tasks
+# that AB has renamed (#147). Meaning = all top-level media files are in place;
+# subtitles are renamed right after in the same loop round, and deeply nested files
+# (extras/bonus) are never renamed by design: neither blocks tagging
 _RENAMED_TAG = "ab:renamed"
 _replacement_locks: dict[tuple[str, str, str], asyncio.Lock] = {}
 
@@ -62,15 +65,16 @@ class RevisionOwner:
 
 
 class RevisionSaga:
-    """由 Renamer 继承；子类提供下载器门面 ``client``、冲突事件列表 ``events``
-    与本轮重命名记录 ``_moves``。"""
+    """Inherited by Renamer; the subclass provides the downloader facade ``client``,
+    the conflict event list ``events`` and this round's rename records ``_moves``."""
 
     client: DownloadClient
     events: list[SystemEvent]
     _moves: dict[str, list[tuple[str, str, FileKind]]]
 
     def _record_move(self, _hash: str, old: str, new: str, kind: FileKind) -> None:
-        """记录一次已生效的重命名，供本轮结束时发布 file.renamed / torrent.organized。"""
+        """Record an applied rename, for publishing file.renamed / torrent.organized
+        at the end of the round."""
         self._moves.setdefault(_hash, []).append((old, new, kind))
 
     @staticmethod
@@ -90,10 +94,12 @@ class RevisionSaga:
         return adjusted
 
     async def _mark_renamed(self, _hash: str, existing_tags: str | None) -> None:
-        """给处理完成的种子打 ``ab:renamed`` 标签；已带标签时不再调 API。
+        """Tag a fully processed torrent ``ab:renamed``; skip the API call if already
+        tagged.
 
-        打标失败绝不能影响重命名主流程（重命名已经成功、通知必须发出、
-        本轮其余种子必须继续处理）——吞掉异常，下一轮会自动补打。
+        A tagging failure must never affect the main rename flow (the rename already
+        succeeded, the notification must be sent, and the other torrents this round
+        must still be processed): swallow the exception; the next round re-tags.
         """
         if _RENAMED_TAG in (t.strip() for t in (existing_tags or "").split(",")):
             return
@@ -111,9 +117,11 @@ class RevisionSaga:
         episode_offset: int,
     ) -> MediaRenameReport:
         if prepared.source_path == prepared.target_path:
-            # 文件名已是目标名（重命名方式 none，或已符合命名规则）时不会走真正的
-            # 改名，这里是唯一能发下载完成通知的地方；操作记录随后置为 done，
-            # 之后各轮直接返回，通知只发一次（#1082）
+            # When the file name is already the target name (rename method none, or
+            # already matching the naming rules) no real rename happens, so this is
+            # the only place to send the download-complete notification; the
+            # operation record is then set to done, later rounds return directly, and
+            # the notification is sent only once (#1082)
             return MediaRenameReport(
                 result=RenameResult(RenameOutcome.ALREADY_APPLIED),
                 prepared=prepared,
@@ -841,8 +849,9 @@ class RevisionSaga:
     async def _source_reappeared(
         self, torrent_hash: str, prepared: PreparedMediaRename
     ) -> bool:
-        """已完成的重命名是否失效：删除任务后重新下载同一种子，原文件名会
-        再次出现而目标文件不存在（#1158）。"""
+        """Whether a completed rename is stale: after deleting the task and
+        downloading the same torrent again, the original file name reappears while
+        the target file does not exist (#1158)."""
         names = {
             str(item.get("name", "")).replace("\\", "/")
             for item in await self.client.get_torrent_files(torrent_hash)
@@ -862,8 +871,10 @@ class RevisionSaga:
         """Claim and execute one non-replacement rename exactly once at a time."""
 
         if prepared.source_path == prepared.target_path and not notify_unchanged:
-            # 选定策略未登记、本轮回退到 none：原名不是最终名，不建操作记录也不
-            # 通知；策略恢复后那一轮再建记录并通知（#1082）
+            # The selected strategy is not registered and this round fell back to
+            # none: the original name is not final, so create no operation record and
+            # send no notification; create them in the round after the strategy is
+            # restored (#1082)
             return MediaRenameReport(
                 result=RenameResult(RenameOutcome.ALREADY_APPLIED),
                 prepared=prepared,

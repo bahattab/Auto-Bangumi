@@ -1,8 +1,10 @@
-"""示例插件：自定义 RSS 站点。
+"""Example plugin: custom RSS site.
 
-- ``search_site``：搜索框多出站点 ``my-tracker``。``%s`` 被替换为关键词。
-- ``http.request``：宿主向该站点发 GET 请求（RSS、种子文件）时附带 Cookie，
-  用于需要登录的私有站。只改本站点的请求，其它请求原样放行。
+- ``search_site``: adds the site ``my-tracker`` to the search box. ``%s`` is
+  replaced with the keyword.
+- ``http.request``: attaches a cookie to the GET requests the host sends to this
+  site (RSS, torrent files), for private sites that require login. Only requests to
+  this site are changed; all others pass through unmodified.
 """
 
 from dataclasses import replace
@@ -18,11 +20,13 @@ from ab_sdk.search import SearchSite
 class Options(BaseModel):
     url: str = Field(
         "https://tracker.example.org/rss?search=%s",
-        title="搜索地址",
-        description="RSS 搜索地址，%s 代表关键词",
+        title="Search URL",
+        description="RSS search URL, %s stands for the keyword",
     )
-    parser: str = Field("tmdb", title="元数据源", pattern="^(mikan|tmdb)$")
-    cookie: str = secret_field(title="Cookie", description="私有站登录后的 Cookie")
+    parser: str = Field("tmdb", title="Metadata source", pattern="^(mikan|tmdb)$")
+    cookie: str = secret_field(
+        title="Cookie", description="Cookie of a logged-in private site session"
+    )
 
 
 class CustomRssSite(Plugin[Options]):
@@ -37,5 +41,5 @@ class CustomRssSite(Plugin[Options]):
         cfg = self.config
         host = urlparse(cfg.url.replace("%s", "x")).hostname
         if not cfg.cookie or urlparse(request.url).hostname != host:
-            return None  # None 表示不修改
+            return None  # None means no change
         return replace(request, headers={**request.headers, "Cookie": cfg.cookie})

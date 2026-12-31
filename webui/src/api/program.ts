@@ -2,7 +2,7 @@ import type { ApiSuccess } from '#/api';
 
 export const apiProgram = {
   /**
-   * 重启
+   * Restart
    */
   async restart() {
     const { data } = await axios.post<ApiSuccess>('api/v1/restart');
@@ -10,7 +10,7 @@ export const apiProgram = {
   },
 
   /**
-   * 启动
+   * Start
    */
   async start() {
     const { data } = await axios.post<ApiSuccess>('api/v1/start');
@@ -18,7 +18,7 @@ export const apiProgram = {
   },
 
   /**
-   * 停止
+   * Stop
    */
   async stop() {
     const { data } = await axios.post<ApiSuccess>('api/v1/stop');
@@ -26,7 +26,7 @@ export const apiProgram = {
   },
 
   /**
-   * 状态
+   * Status
    */
   async status() {
     const { data } = await axios.get<{ status: boolean; version: string }>(
@@ -38,7 +38,7 @@ export const apiProgram = {
   },
 
   /**
-   * 终止
+   * Shut down
    */
   async shutdown() {
     const { data } = await axios.post<ApiSuccess>('api/v1/shutdown');

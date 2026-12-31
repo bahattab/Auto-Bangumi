@@ -149,8 +149,10 @@ class TestSessionReuse:
         assert len(login_calls) == 1
 
     async def test_concurrent_auth_calls_share_one_login(self):
-        """并发的 auth()（重叠的 loop tick）必须单飞：只发一次 login POST，
-        否则失败时并发登录会叠加计入 qB 的 WebUI IP ban 阈值。"""
+        """Concurrent auth() calls (overlapping loop ticks) must be single-flight: only
+        one login POST, otherwise concurrent failed logins add up toward qB's WebUI IP
+        ban threshold.
+        """
         qb = QbDownloader("localhost:8080", "admin", "admin", ssl=False)
         login_calls: list = []
 
@@ -178,7 +180,7 @@ class TestSessionReuse:
 
 
 class _FakeRejectHTTP:
-    """登录永远被拒（错误密码）的 httpx2 替身。"""
+    """An httpx2 stand-in whose login is always rejected (wrong password)."""
 
     def __init__(self, login_calls: list):
         self._login_calls = login_calls
@@ -196,7 +198,9 @@ class _FakeRejectHTTP:
 
 
 class TestCredentialFailureLatch:
-    """凭据被拒后不得每个 tick 重试登录：约 5 次失败就会触发 qB 的 IP ban。"""
+    """After rejected credentials, do not retry login every tick: about 5 failures
+    trigger qB's IP ban.
+    """
 
     async def test_bad_credentials_do_not_relogin_every_block(self):
         login_calls: list = []
@@ -207,7 +211,7 @@ class TestCredentialFailureLatch:
                 "module.downloader.client.qb_downloader.httpx2.AsyncClient",
                 side_effect=lambda *a, **k: _FakeRejectHTTP(login_calls),
             ):
-                for _ in range(3):  # 三个先后到来的 loop tick
+                for _ in range(3):  # three loop ticks arriving one after another
                     with pytest.raises(ConnectionError):
                         async with DownloadClient():
                             pass
@@ -215,7 +219,9 @@ class TestCredentialFailureLatch:
         assert len(login_calls) == 1
 
     async def test_concurrent_bad_credential_auths_send_one_login(self):
-        """并发等待者不得在首个失败者确认"凭据被拒"后再各发一次 login POST。"""
+        """Concurrent waiters must not each send a login POST after the first failure
+        has confirmed "credentials rejected".
+        """
         login_calls: list = []
 
         class _SlowReject:
@@ -242,7 +248,9 @@ class TestCredentialFailureLatch:
         assert len(login_calls) == 1
 
     async def test_latch_cleared_on_explicit_clear(self):
-        """配置保存（reload_settings）后清除闩锁，允许重试一次登录。"""
+        """Saving the config (reload_settings) clears the latch, allowing one more login
+        attempt.
+        """
         from module.downloader.download_client import clear_credential_latch
 
         login_calls: list = []
@@ -266,8 +274,10 @@ class TestCredentialFailureLatch:
 
 class TestRetiredClientLifecycle:
     async def test_two_rapid_settings_changes_close_both_retired_clients(self):
-        """连续两次改设置（期间没有任何 enter）不得丢失第一个被撤下的
-        客户端——它的连接池必须在下次 enter 时被关闭，而不是泄漏到进程结束。"""
+        """Changing settings twice in a row (with no enter in between) must not lose the
+        first retired client — its connection pool must be closed on the next enter, not
+        leak until the process ends.
+        """
         fakes: list = []
 
         class _TrackedHTTP:
@@ -293,25 +303,27 @@ class TestRetiredClientLifecycle:
         ):
             _patch_qb_settings(mock_settings, host="host-a:8080")
             async with DownloadClient():
-                pass  # A 已认证，连接池已打开
+                pass  # A is authenticated, pool open
             _patch_qb_settings(mock_settings, host="host-b:8080")
-            DownloadClient()  # 撤下 A（未 enter）
+            DownloadClient()  # retires A (not entered)
             _patch_qb_settings(mock_settings, host="host-c:8080")
-            DownloadClient()  # 撤下 B——不得把 A 顶掉忘掉
+            DownloadClient()  # retires B -- must not displace and forget A
             async with DownloadClient():
                 pass
 
-        assert fakes[0].closed is True  # A 的连接池被关闭，未泄漏
+        assert fakes[0].closed is True  # A's pool is closed, not leaked
 
     async def test_cancelled_auth_releases_holder_bookkeeping(self):
-        """__aenter__ 的 auth() 被取消/抛异常时必须释放引用计数，否则被撤下
-        的客户端永远挂在 pending-close 上、连接池永不关闭。"""
+        """When auth() in __aenter__ is cancelled or raises, the refcount must be
+        released, or a retired client stays in pending-close forever and its pool never
+        closes.
+        """
         from module.downloader import download_client as dc
 
         class _HangingLogin:
             async def post(self, url, data=None):
                 if url.endswith("auth/login"):
-                    await asyncio.Event().wait()  # 永不返回，等着被取消
+                    await asyncio.Event().wait()  # blocks until cancelled
                 resp = MagicMock()
                 resp.status_code = 200
                 resp.text = "Ok."
@@ -332,7 +344,7 @@ class TestRetiredClientLifecycle:
                         pass
 
                 task = asyncio.create_task(enter_block())
-                await asyncio.sleep(0.01)  # 进入 auth() 等待
+                await asyncio.sleep(0.01)  # wait to enter auth()
                 task.cancel()
                 with pytest.raises(asyncio.CancelledError):
                     await task
@@ -340,8 +352,9 @@ class TestRetiredClientLifecycle:
         assert dc._active_holders == {}
 
     async def test_settings_change_does_not_close_client_mid_login(self):
-        """设置变更时，另一个块还在 __aenter__ 的 auth() 中途（尚未计入
-        引用计数）——不得把它正在登录的客户端关掉。"""
+        """Settings change while another block is still inside auth() in __aenter__ (not
+        yet refcounted) — the client it is logging in with must not be closed.
+        """
         events: list[str] = []
         login_started = asyncio.Event()
         release_login = asyncio.Event()
@@ -384,16 +397,16 @@ class TestRetiredClientLifecycle:
                 events.append("block1-out")
 
             task = asyncio.create_task(block1())
-            await login_started.wait()  # block1 正在 auth() 中途
+            await login_started.wait()  # block1 is in the middle of auth()
 
             _patch_qb_settings(mock_settings, host="host-b:8080")
-            async with DownloadClient():  # 撤下 A 并触发关闭决策
+            async with DownloadClient():  # retires A and triggers the close decision
                 pass
 
             release_login.set()
             await task
 
         assert "A-closed" in events
-        # A 只能在 block1 成功 enter 之后关闭（由 block1 的 __aexit__ 收尾），
-        # 不得在其登录中途被关。
+        # A may only close after block1 has entered (finalized by block1's __aexit__),
+        # never in the middle of its login.
         assert events.index("A-closed") > events.index("block1-in")

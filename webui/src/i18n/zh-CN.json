@@ -274,6 +274,13 @@
         "not_enabled": "未启用",
         "unsigned_blocked": "未签名插件需要开启「允许未签名插件」后才会加载。"
       }
+    },
+    "translator_set": {
+      "title": "自动翻译",
+      "enable": "翻译外部文本",
+      "base_url": "自建 LibreTranslate 服务器（可选）",
+      "api_key": "LibreTranslate API 密钥（可选）",
+      "hint": "标题、订阅名称、错误信息与插件文本会以界面语言（英语或阿拉伯语）显示，文件名与规则保持原文。界面为中文时不翻译。未填写自建服务器时，文本会发送给 Google 翻译，Google 无响应时发送给 MyMemory。"
     }
   },
   "downloader": {
@@ -660,7 +667,8 @@
     "empty": "暂无内容",
     "loading": "加载中…",
     "close": "关闭",
-    "remove": "移除"
+    "remove": "移除",
+    "language": "语言"
   },
   "theme": {
     "light": "浅色",
@@ -690,7 +698,9 @@
     "no_mismatch": "未检测到季度/集数不匹配",
     "review_dismissed": "检查提醒已忽略",
     "detect_failed": "检测偏移量失败",
-    "dismiss_failed": "忽略检查提醒失败"
+    "dismiss_failed": "忽略检查提醒失败",
+    "becomes": "变为",
+    "stays": "保持"
   },
   "search": {
     "subscribe": "订阅",
@@ -723,6 +733,15 @@
       "save_path_placeholder": "留空使用默认路径",
       "advanced": "高级设置",
       "subscribe": "确认订阅"
+    },
+    "tag": {
+      "sc": "简",
+      "tc": "繁",
+      "dual": "双语",
+      "ja": "日",
+      "embedded": "内嵌",
+      "external": "外挂",
+      "movie": "剧场版"
     }
   },
   "access": {

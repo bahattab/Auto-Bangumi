@@ -10,7 +10,7 @@ const config: StorybookConfig = {
   },
   viteFinal(config) {
     config.plugins?.push(Unocss());
-    // 故事用字符串 template 选项，需要完整版（含编译器）的 vue
+    // Stories use the string `template` option, which needs the full vue build (with compiler)
     const alias = config.resolve?.alias;
     if (Array.isArray(alias)) {
       config.resolve!.alias = alias.filter(

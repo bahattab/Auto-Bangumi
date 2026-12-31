@@ -1,19 +1,21 @@
-"""ChatGPT (Codex) 订阅适配器（device flow → codex responses 端点）。
+"""ChatGPT (Codex) subscription adapter (device flow -> codex responses endpoint).
 
-⚠️ 自担风险：ChatGPT 订阅凭据仅供官方 Codex 客户端使用，token 被限定到
-Codex client。第三方使用未获官方书面许可（灰色默许），originator 白名单
-是其执法手段，可能收紧。
+⚠️ Use at your own risk: ChatGPT subscription credentials are for the official Codex
+client only, and the token is scoped to the Codex client. Third-party use has no
+written permission from OpenAI (tolerated grey area); the originator allowlist is
+how it is enforced and may be tightened.
 
-⚠️ 待核实（研究标注中/低置信度）：device code 端点 URL、responses 端点的
-精确请求头大小写。发货前须对 openai/codex 源码复核；下方以结构化占位实现，
-便于单元测试与后续替换。
+⚠️ To be verified (marked medium/low confidence in research): the device code
+endpoint URL and the exact header casing of the responses endpoint. Review against
+the openai/codex source before shipping; what follows is a structured placeholder
+implementation that eases unit testing and later replacement.
 
-流程：
-1. device flow：POST auth.openai.com/oauth/device/code → user_code；
-   服务端轮询 oauth/token 换 access_token（JWT，含 chatgpt_account_id）。
-2. 刷新：refresh_token 换新 access_token（临期主动刷新）。
-3. 推理：POST chatgpt.com/backend-api/codex/responses（Responses API），
-   头带 Bearer + ChatGPT-Account-Id + originator=codex_cli_rs。
+Flow:
+1. Device flow: POST auth.openai.com/oauth/device/code -> user_code; the server
+   polls oauth/token for an access_token (a JWT with chatgpt_account_id).
+2. Refresh: exchange refresh_token for a new access_token (proactively, near expiry).
+3. Inference: POST chatgpt.com/backend-api/codex/responses (Responses API) with the
+   headers Bearer + ChatGPT-Account-Id + originator=codex_cli_rs.
 """
 
 import base64
@@ -30,8 +32,8 @@ from module.parser.analyser.providers.base import (
 )
 from module.parser.analyser.providers.schema import DEFAULT_PROMPT, EPISODE_JSON_SCHEMA
 
-CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"  # Codex CLI 公开应用
-# TODO(ship): 对 openai/codex 源码复核以下端点/头
+CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"  # Public Codex CLI application
+# TODO(ship): verify the endpoints/headers below against the openai/codex source
 DEVICE_CODE_URL = "https://auth.openai.com/oauth/device/code"
 TOKEN_URL = "https://auth.openai.com/oauth/token"
 RESPONSES_URL = "https://chatgpt.com/backend-api/codex/responses"
@@ -41,7 +43,10 @@ _ORIGINATOR = "codex_cli_rs"
 
 
 def _decode_account_id(access_token: str) -> str:
-    """从 JWT 的 chatgpt_account_id claim 取账号 id（best-effort，失败返回空）。"""
+    """Get the account id from the JWT chatgpt_account_id claim.
+
+    Best-effort: returns an empty string on failure.
+    """
     try:
         payload_b64 = access_token.split(".")[1]
         payload_b64 += "=" * (-len(payload_b64) % 4)
@@ -134,7 +139,7 @@ class CodexChatgptAdapter(LLMProviderAdapter):
             raise AuthExpiredError("refresh failed")
         data = resp.json()
         refreshed = self._tokens_from_response(data)
-        # 有些实现刷新响应不回 refresh_token，沿用旧的
+        # Some implementations omit refresh_token on refresh; keep the old one
         if not refreshed.refresh_token:
             refreshed = refreshed.model_copy(
                 update={"refresh_token": tokens.refresh_token}
@@ -182,7 +187,7 @@ class CodexChatgptAdapter(LLMProviderAdapter):
         return self._extract_json(resp.json())
 
     def _extract_json(self, data: dict) -> dict | None:
-        # Responses API：output[].content[].text 承载 JSON 字符串
+        # Responses API: output[].content[].text carries the JSON string
         try:
             for item in data.get("output", []):
                 for block in item.get("content", []):
@@ -194,5 +199,6 @@ class CodexChatgptAdapter(LLMProviderAdapter):
         return None
 
     async def list_models(self) -> list[str]:
-        # Codex 后端不暴露稳定的 /models；返回已知默认，交由用户自定义
+        # The Codex backend exposes no stable /models; return the known defaults and
+        # let the user customize
         return [DEFAULT_MODEL, "gpt-5.1"]

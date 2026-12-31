@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-// Soft Ink 空状态：左对齐的说明文字 + 一个下一步动作 —
-// 教用户界面怎么用，而不是居中图标块 + “暂无数据”。
+// Soft Ink empty state: left-aligned explanatory text + one next action —
+// teach the user how to use the UI, rather than a centered icon block + “No data”.
 const { description = '' } = defineProps<{
   title: string;
   description?: string;

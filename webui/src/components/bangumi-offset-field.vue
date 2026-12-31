@@ -2,9 +2,11 @@
 import AbField from './basic/ab-field.vue';
 
 /**
- * 单个数字 offset 行：标签 + 数字输入 + 可选的操作插槽（如“自动检测”按钮）。
- * ab-add-rss 用它承载 episode_offset + 检测按钮，ab-edit-rule 用它承载
- * season_offset / episode_offset 两个纯输入行。
+ * A single numeric offset row: label + number input + optional action slot (e.g. an
+ * “auto detect” button).
+ * ab-add-rss uses it for episode_offset + the detect button, ab-edit-rule uses it for
+ * the
+ * two plain input rows season_offset / episode_offset.
  */
 const props = defineProps<{
   label: string;
@@ -15,7 +17,8 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: number): void;
 }>();
 
-// v-model.number 代理：保持与原生 input[type=number] + .number 修饰符完全一致的解析行为
+// v-model.number proxy: parses exactly like a native input[type=number] with the
+// .number modifier
 const proxyValue = computed({
   get: () => props.modelValue,
   set: (value: number) => emit('update:modelValue', value),
@@ -32,7 +35,8 @@ const proxyValue = computed({
 </template>
 
 <style lang="scss" scoped>
-// 控件列与其它 AbField 行同宽（200px）；有操作按钮时输入框收窄让位
+// Control column is as wide as other AbField rows (200px); with an action button the
+// input narrows to make room
 .offset-controls {
   display: flex;
   align-items: center;
@@ -44,7 +48,8 @@ const proxyValue = computed({
   }
 }
 
-// 压过 AbField 给 .ab-input 的 200px 宽度下限，让输入框给按钮让位
+// Override the 200px min width AbField gives .ab-input, so the input makes room for the
+// button
 .offset-controls .ab-input.offset-input {
   flex: 1 1 0;
   min-width: 0;

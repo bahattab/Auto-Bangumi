@@ -242,7 +242,9 @@ class TestMovieFile:
     ],
 )
 def test_explicit_episode_marker_wins_over_bare_number(file_name, season, episode):
-    """#1156：标题里的其它数字不能当作集数，SxxExx 仍优先于“第N話”。"""
+    """#1156: other numbers in the title must not be taken as the episode; SxxExx still
+    beats “第N話”.
+    """
     ep = torrent_parser(file_name)
     assert ep is not None
     assert (ep.season, ep.episode) == (season, episode)

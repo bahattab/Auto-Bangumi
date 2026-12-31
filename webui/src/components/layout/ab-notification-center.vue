@@ -9,11 +9,12 @@ const { t } = useMyI18n();
 const router = useRouter();
 const store = useNotificationStore();
 const { messages, unreadCount, panelOpen } = storeToRefs(store);
-// 手机上面板放进底部抽屉：贴着铃铛的浮层在窄屏两侧都放不下
+// On phones the panel goes into a bottom sheet: a popover next to the bell doesn't fit
+// on either side of a narrow screen
 const { isMobile } = useBreakpointQuery();
 const [DefinePanelBody, PanelBody] = createReusableTemplate();
 
-// 点条目跳转的目标页面；未列出的 kind 不跳转
+// Target page for clicking an entry; kinds not listed don't navigate
 const KIND_ROUTES: Record<string, string> = {
   update_available: '/config',
   update_applied: '/config',
@@ -29,7 +30,7 @@ const KIND_ROUTES: Record<string, string> = {
 const confirmClear = ref(false);
 const bell = useTemplateRef<HTMLButtonElement>('bell');
 
-// 打开时拉取列表，关闭时复位确认态。
+// Fetch the list on open, reset the confirm state on close.
 function onShowChange(open: boolean) {
   if (open) {
     store.fetchMessages();
@@ -39,12 +40,13 @@ function onShowChange(open: boolean) {
   panelOpen.value = open;
 }
 
-// 跨断点时关闭面板：浮层与底部抽屉之间不交接焦点
+// Close the panel when crossing the breakpoint: focus is not handed over between
+// popover and bottom sheet
 watch(isMobile, () => {
   if (panelOpen.value) onShowChange(false);
 });
 
-// NPopover 不处理 Esc：关闭后把焦点还给铃铛
+// NPopover doesn't handle Esc: return focus to the bell after closing
 function closeByEsc() {
   onShowChange(false);
   bell.value?.focus();
@@ -189,8 +191,10 @@ function onClearClick() {
   </div>
 </template>
 
-<!-- 不加 scoped：面板由 NPopover 传送到 body，trigger 插槽也经 naive-ui 克隆渲染，
-     scoped 选择器不可靠。所有类名以 notification- 前缀隔离，避免全局冲突。 -->
+<!-- Not scoped: the panel is teleported to body by NPopover and the trigger slot is
+     also cloned by naive-ui,
+     so scoped selectors are unreliable. All class names are isolated with the
+     notification- prefix to avoid global clashes. -->
 <style lang="scss">
 .notification-center {
   position: relative;
@@ -198,7 +202,7 @@ function onClearClick() {
   align-items: center;
 }
 
-// 与 ab-status-bar 的 .status-bar-btn 保持一致
+// Keep consistent with .status-bar-btn in ab-status-bar
 .notification-bell {
   position: relative;
   cursor: pointer;
@@ -218,13 +222,13 @@ function onClearClick() {
   border-radius: var(--radius-sm);
   font-size: 18px;
 
-  // 与 ab-status-bar 保持一致：仅触屏放大命中区域，桌面保持紧凑。
+  // Matches ab-status-bar: enlarge the hit area on touch only; desktop stays compact.
   @include forTouch {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 
-  // 与 ab-icon-button ghost 一致：状态只靠底色与墨色表达
+  // Matches ab-icon-button ghost: state is expressed only by background and ink color
   &:hover {
     background: var(--color-surface-2);
     color: var(--color-text);
@@ -239,17 +243,19 @@ function onClearClick() {
 .notification-badge {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   pointer-events: none;
 }
 
-// 根元素同时带 .notification-sheet 与 .ab-bottom-sheet：比 ab-bottom-sheet 的
-// scoped 规则多一个类，不依赖样式表顺序。
+// The root element has both .notification-sheet and .ab-bottom-sheet: one class more
+// than the
+// scoped rules of ab-bottom-sheet, so it doesn't depend on stylesheet order.
 .notification-sheet.ab-bottom-sheet .ab-bottom-sheet__content {
   padding: 0;
 }
 
-// 抽屉内容区已可滚动，去掉列表自身的高度上限，避免嵌套滚动
+// The sheet content already scrolls; remove the list's own height limit to avoid nested
+// scrolling
 .notification-sheet .notification-list {
   max-height: none;
   overflow-y: visible;
@@ -297,7 +303,7 @@ function onClearClick() {
 }
 
 .notification-head-unread {
-  margin-left: 6px;
+  margin-inline-start: 6px;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
@@ -356,7 +362,8 @@ function onClearClick() {
   }
 }
 
-// 严重度 = 语义色方块标记（与 ab-tag/ab-status 一致），对齐标题首行中线
+// Severity = square semantic-color marker (same as ab-tag/ab-status), aligned to the
+// middle of the title's first line
 .notification-sev {
   flex-shrink: 0;
   width: 8px;

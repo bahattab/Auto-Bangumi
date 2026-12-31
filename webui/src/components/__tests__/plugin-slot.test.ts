@@ -27,7 +27,7 @@ vi.mock('@/hooks/usePluginHostDeps', () => ({
   }),
 }));
 
-// 记录 connectedCallback 触发时元素上已有的 host / context
+// Records the host / context already on the element when connectedCallback fires
 const seen: Array<{ host: unknown; context: unknown }> = [];
 
 let counter = 0;
@@ -100,7 +100,7 @@ describe('plugin-slot', () => {
     const alert = broken.findComponent(AbAlert);
     expect(alert.props('title')).toBe('plugin.load_failed');
     expect(alert.text()).toContain('broken');
-    // 其它挂载点不受影响
+    // Other mount points are unaffected
     expect(healthy.findComponent(AbAlert).exists()).toBe(false);
     expect(shadowText(healthy)).toContain('plugin content');
   });
@@ -140,7 +140,7 @@ describe('plugin-slot', () => {
     const ui = makeUi();
     const wrapper = mountSlot(ui);
     await flushPromises();
-    // 组件通过注入的 host 订阅事件
+    // The component subscribes to events through the injected host
     const el = wrapper.find('.plugin-slot__body').element.shadowRoot!
       .firstElementChild!.nextElementSibling as unknown as {
       host: { events: { on: (kind: string, cb: () => void) => void } };
@@ -166,7 +166,8 @@ describe('plugin-slot', () => {
     expect(wrapper.findComponent(AbSkeleton).exists()).toBe(false);
   });
 
-  // 浏览器缓存失败的模块，原地重新导入无法恢复，只能刷新页面
+  // The browser caches a failed module, so re-importing in place cannot recover; only a
+  // page reload can
   it('should show the reason and a next step, and reload the page on demand', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const reload = vi

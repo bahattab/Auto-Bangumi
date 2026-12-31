@@ -64,7 +64,8 @@ const builtNexusPhpUrl = computed(() => {
   });
 });
 
-// 预览里遮住 passkey（存储的 URL 不变——供应商列表本就显示完整 URL）
+// Mask the passkey in the preview (the stored URL is unchanged; the provider list shows
+// the full URL anyway)
 const previewNexusPhpUrl = computed(() =>
   builtNexusPhpUrl.value.replace(
     /(passkey=)([^&]+)/,
@@ -247,7 +248,8 @@ function validateUrl(url: string): boolean {
             >
               <Pencil :size="16" />
             </ab-icon-button>
-            <!-- 默认源不能删除：按钮隐藏但占位，各行编辑按钮保持同一列 -->
+            <!-- The default source can't be deleted: the button is hidden but keeps
+                 its space, so edit buttons stay in one column -->
             <ab-icon-button
               size="sm"
               class="provider-delete"

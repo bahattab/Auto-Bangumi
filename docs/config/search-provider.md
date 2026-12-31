@@ -1,47 +1,43 @@
-# 搜索源设置
+# Search Providers
 
-![search provider](/image/config/search-provider.png){width=700}{class=ab-shadow-card}
+![search provider](/image/en/config/search-provider.png){width=700}{class=ab-shadow-card}
 
-搜索源用于 WebUI 的种子搜索与订阅。内置源包括 `mikan`、`anibt`、`nyaa` 和 `dmhy`；默认源不能删除，但可以编辑 URL 模板。
+Search providers power WebUI torrent search and search-based subscription. Built-in providers are `mikan`, `anibt`, `nyaa` and `dmhy`; default providers cannot be deleted, but their URL templates can be edited.
 
-搜索源设置是即时保存项，添加、编辑或删除后会立即写入 `config/search_provider.json`，不需要点击底部 **保存并重启**。
+Search provider changes are saved immediately to `config/search_provider.json`; they do not use the bottom **Save & restart** button.
 
-## 添加自定义搜索源
+## Custom URL
 
-自定义 URL 模板必须包含 `%s`，AB 会把搜索关键词替换到这个位置。
+A custom URL template must contain `%s`, which is replaced with the search keywords.
 
 ```txt
 https://example.com/search?q=%s
 ```
 
-## PT 站点（NexusPHP）
+## PT Site (NexusPHP)
 
-![NexusPHP search provider](/image/config/search-provider-nexusphp.png){width=700}{class=ab-shadow-card}
+![NexusPHP search provider](/image/en/config/search-provider-nexusphp.png){width=700}{class=ab-shadow-card}
 
-PT 站点模式会根据站点地址、Passkey 和可选分类 ID 生成 `torrentrss.php` RSS 搜索模板。
+The NexusPHP mode generates a `torrentrss.php` RSS search template from a site URL, passkey and optional category IDs.
 
 ::: warning
-部分新版原生 NexusPHP 已停用 `search` 参数，可能对任意关键词都返回最新种子。添加前请先在站点上确认 RSS 搜索会按关键词过滤。
+Some newer native NexusPHP sites no longer honor the `search` parameter and may return latest torrents for any keyword. Verify that RSS search filters correctly on your site before adding it.
 :::
 
-## `search_provider.json` 配置选项
+## `search_provider.json`
 
-默认文件路径：`config/search_provider.json`
+Default path: `config/search_provider.json`
 
 ```json
 {
   "mikan": {
     "url": "https://mikanani.me/RSS/Search?searchstr=%s",
     "parser": "mikan"
-  },
-  "nyaa": {
-    "url": "https://nyaa.si/?page=rss&q=%s&c=0_0&f=0",
-    "parser": "tmdb"
   }
 }
 ```
 
-| 参数 | 说明 |
+| Key | Description |
 | --- | --- |
-| `url` | 搜索 URL 模板，必须包含 `%s` |
-| `parser` | 搜索结果使用的解析器。旧格式只有 URL 字符串时会自动补默认解析器 |
+| `url` | Search URL template. Must contain `%s` |
+| `parser` | Parser used for this provider. Legacy URL-only entries are normalized automatically |

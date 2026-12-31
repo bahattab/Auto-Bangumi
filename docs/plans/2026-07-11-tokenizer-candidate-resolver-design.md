@@ -1,41 +1,45 @@
-# Tokenizer Candidate/Resolver 与 ParsedRelease 迁移设计
+# Tokenizer Candidate/Resolver and ParsedRelease Migration Design
 
-日期：2026-07-11
-状态：已实施，A（解析架构）与 B（业务迁移）均已完成
+Date: 2026-07-11
+Status: implemented; both A (parsing architecture) and B (business migration) are complete
 
-## 背景
+## Background
 
-当前 tokenizer 已能解析普通剧集、半集、范围、合集、Movie、OVA/OAD、
-PV、NCOP/NCED 及无集数标题，并通过现有回归和跨来源资源名矩阵。
-但 `parser.py` 仍采用“规则匹配后立即 mask，再按执行顺序修改 State”的方式。
-低优先级规则一旦消费 span，后续规则无法恢复原文；不同字段的冲突策略也不一致。
+The current tokenizer can already parse regular episodes, half episodes, ranges, collections, Movie, OVA/OAD,
+PV, NCOP/NCED and titles without an episode number, and passes the existing regressions and the cross-source
+release name matrix. However, `parser.py` still works by "masking immediately after a rule matches, then
+modifying State in execution order". Once a low-priority rule consumes a span, later rules cannot recover the
+original text, and the conflict strategy differs between fields.
 
-另一方面，业务主链路仍通过兼容层把 `ParsedRelease` 压缩成旧 `Episode`。
-范围、批量、PV、半集等信息因此被拒绝或丢失。解析能力和业务能力需要分层，
-不能继续用 `None` 同时表示“无法解析”和“业务暂不处理”。
+In addition, the main business flow still compresses `ParsedRelease` into the old `Episode` through a
+compatibility layer. Information such as ranges, batches, PV and half episodes is therefore rejected or lost.
+Parsing capability and business capability need to be layered; `None` must not keep meaning both
+"cannot parse" and "business does not handle this yet".
 
-## 目标
+## Goals
 
-1. 规则只负责产生不可变候选，不直接修改最终状态或消费文本。
-2. Resolver 统一处理优先级、重叠、冲突、接受和拒绝原因。
-3. 标题只从 Resolver 明确标记为 `Decision.excluded_spans` 的范围之外重建；
-   SHADOWED metadata 可排除自身 marker，但不会排除依赖其获胜才成立的标题范围。
-4. 默认 API 保持轻量，同时提供可选 `ParseTrace` 用于诊断。
-5. `TitleParser`、RSS 偏好去重和 OffsetScanner 直接消费 `ParsedRelease`。
-6. 保留 `raw_parser() -> Episode | None` 兼容接口，避免一次性迁移全部调用方。
-7. 将手工语料矩阵持久化，并增加冲突、不变量和鲁棒性测试。
+1. Rules only produce immutable candidates; they do not modify the final state or consume text directly.
+2. The Resolver handles priority, overlap, conflicts, and the reasons for acceptance and rejection uniformly.
+3. Titles are rebuilt only from outside the ranges that the Resolver explicitly marks as
+   `Decision.excluded_spans`; SHADOWED metadata may exclude its own marker, but does not exclude a title range
+   that only holds if that metadata wins.
+4. The default API stays lightweight and also offers an optional `ParseTrace` for diagnostics.
+5. `TitleParser`, RSS preference deduplication and OffsetScanner consume `ParsedRelease` directly.
+6. Keep the `raw_parser() -> Episode | None` compatibility interface to avoid migrating all callers at once.
+7. Persist the hand-built corpus matrix and add conflict, invariant and robustness tests.
 
-## 非目标
+## Non-goals
 
-- 本轮不新增数据库表来持久化 PV、OP/ED 或 Batch。
-- 本轮不让下载器自动下载所有可解析资源；由明确策略判断是否可消费。
-- 不引入外部 anime parser 或 parser-combinator 依赖。
-- 不以性能优化为目标；71 条 golden corpus 本机基准约为 150 微秒/标题，开启
-  完整 trace 约为 164 微秒/标题（约 9% 额外开销）。
+- No new database tables in this round to persist PV, OP/ED or Batch.
+- The downloader does not automatically download every parsable release in this round; an explicit policy
+  decides whether it is consumable.
+- No external anime parser or parser-combinator dependency.
+- Performance optimization is not a goal; the local baseline on the 71-title golden corpus is about 150 µs per
+  title, and about 164 µs per title with full trace enabled (about 9% extra overhead).
 
-## A：Candidate → Resolver → Trace
+## A: Candidate → Resolver → Trace
 
-解析流程改为：
+The parsing flow changes to:
 
 ```text
 normalize
@@ -46,11 +50,11 @@ normalize
   → ParsedRelease + optional ParseTrace
 ```
 
-当前数据流：
+Current data flow:
 
 ```mermaid
 flowchart LR
-    Raw[资源名称] --> Normalize[normalize + segment scan]
+    Raw[Release name] --> Normalize[normalize + segment scan]
     Normalize --> Rules[group / structural / media / technical collectors]
     Rules --> Observations[Observation + atomic Candidate]
     Observations --> Resolver[stable Resolver]
@@ -66,7 +70,7 @@ flowchart LR
     Parsed --> Legacy[legacy adapter: Episode | None]
 ```
 
-核心类型：
+Core types:
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -104,101 +108,106 @@ class ParseTrace:
     warnings: tuple[ResolutionWarning, ...]
 ```
 
-Resolver 使用稳定排序：priority → specificity → segment/span → rule id → candidate id。
-单值字段只接受一个主候选；codec/audio 等多值字段接受所有不冲突候选；原子
-Claims 保证 `S02E05`、`OVA01`、range 不会被拆成互相矛盾的半份结果。重叠候选
-记录 `SHADOWED / REJECTED_AS_TITLE / REJECTED_CONFLICT` 原因；相同优先级但
-不同值时产生 warning，不静默覆盖。
+The Resolver uses a stable order: priority → specificity → segment/span → rule id → candidate id.
+A single-valued field accepts only one primary candidate; multi-valued fields such as codec/audio accept all
+non-conflicting candidates; atomic Claims guarantee that `S02E05`, `OVA01` and ranges are not split into two
+contradictory halves. Overlapping candidates record `SHADOWED / REJECTED_AS_TITLE / REJECTED_CONFLICT` reasons;
+equal priority with different values produces a warning instead of a silent overwrite.
 
-实际模块边界：
+Actual module boundaries:
 
-- `candidate.py`：Span、Observation、原子 Claims、Candidate 与 Decision。
-- `resolver.py`：稳定排序、字段冲突、显式 block、重叠 span、warning 与最终 Claims。
-- `trace.py`：ParseTrace、TraceSegment 与可选的 ParseOutcome。
-- `parser.py`：括号扫描、group/structural/media/technical 候选收集、标题重建与编排。
-- `result.py`：稳定的 ParsedRelease、MediaType 与 ReleaseKind 公共领域模型。
-- `release_policy.py`：持久化、偏好去重和 Offset 的业务准入策略。
+- `candidate.py`: Span, Observation, atomic Claims, Candidate and Decision.
+- `resolver.py`: stable ordering, field conflicts, explicit block, overlapping spans, warnings and final Claims.
+- `trace.py`: ParseTrace, TraceSegment and the optional ParseOutcome.
+- `parser.py`: bracket scanning, group/structural/media/technical candidate collection, title reconstruction
+  and orchestration.
+- `result.py`: the stable public domain models ParsedRelease, MediaType and ReleaseKind.
+- `release_policy.py`: business admission policy for persistence, preference deduplication and Offset.
 
-规则收集目前仍集中在 `parser.py`，这是刻意保留的后续模块化优化点；冲突解析和
-业务策略已经从该文件中分离，不再依赖规则执行顺序修改 `_State`。
+Rule collection is still concentrated in `parser.py`; this is a deliberately kept point for later modular
+refinement. Conflict resolution and business policy are already separated from that file and no longer depend on
+rule execution order to modify `_State`.
 
-## B：业务链路迁移
+## B: Business flow migration
 
-确定性解析路径直接返回并消费 `ParsedRelease`。LLM 结果先归一化成同一模型，
-随后统一投影到 `Bangumi` 或 `Movie`，消除“确定性 Movie 进 Movie 表、LLM Movie
-却进 Bangumi 表”的差异。
+The deterministic parsing path returns and consumes `ParsedRelease` directly. LLM results are first normalized
+into the same model and then projected uniformly onto `Bangumi` or `Movie`, which removes the discrepancy of
+"a deterministic Movie goes into the Movie table while an LLM Movie goes into the Bangumi table".
 
-业务策略和解析成功分离：
+Business policy is separated from parse success:
 
-| 资源 | 解析 | TitleParser 投影 | RSS 集数去重 | Offset |
+| Release | Parse | TitleParser projection | RSS episode dedup | Offset |
 |---|---|---|---|---|
-| 普通整数集 | 接受 | Bangumi | 参与 | 参与 |
-| 半集 | 接受 | Bangumi | 使用数值键参与 | 不参与季度偏移 |
-| Movie | 接受 | Movie | 不参与剧集去重 | 不参与 |
-| OVA/OAD/SP | 接受 | Bangumi special | 使用类型+序号键 | 不参与 |
-| Range/Batch/Collection | 接受 | 由策略决定，默认不自动新增 | 不参与单集去重 | 不参与 |
-| PV/OP/ED | 接受 | 默认不持久化 | 不参与 | 不参与 |
-| 纯标题 | 接受 | 默认不自动新增 | 不参与 | 不参与 |
+| Regular integer episode | accept | Bangumi | participates | participates |
+| Half episode | accept | Bangumi | participates with numeric key | no season offset |
+| Movie | accept | Movie | no episode dedup | no |
+| OVA/OAD/SP | accept | Bangumi special | uses type+number key | no |
+| Range/Batch/Collection | accept | decided by policy, not auto-added by default | no single-episode dedup | no |
+| PV/OP/ED | accept | not persisted by default | no | no |
+| Title only | accept | not auto-added by default | no | no |
 
-迁移调用点：
+Migrated call sites:
 
-- `TitleParser.raw_parser()`：确定性路径直接调用 `parse_release_title()`。
-- RSS preference dedup：键改为
-  `(bangumi_id, media_type, normalized_season, episode)`，并以
-  `(preference_score, revision)` 排序；缺少安全单集身份时跳过去重。
-- OffsetScanner：仅消费 `MediaType.EPISODE`、`ReleaseKind.SINGLE` 和正整数集数。
-- `raw_parser()`：继续作为未迁移调用方的兼容适配器。
+- `TitleParser.raw_parser()`: the deterministic path calls `parse_release_title()` directly.
+- RSS preference dedup: the key becomes
+  `(bangumi_id, media_type, normalized_season, episode)`, sorted by `(preference_score, revision)`;
+  dedup is skipped when there is no safe single-episode identity.
+- OffsetScanner: consumes only `MediaType.EPISODE`, `ReleaseKind.SINGLE` and positive integer episode numbers.
+- `raw_parser()`: remains a compatibility adapter for callers that have not been migrated.
 
-## 测试策略
+## Testing strategy
 
-1. `release_title_golden.json` 持久化 71 个跨 Mikan、DMHY、Nyaa、Emby、Plex 的资源名。
-2. Golden 测试对核心字段做精确快照，不再只断言标题包含某个片段。
-3. 冲突测试覆盖 group/metadata、Movie 保留字、年份标题、多集数候选和重叠 span。
-4. Metamorphic 测试验证：
-   - 技术标签增删或重排不改变标题、季、集；
-   - 等价括号布局不改变语义；
-   - 添加 group 不改变媒体类型；
-   - 所有 excluded span 均合法且可归因；exclusive winners 不互相重叠，
-     `OverlapPolicy.SHARED` overlay 是明确例外。
-5. 无新依赖的确定性性质矩阵：448 个固定随机种子/变形场景覆盖 Unicode、括号、
-   技术标签和未知标签，保证确定性与不抛异常。
-6. 下游测试验证 range/PV 不进入单集去重，OVA 不污染 Offset，Movie 的 LLM/确定性投影一致。
+1. `release_title_golden.json` persists 71 release names spanning Mikan, DMHY, Nyaa, Emby and Plex.
+2. Golden tests snapshot the core fields exactly, instead of only asserting that the title contains a fragment.
+3. Conflict tests cover group/metadata, Movie reserved words, year titles, multiple episode number candidates
+   and overlapping spans.
+4. Metamorphic tests verify that:
+   - adding, removing or reordering technical tags does not change title, season or episode;
+   - equivalent bracket layouts do not change the meaning;
+   - adding a group does not change the media type;
+   - every excluded span is valid and attributable; exclusive winners do not overlap each other, and the
+     `OverlapPolicy.SHARED` overlay is an explicit exception.
+5. Deterministic property matrix without new dependencies: 448 fixed random seed/mutation scenarios covering
+   Unicode, brackets, technical tags and unknown tags, guaranteeing determinism and no exceptions.
+6. Downstream tests verify that range/PV do not enter single-episode dedup, OVA does not pollute Offset, and the
+   LLM and deterministic projections of Movie agree.
 
-## 性能基准
+## Performance baseline
 
-Tokenizer benchmark 是纯标准库 CLI，不引入 `pytest-benchmark`，也不在普通测试或
-CI 中设置机器相关的速度阈值：
+The tokenizer benchmark is a pure standard library CLI. It does not introduce `pytest-benchmark`, and no
+machine-dependent speed threshold is set in regular tests or CI:
 
 ```bash
 cd backend
 
-# 71 条真实语料；分别测 plain、Trace 和 Trace 开销
+# 71 real-world titles; measures plain, Trace and Trace overhead
 uv run python scripts/benchmark_tokenizer.py
 
-# 加入固定 stress 语料，并保存可复算的原始样本
+# add the fixed stress corpus and save raw samples for recomputation
 uv run python scripts/benchmark_tokenizer.py \
   --suite all --format json --output tokenizer-benchmark.json
 
-# 只检查 benchmark 流程，不作为有效性能数据
+# only checks the benchmark flow; not valid performance data
 uv run python scripts/benchmark_tokenizer.py \
   --suite all --warmup-rounds 1 --samples 1 --loops 1
 ```
 
-默认先 warm up 20 轮，再为每个分组自动校准 loops，使每个 sample 至少持续 250ms，
-最后采集 7 个 sample。主指标是每个资源名的 median，辅助报告 p95、MAD、吞吐量和
-完整 `sample_elapsed_ns`。真实语料划分为 episode、cardinality、media、ambiguous、
-technical；stress 套件单独观察 1/4/16/64 个技术标签以及冲突 marker，避免合成输入
-污染真实语料总分。
+By default it warms up for 20 rounds, then calibrates the loops for each group so that every sample lasts at
+least 250 ms, and finally collects 7 samples. The primary metric is the median per release name, with p95, MAD,
+throughput and the full `sample_elapsed_ns` as supporting figures. The real corpus is divided into episode,
+cardinality, media, ambiguous and technical; the stress suite separately observes 1/4/16/64 technical tags and
+conflicting markers, so synthetic input does not pollute the real corpus totals.
 
-比较两次结果时至少要核对 Python、平台、commit、worktree dirty 状态和 corpus
-SHA-256。Plain 与 Trace 的结果一致性在计时区外验证；语料加载、GC collect、报告
-序列化和输出均不计入样本时间。
+When comparing two results, check at least Python, platform, commit, worktree dirty state and the corpus
+SHA-256. Consistency between Plain and Trace results is verified outside the timed region; corpus loading, GC
+collect, report serialization and output are not counted in sample time.
 
-## 迁移与回滚
+## Migration and rollback
 
-先以现有 parser 结果作为 characterization 基线，实现 Candidate/Resolver 后跑全量
-golden 对比。B 阶段保留 legacy adapter，任何未迁移消费者都可回退旧接口。
-新业务策略通过小函数集中表达，不把策略重新写进解析器。
+The existing parser results serve first as the characterization baseline; after implementing
+Candidate/Resolver, a full golden comparison is run. Phase B keeps the legacy adapter, so any consumer that has
+not been migrated can fall back to the old interface. New business policy is expressed centrally through small
+functions and is not written back into the parser.
 
-验收标准：全量 pytest、Ruff、Mypy 通过；golden corpus 无未解释差异；
-ParseTrace 对每个被消费 span 都能指出 rule 和接受原因。
+Acceptance criteria: full pytest, Ruff and Mypy pass; the golden corpus has no unexplained differences;
+ParseTrace can name the rule and the acceptance reason for every consumed span.

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-// Soft Ink 标签：细线框 + 语义色方块标记，文字始终为墨色 —
-// 颜色不承载文字（拒绝粉彩胶囊）。不截断 CJK 标题。
+// Soft Ink tag: hairline border + square semantic-color marker, text always in ink —
+// color never carries text (no pastel pills). CJK titles are not truncated.
 const {
   type = 'neutral',
   title = '',
@@ -53,7 +53,7 @@ defineEmits<{ close: [] }>();
     border-color var(--transition-fast),
     color var(--transition-fast);
 
-  // 语义色方块标记
+  // Square semantic-color marker
   &::before {
     content: '';
     width: 7px;

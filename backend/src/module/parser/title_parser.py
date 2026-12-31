@@ -36,12 +36,14 @@ from module.plugin import host as plugin_host
 logger = logging.getLogger(__name__)
 
 
-# 保留 fire-and-forget 任务（通知、延迟关闭旧 client）的强引用，防止其在运行完成前被 GC。
+# Strong refs to fire-and-forget tasks (notify, delayed close of old client) so they
+# aren't GC'd before finishing.
 _notify_tasks: set[asyncio.Task] = set()
 
 
 def _notify_auth_failure(provider_id: str, message: str) -> None:
-    """凭据失效时向通知中心投递事件（fire-and-forget，不阻塞解析路径）。"""
+    """Post an event to the notification center when credentials expire
+    (fire-and-forget, doesn't block parsing)."""
     from module.notification import LLMAuthFailureEvent, NotificationManager
 
     try:
@@ -56,7 +58,7 @@ def _notify_auth_failure(provider_id: str, message: str) -> None:
 
 # Lazy singleton: building an LLMParser (and its underlying SDK client) is not
 # free, so keep one around and only rebuild it when the relevant settings change.
-# mode 不影响客户端构建（调用时读取），不参与缓存键。
+# mode doesn't affect client construction (read at call time): not in the cache key.
 _llm_parser: LLMParser | None = None
 _llm_parser_kwargs: dict | None = None
 _llm_cache: dict[tuple, tuple[float, Episode | None]] = {}
@@ -69,7 +71,7 @@ _llm_semaphore_limit: int | None = None
 def _get_llm_parser(kwargs: dict) -> LLMParser:
     global _llm_parser, _llm_parser_kwargs
     if _llm_parser is None or _llm_parser_kwargs != kwargs:
-        # auth_gen 只参与"是否重建"的比较，不是构造参数
+        # auth_gen only feeds the "rebuild?" comparison; it isn't a constructor argument
         ctor_kwargs = {k: v for k, v in kwargs.items() if k != "auth_gen"}
         _llm_parser = LLMParser(**ctor_kwargs)
         _llm_parser_kwargs = kwargs
@@ -77,8 +79,8 @@ def _get_llm_parser(kwargs: dict) -> LLMParser:
 
 
 def reset_cache() -> None:
-    """清空 LLM 解析器单例。配置重载后必须调用，否则会继续使用旧配置
-    （如 provider/base_url/api_key）构建的客户端。"""
+    """Clear the LLM parser singleton. Must be called after a config reload, or the
+    client built from the old config (provider/base_url/api_key etc.) stays in use."""
     global _llm_parser, _llm_parser_kwargs
     global _llm_cache, _llm_failure_count, _llm_breaker_until
     global _llm_semaphore, _llm_semaphore_limit
@@ -96,9 +98,10 @@ def reset_cache() -> None:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return
-        # 不能立刻关：进行中的 _llm_parse 还握着这个共享 client，立即
-        # aclose 会让它们全部报错、把 None 写进缓存并误触熔断。in-flight
-        # 调用被 wait_for(timeout) 兜底，等一个超时周期后再关必然安全。
+        # Can't close now: in-flight _llm_parse calls still hold the shared client, and
+        # an immediate aclose would make them all fail, cache None and trip the breaker.
+        # In-flight
+        # calls are bounded by wait_for(timeout), so closing after one timeout is safe.
         grace = float((old_kwargs or {}).get("timeout") or 30) + 5.0
 
         async def _close_after_grace() -> None:
@@ -115,8 +118,9 @@ def _llm_config() -> LLM:
 
 
 async def _llm_parse(raw: str) -> Episode | None:
-    """用 LLM 解析标题，返回 Episode；任何失败（API 错误、拒答、
-    输出不可用）都返回 None，由调用方决定是否回退。"""
+    """Parse a title with the LLM, returning Episode; None on any failure (API error,
+    refusal,
+    unusable output), and the caller decides whether to fall back."""
     global _llm_failure_count, _llm_breaker_until
     conf = _llm_config()
     now = time.monotonic()
@@ -130,7 +134,8 @@ async def _llm_parse(raw: str) -> Episode | None:
         "model": model,
         "base_url": base_url,
         "timeout": conf.timeout,
-        # 换号/断开时 bump → 单例重建；静默刷新不 bump（token 不进键）。
+        # Bumped on account switch/disconnect → singleton rebuilt; silent refresh
+        # doesn't bump (tokens aren't in the key).
         "auth_gen": auth_generation(conf.provider),
     }
     cache_key = (tuple(sorted(parser_kwargs.items())), raw)
@@ -145,8 +150,9 @@ async def _llm_parse(raw: str) -> Episode | None:
         try:
             llm = _get_llm_parser(parser_kwargs)
         except ValueError as e:
-            # 未知 provider id（如配置里手改出拼写错误）：明确指出并熔断，
-            # 避免每个标题都刷一行含糊的失败日志。
+            # Unknown provider id (e.g. a typo hand-edited into config): report it
+            # clearly and trip the breaker, to avoid a vague failure log line for every
+            # title.
             logger.error(
                 "Unknown LLM provider '%s' (%s); check settings.llm.provider",
                 conf.provider,
@@ -170,7 +176,8 @@ async def _llm_parse(raw: str) -> Episode | None:
         _cache_llm_result(cache_key, episode, conf.cache_ttl)
         return episode
     except AuthExpiredError as e:
-        # 刷新已失败，重试没有意义：跳过失败阈值直接熔断，等用户重连。
+        # Refresh already failed, retrying is pointless: skip the failure threshold,
+        # trip the breaker and wait for the user to reconnect.
         logger.error(
             "LLM credentials for '%s' expired and refresh failed: %s",
             conf.provider,
@@ -333,7 +340,8 @@ def _merge_llm_release(
 
 
 async def _apply_title_hooks(release: ParsedRelease) -> ParsedRelease:
-    """``title.parsed``：插件在准入判定前修正解析结果（字幕组别名、季数等）。"""
+    """``title.parsed``: plugins correct the result before the admission check (group
+    aliases, season etc.)."""
     runner = plugin_host.hook_runner(points.TITLE_PARSED)
     if runner is None:
         return release
@@ -471,10 +479,12 @@ class TitleParser:
                     and deterministic.media_type is MediaType.UNKNOWN
                     and persistence_target(deterministic) is not None
                 ):
-                    # 字幕组未标记特别篇/剧场版等字样的无集数单发资源（#1092）：
-                    # 旧版投影契约会整条拒绝，导致订阅静默漏抓。与 Preview 的
-                    # 准入策略对齐，按 eps_collect 整理集接纳；带集数的旧版
-                    # 拒绝（如小数集）不受影响。
+                    # Single release with no episode number and no special/movie marker
+                    # from the group (#1092): the old projection contract rejected it
+                    # entirely, so subscriptions silently missed it. Aligned with
+                    # Preview's admission policy: accept it as an eps_collect
+                    # collection; old rejections of releases with episode numbers (e.g.
+                    # decimal episodes) are unaffected.
                     projected = deterministic
                 deterministic = projected
             if (
@@ -489,8 +499,9 @@ class TitleParser:
                 return None
             release: ParsedRelease | None = None
 
-            # primary 模式保留 LLM 标题语义，但确定性结构提示仍参与合并，
-            # 避免关键词误判并确保 range/PV 等准入策略无法被绕过。
+            # primary mode keeps the LLM's title semantics, but deterministic structure
+            # hints still merge in, avoiding keyword misjudgment and ensuring range/PV
+            # admission policies cannot be bypassed.
             if llm_conf.enable and llm_conf.mode == "primary":
                 episode = await _llm_parse(raw)
                 if episode is not None:
@@ -499,8 +510,9 @@ class TitleParser:
             if release is None:
                 release = deterministic
 
-            # fallback 只处理“解析失败/只有弱标题”的输入。明确识别出的
-            # PV、range、batch、collection 直接遵守业务拒绝策略。
+            # fallback only handles "parse failed / only a weak title" input. Explicitly
+            # recognized PV, range, batch, collection follow the business rejection
+            # policy.
             should_fallback = deterministic is None or is_weak_title_only(deterministic)
             if llm_conf.enable and llm_conf.mode == "fallback" and should_fallback:
                 episode = await _llm_parse(raw)

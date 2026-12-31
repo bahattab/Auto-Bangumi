@@ -38,7 +38,8 @@ class PluginInfo(BaseModel):
     error: str | None
     config_schema: dict[str, Any] | None
     options: dict[str, Any]
-    # 该插件当前登记的 Provider id（按扩展点，只含非空项）；未启用时为空
+    # Provider ids currently registered by this plugin (per extension point, non-empty
+    # ones only); empty when not enabled
     providers: dict[str, list[str]]
 
 
@@ -57,7 +58,7 @@ class PluginsSettingsUpdate(BaseModel):
 
 
 class CatalogEntry(BaseModel):
-    """签名目录里的一个插件，以及本机已安装的版本。"""
+    """A plugin in the signed catalog, plus the locally installed version."""
 
     id: str
     name: str = ""
@@ -65,20 +66,21 @@ class CatalogEntry(BaseModel):
     kind: str = "plugin"
     extension_points: list[str] = []
     description: str = ""
-    # 插件依赖的 ab_sdk 版本范围（清单中的 sdk）
+    # ab_sdk version range the plugin depends on (sdk in the manifest)
     sdk: str = ""
     min_ab_version: str = "0.0.0"
     authors: list[str] = []
     permissions: list[str] = []
     has_web: bool = False
-    # 源码位置：作者仓库与固定的 commit（插件市场的索引条目）
+    # Source location: author repository and pinned commit (plugin market index entry)
     repo: str = ""
     commit: str = ""
-    # 插件在仓库中的子目录，"." 为仓库根
+    # Subdirectory of the plugin in the repository, "." for the repository root
     path: str = "."
     readme: str = ""
     installed_version: str | None
-    # 目录版本比已安装版本新（PEP 440 顺序）；目录回退时为 False
+    # Catalog version is newer than installed (PEP 440 order); False on catalog
+    # rollback
     update_available: bool = False
 
 
@@ -86,12 +88,12 @@ class PluginUiSlot(BaseModel):
     plugin_id: str
     slot: UiSlot
     element: str
-    # 相对插件根目录，经 GET /plugins/<plugin_id>/<entry> 获取
+    # Relative to the plugin root, fetched via GET /plugins/<plugin_id>/<entry>
     entry: str
     title: dict[str, str]
 
 
-# 设置页关心的、由插件提供 Provider 的扩展点
+# Extension points the settings page cares about, where plugins supply Providers
 _PROVIDER_POINTS = (
     points.DOWNLOADER,
     points.NOTIFIER,
@@ -100,7 +102,8 @@ _PROVIDER_POINTS = (
     points.RENAME_STRATEGY,
 )
 
-# 模块脚本要求 JavaScript MIME 类型；mimetypes 的结果依赖系统配置，这里固定
+# Module scripts require a JavaScript MIME type; mimetypes results depend on system
+# configuration, so fix it here
 _MEDIA_TYPES = {
     ".js": "text/javascript",
     ".mjs": "text/javascript",
@@ -127,20 +130,21 @@ def _overview(ctx: AppContext) -> PluginsOverview:
 
 
 async def _save_and_apply(ctx: AppContext) -> None:
-    # 与 /config/update 相同：落盘后走 reload_settings 统一重新应用
+    # Same as /config/update: after saving, reapply everything via reload_settings
     await asyncio.to_thread(settings.save)
     await ctx.reload_settings()
 
 
 @router.get("", response_model=PluginsOverview)
 async def list_plugins(ctx: AppContext = Depends(get_context)):
-    """已发现的插件、运行状态、配置表单 schema 与（掩码后的）当前配置。"""
+    """Discovered plugins, runtime status, config form schema and current (masked)
+    config."""
     return _overview(ctx)
 
 
 @router.get("/catalog", response_model=list[CatalogEntry])
 async def get_catalog():
-    """签名目录（GitHub release ``plugins``）里可安装的插件。"""
+    """Plugins installable from the signed catalog (GitHub release ``plugins``)."""
     try:
         entries = await PluginInstaller(app_version=VERSION).fetch_catalog()
     except Exception as e:
@@ -171,7 +175,8 @@ def _newer(version: str, than: str) -> bool:
 
 @router.get("/ui", response_model=list[PluginUiSlot])
 async def list_plugin_ui(ctx: AppContext = Depends(get_context)):
-    """已启用插件声明的前端挂载点（清单中的 ``[[plugin.ui]]``）。"""
+    """Frontend mount points declared by enabled plugins (``[[plugin.ui]]`` in the
+    manifest)."""
     return [
         PluginUiSlot(plugin_id=plugin_id, **ui.model_dump())
         for plugin_id, ui in ctx.plugins.ui_slots()
@@ -182,21 +187,24 @@ async def list_plugin_ui(ctx: AppContext = Depends(get_context)):
 async def plugin_web_file(
     plugin_id: str, path: str, ctx: AppContext = Depends(get_context)
 ):
-    """已启用插件 ``web/`` 目录下的静态文件（前端组件的 ES module 等）。
+    """Static files under an enabled plugin's ``web/`` directory (ES modules of
+    frontend components etc.).
 
-    与其它 API 一样需要登录；浏览器的 ``<script type="module">`` / ``import()``
-    是同源请求，会带上会话 cookie。
+    Login is required as with other APIs; the browser's ``<script type="module">`` /
+    ``import()`` are same-origin requests and carry the session cookie.
     """
     web_dir = ctx.plugins.web_dir(plugin_id)
     if web_dir is not None:
         root = web_dir.resolve()
         target = (root / path).resolve()
-        # resolve() 之后再比较，``..`` 与指向目录外的符号链接都会被拒绝
+        # Compare after resolve(): ``..`` and symlinks pointing outside the directory
+        # are both rejected
         if target.is_relative_to(root) and target.is_file():
             return FileResponse(
                 target,
                 media_type=_MEDIA_TYPES.get(target.suffix),
-                # 插件升级后文件名不变，每次都按 ETag 重新验证
+                # File names do not change on plugin upgrade; revalidate by ETag
+                # every time
                 headers={"Cache-Control": "no-cache"},
             )
     raise HTTPException(status_code=404, detail="Not Found")
@@ -215,7 +223,8 @@ async def update_plugins_settings(
 async def update_plugin(
     plugin_id: str, body: PluginUpdate, ctx: AppContext = Depends(get_context)
 ):
-    """启用/停用插件或修改其配置；保存后立即重新应用。"""
+    """Enable/disable a plugin or change its config; reapplied immediately after
+    saving."""
     status = next((s for s in ctx.plugins.statuses() if s.id == plugin_id), None)
     if status is None:
         raise HTTPException(status_code=404, detail=f"Unknown plugin: {plugin_id}")
@@ -229,7 +238,8 @@ async def update_plugin(
         except ValidationError as e:
             raise HTTPException(
                 status_code=422,
-                # ctx 里可能带 ValueError 等不可 JSON 序列化的对象
+                # ctx may contain objects that are not JSON serializable, such as
+                # ValueError
                 detail=e.errors(include_url=False, include_context=False),
             ) from None
         conf.options[plugin_id] = options
@@ -245,21 +255,24 @@ async def install_plugin(
     version: str | None = None,
     ctx: AppContext = Depends(get_context),
 ):
-    """从签名目录安装（或升级）插件并启用：用户点安装即同意其运行。
-    version 为用户确认时看到的版本，目录已变化时拒绝。"""
+    """Install (or upgrade) a plugin from the signed catalog and enable it: clicking
+    install is the user's consent to run it. version is the one the user saw when
+    confirming; refused if the catalog has changed."""
     result = await PluginInstaller(app_version=VERSION).install(plugin_id, version)
     if not result.success:
         raise HTTPException(status_code=400, detail=result.message)
     settings.plugins.enabled[plugin_id] = True
     await asyncio.to_thread(settings.save)
-    # 升级时配置快照没有变化，apply_settings 不会重新加载，所以按 id 重载
+    # On upgrade the config snapshot is unchanged, so apply_settings would not reload;
+    # reload by id instead
     await ctx.plugins.reload(plugin_id)
     return _overview(ctx)
 
 
 @router.delete("/{plugin_id}", response_model=PluginsOverview)
 async def uninstall_plugin(plugin_id: str, ctx: AppContext = Depends(get_context)):
-    """卸载经签名目录安装的插件；内置与本地插件不受影响。"""
+    """Uninstall a plugin installed via the signed catalog; built-in and local
+    plugins are not affected."""
     result = await PluginInstaller(app_version=VERSION).uninstall(plugin_id)
     if not result.success:
         raise HTTPException(status_code=400, detail=result.message)
@@ -269,5 +282,6 @@ async def uninstall_plugin(plugin_id: str, ctx: AppContext = Depends(get_context
 
 @router.get("/providers", response_model=dict[str, list[str]])
 async def list_plugin_providers():
-    """插件提供的 Provider id（按扩展点），设置页把它们并入下拉候选。"""
+    """Provider ids supplied by plugins (per extension point); the settings page
+    merges them into dropdown options."""
     return {point: plugin_provider_ids(point) for point in _PROVIDER_POINTS}

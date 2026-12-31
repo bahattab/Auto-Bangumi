@@ -1,9 +1,9 @@
 import type { Component, Ref } from 'vue';
 
 /**
- * 弹窗首次打开时才加载并挂载。
- * `comp` 就绪后才渲染，`shown` 在挂载后的下一拍再置为 true，
- * 这样 NModal 的进入过渡（appear）仍然生效。
+ * Load and mount the modal only when first opened.
+ * Render once `comp` is ready, and set `shown` to true on the tick after mounting
+ * so that NModal's enter transition (appear) still works.
  */
 export function useLazyModal(
   open: Ref<boolean>,
@@ -19,14 +19,14 @@ export function useLazyModal(
         try {
           comp.value = (await load()).default;
         } catch {
-          // 升级后旧的分包 404：整页刷新一次拿新入口，sessionStorage 标记防止循环刷新
+          // Old chunks 404 after an upgrade: reload the page once for the new entry; a sessionStorage flag prevents reload loops
           try {
             if (!sessionStorage.getItem('lazy-modal-reload')) {
               sessionStorage.setItem('lazy-modal-reload', '1');
               location.reload();
             }
           } catch {
-            // sessionStorage 不可用时不刷新，避免无限循环
+            // Do not reload when sessionStorage is unavailable, to avoid an infinite loop
           }
           return;
         }

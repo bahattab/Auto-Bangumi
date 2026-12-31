@@ -21,28 +21,32 @@ def _tmdb_url() -> str:
 
 
 def _api_key() -> str:
-    # 用户自配 key 优先（#975）；留空回退到内置共享 key。同样读实时值
+    # A user-configured key wins (#975); empty falls back to the built-in shared key.
+    # Also read live
     return settings.network.tmdb_api_key or TMDB_API
 
 
 # In-memory cache for TMDB lookups to avoid repeated API calls
 _TMDB_CACHE_MAX = 512
-# 否定/回退结果（无匹配、回退到电影）的存活时间：既避免对同一个查不到的标题
-# 反复请求 TMDB，又不让一次临时故障把标题永久毒化
+# TTL for negative/fallback results (no match, fell back to movie): avoids hitting
+# TMDB repeatedly for an unfindable title without letting a transient fault
+# poison it forever
 _TMDB_NEGATIVE_TTL = 6 * 3600.0
-# 未完结剧集的各季集数每周都在变；永久缓存会让偏移扫描一直拿旧集数误报，
-# 也无法在 TMDB 更新后自动清除标记（#1072）
+# Episode counts of unfinished series change weekly; caching forever would keep the
+# offset scan reporting false positives from stale counts and never auto-clear the
+# flag after TMDB updates (#1072)
 _TMDB_AIRING_TTL = 24 * 3600.0
-# TMDB 剧集的终态；其余状态（Returning Series、In Production、Planned、Pilot、
-# 未知）都可能继续更新集数
+# Terminal TMDB series statuses; others (Returning Series, In Production, Planned,
+# Pilot, unknown) may still gain episodes
 FINAL_SERIES_STATUSES = frozenset({"Ended", "Canceled"})
-# 值为 (过期的 monotonic 时刻, 结果)；inf 表示不过期
+# Value is (expiry monotonic time, result); inf means never expires
 _tmdb_cache: OrderedDict[str, tuple[float, TMDBInfo | None]] = OrderedDict()
 
 
 def reset_cache() -> None:
-    """清空 TMDB 查询缓存。配置重载（如 tmdb_base_url 变更）后必须调用，否则会
-    继续返回旧接口地址下缓存的结果。"""
+    """Clear the TMDB query cache. Must be called after a config reload (e.g.
+    tmdb_base_url changed), or
+    results cached from the old endpoint are returned."""
     _tmdb_cache.clear()
 
 
@@ -62,7 +66,8 @@ class TMDBInfo:
     )
 
     def get_offset_for_season(self, season: int) -> int:
-        """Calculate offset for a season (negative sum of all previous seasons' episodes).
+        """Calculate offset for a season (negative sum of all previous seasons'
+        episodes).
 
         Used when RSS episode numbers are absolute (e.g., S02E18 should be S02E05).
         Returns the offset to subtract from the parsed episode number.
@@ -76,11 +81,13 @@ LANGUAGE = {"zh": "zh-CN", "jp": "ja-JP", "en": "en-US"}
 
 
 class _TMDBRequestFailed(Exception):
-    """TMDB 请求失败（网络错误、5xx、重试耗尽的 429 等），区别于「无匹配」。"""
+    """TMDB request failed (network error, 5xx, 429 after retries etc.), as opposed to
+    "no match"."""
 
 
 async def _get_json(req: RequestContent, url: str) -> Any:
-    """get_json 返回 None 表示请求失败：抛出，让本次查询整体作废且不缓存。"""
+    """get_json returning None means the request failed: raise, voiding the whole query
+    without caching."""
     contents = await req.get_json(url)
     if contents is None:
         raise _TMDBRequestFailed(url)
@@ -171,7 +178,8 @@ def detect_virtual_seasons(episodes: list[dict], gap_months: int = 6) -> list[in
         gap_months: Minimum gap in months to consider a season break (default 6)
 
     Returns:
-        List of episode numbers where virtual seasons START (e.g., [1, 29] means S1 starts at ep1, S2 at ep29)
+        List of episode numbers where virtual seasons START (e.g., [1, 29] means S1
+        starts at ep1, S2 at ep29)
     """
     import datetime
 
@@ -218,10 +226,11 @@ def get_season(seasons: list) -> tuple[int, str | None]:
 async def _search_movie(
     title: str, language: str, req: RequestContent
 ) -> TMDBInfo | None:
-    """在 search/movie 端点查询电影/剧场版。
+    """Search movies on the search/movie endpoint.
 
-    电影没有季度概念，因此不复用剧集的季度/集数聚合逻辑，仅返回标题、原名、
-    年份与海报等基本信息。"""
+    Movies have no seasons, so the series season/episode aggregation isn't reused;
+    only title, original title,
+    year, poster and other basic info are returned."""
     url = search_movie_url(title, language)
     contents = await _get_json(req, url)
     results = contents.get("results") or []
@@ -267,10 +276,11 @@ async def tmdb_parser(
     try:
         result = await _tmdb_lookup(title, language, test, is_movie)
     except _TMDBRequestFailed as e:
-        # 临时故障不写缓存，下次照常查询
+        # Don't cache transient failures; query normally next time
         logger.warning("TMDB request failed for %s: %s", title, e)
         return None
-    # 剧集结果的 season 非空；None 与电影回退（season=[]）都按否定结果限时缓存
+    # Series results have a non-empty season; None and movie fallback (season=[]) are
+    # cached briefly as negative results
     if result is None or not result.season:
         expires = time.monotonic() + _TMDB_NEGATIVE_TTL
     elif result.series_status not in FINAL_SERIES_STATUSES:
@@ -287,7 +297,7 @@ async def tmdb_parser(
 async def _tmdb_lookup(title, language, test: bool, is_movie: bool) -> TMDBInfo | None:
     async with RequestContent() as req:
         if is_movie:
-            # 已知是电影/剧场版，直接查询 search/movie，跳过剧集搜索
+            # Known movie: query search/movie directly, skipping series search
             return await _search_movie(title, language, req)
         url = search_url(title, language)
         contents = await _get_json(req, url)
@@ -301,9 +311,9 @@ async def _tmdb_lookup(title, language, test: bool, is_movie: bool) -> TMDBInfo 
                 return await _search_movie(title, language, req)
             contents = contents_resp.get("results") or []
             if not contents:
-                # search/tv 无结果：回退到 search/movie (剧场版等)
+                # No search/tv result: fall back to search/movie (theatrical films etc.)
                 return await _search_movie(title, language, req)
-        # 判断动画
+        # Check for animation
         if contents:
             matched_id = None
             for content in contents:
@@ -312,7 +322,8 @@ async def _tmdb_lookup(title, language, test: bool, is_movie: bool) -> TMDBInfo 
                     matched_id = cid
                     break
             if matched_id is None:
-                # search/tv 有结果但都不是动画：回退到 search/movie (剧场版等)
+                # search/tv has results but none is animation: fall back to search/movie
+                # (films etc.)
                 return await _search_movie(title, language, req)
             url_info = info_url(matched_id, language)
             info_content = await _get_json(req, url_info)

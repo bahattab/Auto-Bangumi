@@ -34,7 +34,7 @@ dev = [
     "pytest-mock>=3.17.0",
     "ruff>=0.17.1",
     "vulture>=2.16",
-    # ab-plugin 命令行与 ab_sdk 轮子的打包配置（sdk/），可编辑安装，源码仍在 src/ab_sdk
+    # Packaging of the ab-plugin CLI and ab_sdk wheel (sdk/): editable install, source in src/ab_sdk
     "autobangumi-sdk",
     "ty>=0.0.107",
 ]
@@ -64,19 +64,19 @@ select = [
     "SIM",   # flake8-simplify
     "ASYNC", # flake8-async
     "PERF",  # perflint
-    "RUF",   # ruff 自有规则
+    "RUF",   # ruff's own rules
 ]
 ignore = [
     "E501",
     "F401",
-    "B008",  # FastAPI 依赖注入惯用 `param = Depends(...)` 作为默认值
-    "B905",  # zip(strict=...)：补上会改变运行时行为，不做批量修改
-    "UP042", # str+Enum 改 StrEnum 会改变 str()/format() 的输出
-    "RUF001", # 以下三条把全角中文标点视为易混淆字符；本项目注释与文案为中文
+    "B008",  # FastAPI dependency injection idiomatically uses `param = Depends(...)` as a default
+    "B905",  # zip(strict=...): adding it changes runtime behaviour, so no bulk edit
+    "UP042", # switching str+Enum to StrEnum would change str()/format() output
+    "RUF001", # next three flag full-width CJK punctuation as confusable; this project has CJK text
     "RUF002",
     "RUF003",
-    "ASYNC109", # 公开 API 广泛使用 timeout 参数，改为 anyio.fail_after 需改签名
-    "ASYNC240", # 主要误报 os.path.relpath/normpath 等纯字符串运算；真实文件 IO 由 ASYNC230 等覆盖
+    "ASYNC109", # public APIs widely take a timeout parameter; anyio.fail_after would change signatures
+    "ASYNC240", # mostly false positives on pure string ops (os.path.relpath/normpath); real I/O: ASYNC230 etc.
 ]
 fixable = ["ALL"]
 unfixable = []
@@ -95,17 +95,17 @@ python-version = "3.14"
 root = ["src"]
 
 [tool.ty.analysis]
-# module.__version__ 是构建期生成的文件，仓库中不存在（见 module/conf/config.py 的 try/except）
+# module.__version__ is generated at build time, absent from the repo (try/except in module/conf/config.py)
 allowed-unresolved-imports = ["module.__version__"]
 
 [tool.ty.rules]
-# 多余的 ty: ignore 注释直接报错，避免抑制注释在代码修好后残留
+# unused ty: ignore comments are errors, so suppressions do not linger after code is fixed
 unused-ignore-comment = "error"
 
 [tool.vulture]
-# 死代码检查：新的未使用函数/类/方法会让 CI 失败。框架通过装饰器注册的入口
-# （路由、校验器等）由 ignore_decorators 排除；仅测试使用的辅助方法和 pydantic
-# 字段等误报登记在 vulture_whitelist.py。
+# Dead code check: new unused functions/classes/methods fail CI. Decorator-registered entry
+# points (routes, validators, ...) are excluded by ignore_decorators; false positives such as
+# test-only helpers and pydantic fields are listed in vulture_whitelist.py.
 paths = ["src/module", "src/main.py", "vulture_whitelist.py"]
 min_confidence = 60
 ignore_decorators = [

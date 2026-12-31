@@ -39,7 +39,9 @@ class TestGenPath:
         ],
     )
     def test_pn_dotted_episode(self, filename, expected):
-        """#1155：年份和分辨率不属于集数，真正的小数集数应保留。"""
+        """#1155: years and resolutions are not episode numbers; real decimal episodes
+        must be kept.
+        """
         ep = torrent_parser(filename)
         assert ep is not None
         assert Renamer.gen_path(ep, "金牌得主", method="pn") == expected
@@ -53,8 +55,10 @@ class TestGenPath:
         assert result == "Bangumi Name S02E12.mkv"
 
     def test_title_reserved_characters_kept_verbatim(self):
-        """既有磁盘文件解析出的标题原样保留：追加清洗会让含 ":" 等字符的
-        既有做种库在升级后被整库批量重命名。"""
+        """Titles parsed from existing files on disk are kept as is: extra sanitizing
+        would mass-rename existing seeding libraries containing characters like ":"
+        after upgrade.
+        """
         ep = EpisodeFile(
             media_path="old.mkv",
             title="Re:Zero Season 2",
@@ -155,7 +159,9 @@ class TestGenPath:
 
 
 class TestGenPathFractionalEpisode:
-    """总集篇等半集（12.5）必须保留小数，否则会覆盖同季的整数集 (#667)。"""
+    """Half episodes such as recap specials (12.5) must keep the decimal, or they
+    overwrite the integer episode of the same season (#667).
+    """
 
     def test_pn_keeps_fraction(self):
         ep = EpisodeFile(
@@ -240,7 +246,7 @@ class TestGenPathMovie:
         assert result == "天气之子 (2019).zh.ass"
 
     def test_gen_path_movie_group_tag_enabled_keeps_clean_name(self):
-        """group_tag 不影响重命名文件名（只影响 qB RSS 规则名）。"""
+        """group_tag does not affect renamed file names (only qB RSS rule names)."""
         ep = EpisodeFile(
             media_path="raw.mkv",
             group="Lilith-Raws",
@@ -273,12 +279,14 @@ class TestGenPathMovie:
 
 
 class TestGenPathGroupTagStability:
-    """group_tag 只影响 qB RSS 规则名（downloader/path.py 的 rule_name），
-    从不写进重命名后的文件名：升级后已有做种媒体库的文件名必须保持稳定，
-    否则会触发整库批量重命名，破坏 Plex/Jellyfin 索引与 cross-seed/硬链接。"""
+    """group_tag only affects qB RSS rule names (rule_name in downloader/path.py) and is
+    never written into renamed file names: file names in existing seeding libraries must
+    stay stable after upgrade, or a whole-library mass rename breaks Plex/Jellyfin
+    indexes and cross-seed/hardlinks.
+    """
 
     def test_gen_path_group_tag_enabled_pn_no_prefix(self):
-        """pn 方法在 group_tag 开启时也不加 "[Group] " 前缀。"""
+        """The pn method adds no "[Group] " prefix even with group_tag enabled."""
         ep = EpisodeFile(
             media_path="old.mkv",
             group="SubGroup",
@@ -292,7 +300,7 @@ class TestGenPathGroupTagStability:
         assert result == "My Anime S01E05.mkv"
 
     def test_gen_path_group_tag_enabled_advance_no_prefix(self):
-        """advance 方法在 group_tag 开启时也不加前缀。"""
+        """The advance method adds no prefix even with group_tag enabled."""
         ep = EpisodeFile(
             media_path="old.mkv",
             group="SubGroup",
@@ -306,7 +314,7 @@ class TestGenPathGroupTagStability:
         assert result == "Bangumi Name S01E05.mkv"
 
     def test_gen_path_group_tag_enabled_subtitle_methods_no_prefix(self):
-        """subtitle_pn/subtitle_advance 在 group_tag 开启时也不加前缀。"""
+        """subtitle_pn/subtitle_advance add no prefix even with group_tag enabled."""
         sub = SubtitleFile(
             media_path="sub.ass",
             group="SubGroup",
@@ -321,7 +329,7 @@ class TestGenPathGroupTagStability:
         assert result == "My Anime S01E05.zh.ass"
 
     def test_gen_path_group_tag_disabled_no_prefix(self):
-        """group_tag 关闭时同样没有前缀。"""
+        """No prefix either with group_tag disabled."""
         ep = EpisodeFile(
             media_path="old.mkv",
             group="SubGroup",
@@ -335,7 +343,9 @@ class TestGenPathGroupTagStability:
         assert result == "My Anime S01E05.mkv"
 
     def test_gen_path_group_tag_enabled_none_method_returns_original(self):
-        """none/subtitle_none 方法始终原样返回路径，与 group_tag 无关。"""
+        """The none/subtitle_none methods always return the path unchanged, regardless
+        of group_tag.
+        """
         ep = EpisodeFile(
             media_path="original/path/file.mkv",
             group="SubGroup",
@@ -355,7 +365,9 @@ class TestGenPathGroupTagStability:
 
 
 class TestRenameSingleFile:
-    """单文件种子走生产路径 rename() 的行为（原 rename_file 测试迁移而来）。"""
+    """Behaviour of a single-file torrent through the production path rename() (migrated
+    from the old rename_file test).
+    """
 
     SAVE_PATH = "/downloads/Bangumi/My Anime/Season 1"
 
@@ -418,7 +430,7 @@ class TestRenameSingleFile:
             return await renamer.rename()
 
     async def test_successful_rename(self, renamer):
-        """解析、生成新路径、重命名并返回 Notification。"""
+        """Parse, build the new path, rename and return a Notification."""
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -438,7 +450,9 @@ class TestRenameSingleFile:
         )
 
     async def test_fractional_episode_notification_keeps_fraction(self, renamer):
-        """半集重命名后通知里的集数保留小数 (#667)。"""
+        """The episode in the notification keeps its decimal after renaming a half
+        episode (#667).
+        """
         ep = EpisodeFile(
             media_path="old.mkv",
             title="My Anime",
@@ -453,7 +467,9 @@ class TestRenameSingleFile:
         assert result[0].episode == 12.5
 
     async def test_successful_rename_adds_renamed_tag(self, renamer):
-        """重命名成功后给种子打 ab:renamed 标签，供外部脚本识别 (#147)。"""
+        """Tag the torrent ab:renamed after a successful rename so external scripts can
+        detect it (#147).
+        """
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -463,7 +479,9 @@ class TestRenameSingleFile:
         renamer.client.client.add_tag.assert_awaited_once_with("hash123", "ab:renamed")
 
     async def test_conformant_file_adds_renamed_tag(self, renamer):
-        """文件名已符合目标命名（如重启后再扫）也视为处理完成，补标签。"""
+        """A file name already matching the target (e.g. rescanned after restart) also
+        counts as processed; add the tag.
+        """
         ep = EpisodeFile(
             media_path="My Anime S01E05.mkv",
             title="My Anime",
@@ -473,7 +491,8 @@ class TestRenameSingleFile:
         )
         result = await self._rename(renamer, ep, media_path="My Anime S01E05.mkv")
 
-        # 首次处理即完成，下载完成通知照发（#1082）
+        # done on first processing; the download-complete notification is still sent
+        # (#1082)
         assert result == [Notification(official_title="My Anime", season=1, episode=5)]
         renamer.client.client.torrents_rename_file.assert_not_awaited()
         renamer.client.client.add_tag.assert_awaited_once_with("hash123", "ab:renamed")
@@ -484,7 +503,9 @@ class TestRenameSingleFile:
         renamer.client.client.add_tag.assert_not_awaited()
 
     async def test_renamed_torrent_is_skipped(self, renamer):
-        """已带 ab:renamed 的种子在 rename() 里直接跳过，不再打标签。"""
+        """Torrents already tagged ab:renamed are skipped in rename() and not tagged
+        again.
+        """
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -495,7 +516,9 @@ class TestRenameSingleFile:
         renamer.client.client.add_tag.assert_not_awaited()
 
     async def test_tagging_failure_does_not_break_rename(self, renamer):
-        """打标 API 抛异常时通知仍要返回——打标绝不能影响主流程。"""
+        """The notification is still returned when the tagging API raises — tagging must
+        never affect the main flow.
+        """
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -517,7 +540,7 @@ class TestRenameSingleFile:
         renamer.client.client.add_tag.assert_not_awaited()
 
     async def test_none_method_does_not_tag(self, renamer):
-        """none 方法不做重命名，也不应打处理完成标签。"""
+        """The none method does not rename and must not add the processed tag."""
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -527,7 +550,9 @@ class TestRenameSingleFile:
         renamer.client.client.add_tag.assert_not_awaited()
 
     async def test_none_method_notifies_once_across_loops(self, renamer):
-        """none 方法不改名也要发下载完成通知；种子每轮都会再处理，通知只发一次（#1082）。"""
+        """The none method sends the download-complete notification without renaming;
+        the torrent is processed every round but notified once (#1082).
+        """
         ep = EpisodeFile(
             media_path="old.mkv", title="My Anime", season=1, episode=5, suffix=".mkv"
         )
@@ -539,7 +564,9 @@ class TestRenameSingleFile:
         renamer.client.client.torrents_rename_file.assert_not_awaited()
 
     async def test_unchanged_path_notifies_once_for_configured_strategy(self, renamer):
-        """文件名已是目标名时首轮通知一次（#1082）。"""
+        """Notify once on the first round when the file name is already the target
+        (#1082).
+        """
         ep = EpisodeFile(
             media_path="My Anime S01E05.mkv",
             title="My Anime",
@@ -564,8 +591,11 @@ class TestRenameSingleFile:
     async def test_unchanged_path_fallback_round_defers_record_and_notification(
         self, renamer
     ):
-        """选定策略未登记、本轮回退到 none 时原名不是最终名：不建操作记录也不
-        通知；策略恢复后那一轮文件名仍未变，也要通知一次（#1082）。"""
+        """When the selected strategy is unregistered and this round falls back to none,
+        the original name is not final: create no operation record and do not notify; in
+        the round after the strategy returns, notify once even if the name is unchanged
+        (#1082).
+        """
         from module.database import Database
 
         ep = EpisodeFile(
@@ -607,8 +637,10 @@ class TestRenameSingleFile:
     async def test_unchanged_path_done_row_pruned_only_after_task_removed(
         self, renamer
     ):
-        """路径未变的 done 记录过期后，任务仍在时保留且不再通知；任务从下载器
-        删除后清理，表不会随已删除的种子无限增长（#1082）。"""
+        """After an unchanged-path done record expires, keep it while the task exists
+        and do not notify again; clean it up once the task is deleted from the
+        downloader so the table does not grow forever with deleted torrents (#1082).
+        """
         from module.database import Database
 
         ep = EpisodeFile(
@@ -632,7 +664,7 @@ class TestRenameSingleFile:
         async with Database() as db:
             assert await db.rename_operation.get(row_id) is not None
 
-        # 下载器里只剩另一个任务：原任务已删除
+        # only another task remains in the downloader: the original was deleted
         await self._rename(
             renamer, ep, media_path="other.mkv", method="none", _hash="hash-other"
         )
@@ -641,7 +673,9 @@ class TestRenameSingleFile:
 
     @pytest.mark.parametrize("remove_bad_torrent", [False, True])
     async def test_parse_fails(self, renamer, remove_bad_torrent):
-        """解析失败时不返回通知；仅 remove_bad_torrent=True 时删除种子。"""
+        """No notification on parse failure; delete the torrent only when
+        remove_bad_torrent=True.
+        """
         result = await self._rename(
             renamer,
             None,
@@ -711,7 +745,7 @@ class TestRenameCollection:
         assert renamer.client.client.torrents_rename_file.call_count == 3
 
     async def test_collection_success_adds_renamed_tag(self, renamer):
-        """合集全部重命名成功后打 ab:renamed 标签 (#147)。"""
+        """Tag the collection ab:renamed once all files are renamed (#147)."""
         media_list = ["ep01.mkv", "ep02.mkv"]
 
         def mock_parser(torrent_path, season, **kwargs):
@@ -737,7 +771,9 @@ class TestRenameCollection:
         renamer.client.client.add_tag.assert_awaited_once_with("hash123", "ab:renamed")
 
     async def test_collection_parse_failure_does_not_tag(self, renamer):
-        """有媒体文件解析失败（不会被重命名）时不能打处理完成标签。"""
+        """Do not add the processed tag when a media file fails to parse (and will not
+        be renamed).
+        """
         media_list = ["ep01.mkv", "garbage-name.mkv"]
 
         def mock_parser(torrent_path, season, **kwargs):
@@ -805,15 +841,17 @@ class TestRenameCollection:
 
     @staticmethod
     def _rename_new_paths(mock_client) -> list[str]:
-        """提取 torrents_rename_file 每次调用的 new_path 参数。"""
+        """Extract the new_path argument of each torrents_rename_file call."""
         return [
             call.kwargs["new_path"]
             for call in mock_client.torrents_rename_file.call_args_list
         ]
 
     async def test_rename_collection_movie_multifile_targets_distinct(self, renamer):
-        """多文件电影种子（正片 + 特典）不能全部生成同一个目标文件名：
-        主文件用干净名，其余文件追加原始文件名词干作区分。"""
+        """Multi-file movie torrents (feature + extras) must not all produce the same
+        target name: the main file gets the clean name, the rest append the original
+        file stem to stay distinct.
+        """
         media_list = ["Tenki no Ko.mkv", "Tenki no Ko Extra PV.mkv"]
         renamer.client.client.torrents_rename_file.return_value = True
         await renamer.rename_collection(
@@ -835,7 +873,7 @@ class TestRenameCollection:
         assert "天气之子 (2019).mkv" in new_paths
 
     async def test_rename_collection_movie_largest_file_gets_clean_name(self, renamer):
-        """体积最大的文件是主文件，即使它不在列表首位。"""
+        """The largest file is the main file even when it is not first in the list."""
         media_list = ["Extras Menu.mkv", "Tenki no Ko Main Feature.mkv"]
         renamer.client.client.torrents_rename_file.return_value = True
         await renamer.rename_collection(
@@ -857,7 +895,9 @@ class TestRenameCollection:
         assert by_old["Extras Menu.mkv"] == "天气之子 (2019) - Extras Menu.mkv"
 
     async def test_rename_collection_movie_already_renamed_skips_rename(self, renamer):
-        """区分名是幂等的：已重命名过的多文件电影种子下一轮不再触发重命名。"""
+        """Distinct names are idempotent: an already renamed multi-file movie torrent
+        does not trigger renaming again next round.
+        """
         media_list = [
             "天气之子 (2019).mkv",
             "天气之子 (2019) - Tenki no Ko Extra PV.mkv",
@@ -1034,8 +1074,9 @@ class TestRenameFlow:
         )
 
     async def test_rename_flow_movie_collection_uses_file_sizes(self, renamer):
-        """多文件电影种子走完整 rename 流程时，按文件体积选出主文件，
-        目标文件名互不相同。"""
+        """A multi-file movie torrent through the full rename flow picks the main file
+        by size, with distinct target names.
+        """
         renamer.client.client.torrents_info.return_value = [
             {
                 "hash": "h1",
@@ -1149,7 +1190,8 @@ class TestRevisionConflictFlow:
     ):
         from module.manager import renamer as renamer_module
 
-        # 本进程已发布过它的 torrent.organized（否则会按当前文件名补发一次）
+        # this process already published its torrent.organized (otherwise it republishes
+        # once by current file name)
         monkeypatch.setitem(renamer_module._organized_published, "old-v1", ())
         renamer.client.client.torrents_info.return_value = [self._infos()[0]]
         with patch.object(renamer, "_batch_lookup_offsets", AsyncMock()) as lookup:
@@ -1289,7 +1331,7 @@ class TestRevisionConflictFlow:
         "decide",
         [
             lambda request: 1 / 0,
-            lambda request: "replace",  # 不是 ConflictDecision
+            lambda request: "replace",  # not a ConflictDecision
         ],
     )
     async def test_plugin_conflict_policy_failure_holds_instead_of_aborting(
@@ -1329,7 +1371,8 @@ class TestRevisionConflictFlow:
         finally:
             host.get_registry().remove_plugin("ext")
 
-        # 插件失败按 hold 处理：记录冲突并通知，不删除旧版本
+        # a plugin failure is treated as hold: record the conflict and notify, keep the
+        # old version
         assert len(renamer.events) == 1
         renamer.client.client.torrents_rename_file.assert_not_awaited()
         renamer.client.client.torrents_delete.assert_not_awaited()
@@ -1768,8 +1811,10 @@ class TestGenPathWithOffsets:
 
     @pytest.mark.parametrize("season", [1, 2])
     def test_season_from_folder_used_directly(self, season):
-        """季度偏移只作用于文件夹（gen_save_path 已计入），gen_path 直接使用
-        从文件夹解析出的季度，不再叠加偏移。"""
+        """The season offset applies to the folder only (already counted by
+        gen_save_path); gen_path uses the season parsed from the folder without adding
+        the offset again.
+        """
         ep = EpisodeFile(
             media_path="old.mkv",
             title="My Anime",
@@ -1845,7 +1890,9 @@ async def _lookup_one(renamer, *, torrent_hash, torrent_name, save_path, tags):
 
 
 class TestLookupOffsets:
-    """Renamer._batch_lookup_offsets：按 qb_hash → 标签 → 种子名 → 保存路径的顺序关联番剧。"""
+    """Renamer._batch_lookup_offsets: link bangumi by qb_hash → tag → torrent name →
+    save path.
+    """
 
     @pytest.fixture
     def renamer(self, mock_qb_client):
@@ -2079,11 +2126,13 @@ class TestLookupOffsets:
                 tags=f"ab:{bangumi.id}",
             )
 
-        # bangumi 已删除：不使用它的偏移
+        # the bangumi is deleted: do not use its offset
         assert episode_offset == 0
 
     async def test_lookup_handles_database_exception(self, renamer):
-        """数据库异常时不给出偏移：rename() 本轮跳过该种子，而不是按 0 猜测。"""
+        """No offset on a database exception: rename() skips the torrent this round
+        instead of guessing 0.
+        """
         with patch("module.manager.renamer.Database") as MockDatabase:
             MockDatabase.side_effect = Exception("Database connection failed")
 

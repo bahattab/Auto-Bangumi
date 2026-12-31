@@ -1,4 +1,4 @@
-"""通知中心消息表的仓储。合并/去重语义见 ``upsert``。"""
+"""Repository for notification center messages. Merge/dedup semantics: ``upsert``."""
 
 import builtins
 import logging
@@ -31,13 +31,13 @@ class InboxDatabase:
         once: bool = False,
         keep: int = DEFAULT_KEEP,
     ) -> InboxMessage | None:
-        """写入一条通知。
+        """Write a notification.
 
-        - ``once=True``：同 ``dedup_key`` 的行（无论已读与否）存在则跳过，
-          返回 None（如"新版本可用"每个版本只提醒一次）。
-        - 否则若存在同 ``dedup_key`` 的**未读**行：合并——count+1、刷新
-          updated_at、内容以最新为准（持续性故障不刷屏）。
-        - 其余情况插入新行，并裁剪到最近 ``keep`` 条。
+        - ``once=True``: skip and return None if a row with the same ``dedup_key``
+          exists, read or not (e.g. "new version available" once per version).
+        - Else, if an **unread** row with the same ``dedup_key`` exists: merge (count+1,
+          refresh updated_at, newest content wins), so persistent faults don't spam.
+        - Otherwise insert a new row and trim to the latest ``keep`` rows.
         """
         if dedup_key is not None:
             statement = select(InboxMessage).where(InboxMessage.dedup_key == dedup_key)
@@ -136,7 +136,7 @@ class InboxDatabase:
         return int(rowcount(result) or 0)
 
     async def prune(self, keep: int = DEFAULT_KEEP) -> int:
-        """删除最近 ``keep`` 条以外的旧消息，返回删除数量。"""
+        """Delete old messages beyond the latest ``keep``; return the number deleted."""
         stale_ids_stmt = (
             select(InboxMessage.id)
             .order_by(

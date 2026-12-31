@@ -2,9 +2,11 @@
 import { ImageOff, Pin, X } from '@lucide/vue';
 import type { BangumiGroup } from './types';
 
+const { tr } = useTranslator();
 const props = defineProps<{
   group: BangumiGroup;
-  /** 是否展示已手动锁定的“取消置顶”按钮（未知播出日分区的卡片不展示） */
+  /** Whether to show the “unpin” button for manual pins (cards in the
+      unknown-air-day section don't show it) */
   showUnpin?: boolean;
 }>();
 
@@ -43,12 +45,12 @@ const posterSrc = computed(() =>
         <div v-else class="calendar-card-placeholder">
           <ImageOff :size="20" />
           <span class="calendar-card-placeholder-title">
-            {{ group.primary.official_title }}
+            {{ tr(group.primary.official_title) }}
           </span>
         </div>
         <div class="calendar-card-overlay">
           <div class="calendar-card-overlay-title">
-            {{ group.primary.official_title }}
+            {{ tr(group.primary.official_title) }}
           </div>
           <div class="calendar-card-overlay-tags">
             <ab-tag :title="`S${group.primary.season}`" type="info" />
@@ -68,7 +70,7 @@ const posterSrc = computed(() =>
         </div>
       </div>
     </div>
-    <!-- Unpin button：盖在置顶标记上，悬停 / 键盘聚焦时出现 -->
+    <!-- Unpin button: covers the pin marker, shown on hover / keyboard focus -->
     <ab-icon-button
       v-if="showUnpin && group.primary.weekday_locked"
       class="calendar-unpin-btn"
@@ -96,7 +98,7 @@ const posterSrc = computed(() =>
 .group-badge {
   position: absolute;
   top: -6px;
-  right: -6px;
+  inset-inline-end: -6px;
   z-index: var(--z-dropdown);
   pointer-events: none;
 }
@@ -152,7 +154,8 @@ const posterSrc = computed(() =>
   transition: background-color var(--transition-normal);
 }
 
-// 无海报时在卡片上直接显示标题，否则卡片只剩一个灰色占位块
+// Without a poster, show the title directly on the card, otherwise it is just a gray
+// placeholder block
 .calendar-card-placeholder-title {
   font-size: 11px;
   font-weight: 500;
@@ -166,7 +169,8 @@ const posterSrc = computed(() =>
   -webkit-line-clamp: 4;
 }
 
-// 标题与标签都放在底部，顶部两角留给置顶标记与组数徽标
+// Title and tags both sit at the bottom, leaving the top corners for the pin marker and
+// group count badge
 .calendar-card-overlay {
   position: absolute;
   inset: 0;
@@ -210,7 +214,7 @@ const posterSrc = computed(() =>
     font-size: 9px;
     padding: 1px 5px;
 
-    // 海报叠层上的信息 chip 不需要语义色标记
+    // Info chips on the poster overlay need no semantic color marker
     &::before {
       display: none;
     }
@@ -221,7 +225,7 @@ const posterSrc = computed(() =>
 .calendar-card-pin {
   position: absolute;
   top: 4px;
-  left: 4px;
+  inset-inline-start: 4px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -234,23 +238,25 @@ const posterSrc = computed(() =>
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
-// Unpin button：与置顶标记同心，悬停 / 聚焦时盖住它
+// Unpin button: concentric with the pin marker, covers it on hover / focus
 .calendar-unpin-btn {
   position: absolute;
   top: 1px;
-  left: 1px;
+  inset-inline-start: 1px;
   z-index: var(--z-dropdown);
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-sm);
   opacity: 0;
-  // 不可见时不可点：触屏没有 hover，点卡片左上角不能静默取消置顶
+  // Not clickable while invisible: touch has no hover, and tapping the card's top-left
+  // corner must not silently unpin
   pointer-events: none;
   transition:
     opacity var(--transition-fast),
     background-color var(--transition-fast);
 
-  // 只认键盘焦点：触摸点开卡片后焦点留在卡片上，不应让按钮常显
+  // Keyboard focus only: after a tap opens the card, focus stays on it, which should
+  // not keep the button visible
   .calendar-card-wrapper:has(:focus-visible) & {
     opacity: 1;
     pointer-events: auto;
@@ -264,7 +270,7 @@ const posterSrc = computed(() =>
   }
 }
 
-// Pinned card subtle styling：用 outline，悬停阴影不会盖掉它
+// Pinned card subtle styling: uses outline so the hover shadow doesn't cover it
 .calendar-card--pinned {
   outline: 1.5px solid var(--color-primary);
 }

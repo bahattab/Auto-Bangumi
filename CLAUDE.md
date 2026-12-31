@@ -67,6 +67,14 @@ docker build -t auto_bangumi:latest .
 docker run -p 7892:7892 -v /path/to/config:/app/config -v /path/to/data:/app/data auto_bangumi:latest
 ```
 
+### Windows executable
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build.ps1   # dist\AutoBangumi.exe
+```
+
+`backend/src/windows_app.py` is the entry point, `windows/AutoBangumi.spec` the PyInstaller spec. Plugins are loaded from files at run time, so a third-party module that only a plugin imports must be listed in `hiddenimports`.
+
 ## Architecture
 
 ```
@@ -106,7 +114,7 @@ webui/src/
 ├── pages/                 # Router-based page components
 ├── router/                # Vue Router configuration
 ├── store/                 # Pinia state management
-├── i18n/                  # Internationalization (zh-CN, en-US)
+├── i18n/                  # Internationalization (en, ar, zh-CN; `en.json`, `ar.json` and `zh-CN.json` must have the same keys)
 └── hooks/                 # Custom Vue composables
 ```
 
@@ -181,7 +189,7 @@ Schema migrations are tracked via a `schema_version` table in SQLite. To add a n
 
 ## Notes
 
-- Documentation and comments are in Chinese
+- Documentation, comments and developer messages are in English. Chinese stays only where it is data: parser patterns, test titles, `msg_zh`, `zh-CN.json`
 - Uses SQLModel (hybrid Pydantic + SQLAlchemy ORM)
 - External integrations: qBittorrent API, TMDB API, OpenAI API
 - Version tracked in `/config/version.info` (for cross-version upgrade detection)

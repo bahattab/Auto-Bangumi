@@ -3,7 +3,7 @@ import type { ApiSuccess } from '#/api';
 
 export const apiConfig = {
   /**
-   * 获取 config 数据
+   * Get the config data
    */
   async getConfig() {
     const { data } = await axios.get<Config>('api/v1/config/get');
@@ -11,8 +11,8 @@ export const apiConfig = {
   },
 
   /**
-   * 更新 config 数据
-   * @param newConfig - 需要更新的 config
+   * Update the config data
+   * @param newConfig - the config to save
    */
   async updateConfig(newConfig: Config) {
     const { data } = await axios.patch<ApiSuccess>(
@@ -23,8 +23,8 @@ export const apiConfig = {
   },
 
   /**
-   * 拉取所选 LLM 提供商的可用模型列表
-   * （api_key 传掩码时后端回退到已保存的密钥）
+   * Fetch the models available from the selected LLM provider
+   * (when api_key is sent masked, the backend falls back to the saved key)
    */
   async getLLMModels(payload: {
     provider: LLMProviderId;

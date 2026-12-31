@@ -17,11 +17,13 @@ _TAIL_BYTES = 512 * 1024  # 512 KB
 
 
 def _read_file_tail(path: Path, budget: int) -> tuple[bytes, bool, int]:
-    """同步读取单个文件的最后 budget 字节（掐掉开头的半行）。
+    """Synchronously read the last budget bytes of a single file (dropping the
+    partial first line).
 
-    返回 (数据, 是否截断, 读到的文件末尾偏移)。末尾偏移供 SSE 作为增量读取的
-    起点。文件在 stat 与 open 之间被轮转改名时按空文件处理——抛异常会炸掉
-    GET /log 与整条 SSE 流。
+    Returns (data, whether truncated, end offset of the file as read). The end offset
+    is the starting point for SSE incremental reads. A file renamed by rotation
+    between stat and open is treated as empty: raising would break GET /log and the
+    whole SSE stream.
     """
     try:
         with open(path, "rb") as f:
@@ -44,14 +46,15 @@ def _read_file_tail(path: Path, budget: int) -> tuple[bytes, bool, int]:
 
 
 def _read_log_tail() -> tuple[bytes, int]:
-    """读取日志尾部，供 asyncio.to_thread 在线程池中执行。
+    """Read the log tail, to be run in a thread pool via asyncio.to_thread.
 
-    轮转（RotatingFileHandler / 启动轮转）刚发生后 log.txt 近乎为空；
-    仅当 log.txt 完整读入（未截断）且预算有剩时，把 log.txt.1 的尾部
-    拼在前面，UI 不出现"日志突然清空"的断崖。截断读取时绝不拼接：
-    中间内容已缺失，再贴更旧的备份会造成时间倒跳的假象。
+    Right after rotation (RotatingFileHandler / startup rotation) log.txt is nearly
+    empty; only when log.txt was read in full (not truncated) and budget remains is
+    the tail of log.txt.1 prepended, so the UI does not show a "log suddenly emptied"
+    cliff. Never prepend on a truncated read: the middle is already missing, and
+    attaching an older backup would look like time jumping backwards.
 
-    返回 (数据, log.txt 读到的末尾偏移)。
+    Returns (data, end offset read in log.txt).
     """
     data, truncated, end = _read_file_tail(LOG_PATH, _TAIL_BYTES)
     if truncated:
@@ -75,13 +78,15 @@ async def get_log():
         return Response("Log file not found", status_code=404)
 
 
-# 日志清空次数。原地截断后若在 SSE 下次读取前又长过旧偏移，大小比较发现不了；
-# SSE 的读取游标比对这个计数，变化时重推整段
+# Log clear count. If the log grows past the old offset again after an in-place
+# truncation and before the next SSE read, a size comparison cannot detect it;
+# the SSE read cursor compares this count and resends the whole tail when it changes
 _clear_generation = 0
 
 
 def _clear_log_files() -> None:
-    """清空日志并删除轮转备份，否则拼接读取会把旧内容带回来。"""
+    """Clear the log and delete the rotated backup, otherwise the concatenated read
+    would bring old content back."""
     global _clear_generation
     LOG_PATH.write_text("")
     for backup in LOG_PATH.parent.glob(f"{LOG_PATH.name}.*"):
@@ -92,7 +97,8 @@ def _clear_log_files() -> None:
 @router.post("/clear", response_model=APIResponse)
 async def clear_log():
     if LOG_PATH.exists():
-        # 截断 + 删除备份都是文件 I/O，与 get_log 一样放线程池执行
+        # Truncating and deleting the backup are file I/O; run them in the thread
+        # pool like get_log
         await asyncio.to_thread(_clear_log_files)
         return JSONResponse(
             status_code=200,

@@ -1,6 +1,6 @@
-# 种子过滤（torrent.filter）
+# Torrent Filter (torrent.filter)
 
-filter 钩子。RSS 刷新时，种子先按规则匹配，再经过规则自带的「排除过滤」，最后交给 `torrent.filter` 钩子。任一钩子拒绝，该种子就不下载，也不会关联到番剧（与排除过滤相同）。手动「收集」整季时同样生效。
+A filter hook. During an RSS refresh, AB first matches a torrent to a rule, then applies the exclude filter of the rule, and last passes the torrent to the `torrent.filter` hooks. If one hook rejects it, AB does not download the torrent and does not link it to the series (the same as the exclude filter). The hook also applies when the user collects a whole season by hand.
 
 ```python
 from ab_sdk import Plugin, Verdict, hook, points
@@ -14,12 +14,12 @@ class OnlyHevc(Plugin):
     ) -> Verdict:
         if "HEVC" in torrent.name or "x265" in torrent.name:
             return Verdict.ok()
-        return Verdict.reject("不是 HEVC")
+        return Verdict.reject("not HEVC")
 ```
 
-- `release` 是标题解析结果，无法解析时为 `None`。`bangumi` 是规则的只读视图。
-- 返回 `Verdict`。`True` / `False` 也可以，但 `Verdict.reject(reason)` 的原因会写进日志。
-- 钩子出错或超时按放行处理（fail-open），并计入熔断。
-- 多个钩子按 `priority` 升序执行，任一拒绝即短路。
+- `release` is the title parse result. It is `None` when AB cannot parse the title. `bangumi` is a read-only view of the rule.
+- Return a `Verdict`. `True` / `False` also work, but AB writes the reason of `Verdict.reject(reason)` to the log.
+- If a hook fails or times out, AB accepts the torrent (fail-open), and the failure counts toward the breaker.
+- Hooks run in ascending `priority`. One rejection stops the chain.
 
-内置插件 `ingest-filters` 就是这样实现的：填写「包含过滤」后，只有名称匹配的种子才会下载。
+The built-in plugin `ingest-filters` works in this way. After you set the "include filter", AB downloads only torrents whose name matches.

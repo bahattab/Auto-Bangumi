@@ -1,17 +1,18 @@
-"""在线自动更新 API：检查 / 应用 / 回滚。
+"""In-app update API: check / apply / roll back.
 
-三个端点均由 ``get_current_user`` 鉴权保护。``apply`` / ``rollback`` 成功后会
-安排一次延迟进程退出——退出前写入 ``config/updates/.restart``，entrypoint
-内部循环会重跑覆盖层逻辑并再次启动应用。
+All three endpoints require ``get_current_user``. A successful ``apply`` or
+``rollback`` schedules a delayed exit: ``config/updates/.restart`` is written first,
+so the loop inside the entrypoint applies the overlay again and restarts the app.
 
-进程退出被抽成可打桩的 ``schedule_restart``，测试据此断言“已安排重启”而不会真的
-退出进程。
+The exit lives in ``schedule_restart`` so that tests can stub it and assert that a
+restart was scheduled without exiting the process.
 """
 
 import asyncio
 import logging
 import os
 import signal
+import sys
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
@@ -21,7 +22,7 @@ from module.conf import settings
 from module.core import AppContext
 from module.notification import UpdateAppliedEvent
 from module.security.api import get_current_user
-from module.update.updater import updater
+from module.update.updater import ApplyResult, updater
 
 from .deps import get_context
 
@@ -32,14 +33,14 @@ router = APIRouter(
 )
 
 
-# 退出前的延迟：先让 HTTP 响应与最后一帧 SSE 进度刷出，再退出进程。
+# Delay before exiting, so the HTTP response and the last SSE progress frame go out.
 _RESTART_DELAY_SECONDS = 1.5
 RESTART_SENTINEL = Path("config") / "updates" / ".restart"
 _RESTART_TASKS: set[asyncio.Task] = set()
 
 
 def _request_restart() -> None:
-    """请求 entrypoint 内部循环重启进程并重跑覆盖层。"""
+    """Ask the entrypoint loop to restart the process and apply the overlay again."""
     logger.info("restarting process to apply update")
     RESTART_SENTINEL.parent.mkdir(parents=True, exist_ok=True)
     RESTART_SENTINEL.touch()
@@ -52,7 +53,7 @@ async def _delayed_restart() -> None:
 
 
 def schedule_restart() -> None:
-    """安排一次延迟重启（抽成独立函数以便测试打桩，避免真的退出进程）。"""
+    """Schedule a delayed restart (a separate function so that tests can stub it)."""
     task = asyncio.create_task(_delayed_restart())
     _RESTART_TASKS.add(task)
     task.add_done_callback(_RESTART_TASKS.discard)
@@ -60,10 +61,11 @@ def schedule_restart() -> None:
 
 @router.get("/check")
 async def check_update(channel: str | None = None, force: bool = False):
-    """查询 GitHub Release，返回最新版本、更新提示与本地覆盖层状态。
+    """Return the latest GitHub release, the update hint and the local overlay state.
 
-    ``force=True``（用户点“检查更新”）绕过 15 分钟结果缓存重新拉取；
-    进入设置页时的自动检查用 ``force=False`` 走缓存，避免频繁打 GitHub API。
+    ``force=True`` (the user clicked "Check for updates") bypasses the 15-minute
+    result cache; the automatic check on the settings page uses ``force=False`` so
+    the GitHub API is not called too often.
     """
     ch = channel or settings.update.channel
     result = await updater.check_update(ch, force=force)
@@ -71,7 +73,7 @@ async def check_update(channel: str | None = None, force: bool = False):
 
 
 async def _notify_apply_result(ctx: AppContext, result) -> None:
-    """把更新结果写入通知中心（在 schedule_restart 之前落库，重启后仍可见）。"""
+    """Store the result in the notification center, before the restart is scheduled."""
     try:
         await ctx.notifier.send_event(
             UpdateAppliedEvent(
@@ -88,7 +90,14 @@ async def _notify_apply_result(ctx: AppContext, result) -> None:
 async def apply_update(
     channel: str | None = None, ctx: AppContext = Depends(get_context)
 ):
-    """下载并落地最新更新；成功后安排进程重启以生效。"""
+    """Download and install the latest update; on success, schedule a restart."""
+    if getattr(sys, "frozen", False):
+        # The code is inside the .exe: an overlay in config/updates is never loaded
+        result = ApplyResult(
+            success=False,
+            message="Download the new AutoBangumi.exe to update this version.",
+        )
+        return JSONResponse(status_code=400, content=result.model_dump())
     ch = channel or settings.update.channel
     result = await updater.apply_update(ch)
     await _notify_apply_result(ctx, result)
@@ -102,7 +111,7 @@ async def apply_update(
 
 @router.post("/rollback")
 async def rollback_update(ctx: AppContext = Depends(get_context)):
-    """回滚到上一个覆盖层版本（无备份则回退到镜像版本）；成功后安排重启。"""
+    """Roll back to the previous overlay (or the image version), then restart."""
     result = await updater.rollback()
     await _notify_apply_result(ctx, result)
     if result.success and result.restart_required:

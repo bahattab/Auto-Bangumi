@@ -1,8 +1,8 @@
-"""扩展声明：``@hook`` 标记钩子方法，``@provider`` 标记 Provider 工厂方法，
-``@subscribe`` 标记事件订阅方法。
+"""Extension declarations: ``@hook`` marks hook methods, ``@provider`` marks Provider
+factory methods, ``@subscribe`` marks event subscriber methods.
 
-装饰器只在函数上打标记，不做注册；插件加载时由宿主扫描 Plugin 类的成员，
-把标记过的方法绑定到插件实例后登记到注册表。
+The decorators only mark functions and register nothing; at load time the host scans
+the Plugin class members, binds marked methods to the instance and registers them.
 """
 
 from collections.abc import Callable
@@ -37,7 +37,7 @@ class SubscribeSpec:
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
-    """Filter 钩子的返回值。``reason`` 用于日志与 UI 展示被拒原因。"""
+    """Return value of filter hooks. ``reason`` is logged and shown in the UI."""
 
     accept: bool
     reason: str | None = None
@@ -52,15 +52,15 @@ class Verdict:
 
 
 def hook(point: str, *, priority: int = 100, timeout: float | None = None):
-    """把方法声明为某个扩展点的钩子。
+    """Declare a method as a hook of an extension point.
 
-    ``point`` 必须是宿主声明的 filter / transform 扩展点，否则插件加载失败。
-    同一扩展点上的钩子按 ``priority`` 升序执行，相同优先级按插件 id 排序；
-    用户可在 ``plugins.hook_order`` 中显式指定顺序。``timeout`` 覆盖宿主默认
-    超时（秒）。
+    ``point`` must be a filter / transform point declared by the host, or loading fails.
+    Hooks of a point run by ascending ``priority``, ties by plugin id; users can set an
+    explicit order in ``plugins.hook_order``. ``timeout`` overrides the host default
+    (seconds).
 
-    - filter 钩子返回 :class:`Verdict`（或 bool），任一拒绝即短路。
-    - transform 钩子接收上一个钩子的结果并返回新值；返回 None 表示不修改。
+    - filter hooks return :class:`Verdict` (or bool); any rejection short-circuits.
+    - transform hooks get the previous result and return a new value; None = unchanged.
     """
 
     def mark(func: F) -> F:
@@ -71,10 +71,11 @@ def hook(point: str, *, priority: int = 100, timeout: float | None = None):
 
 
 def provider(point: str, *, id: str):
-    """把方法声明为某个 Provider 扩展点的实现工厂。
+    """Declare a method as the implementation factory of a Provider point.
 
-    被装饰的方法不接受参数（``self`` 除外），返回该扩展点约定的实现对象；
-    宿主在需要时调用它，可通过 ``self.ctx`` 读取插件配置。
+    The method takes no arguments (besides ``self``) and returns the implementation
+    object the point expects; the host calls it when needed, and it can read plugin
+    config via ``self.ctx``.
     """
 
     def mark(func: F) -> F:
@@ -85,11 +86,11 @@ def provider(point: str, *, id: str):
 
 
 def subscribe(kind: str, *, timeout: float | None = None):
-    """把方法声明为事件订阅者，参数为事件对象。
+    """Declare a method as an event subscriber taking the event object.
 
-    订阅者在独立队列中按发布顺序异步执行，失败或超时不影响发布方。
-    ``kind`` 为 ``"*"`` 时接收全部事件。``timeout`` 覆盖宿主默认的单个事件
-    处理超时（秒），适合复制大文件等耗时操作。
+    Subscribers run asynchronously in publish order from their own queue; failures or
+    timeouts do not affect publishers. ``kind="*"`` receives everything. ``timeout``
+    overrides the default per-event timeout (seconds), e.g. for copying large files.
     """
 
     def mark(func: F) -> F:

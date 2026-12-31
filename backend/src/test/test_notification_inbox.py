@@ -1,4 +1,6 @@
-"""通知中心持久化 sink：record_event / send_event 的 persist-first 语义。"""
+"""Notification center persistence sink: persist-first semantics of record_event /
+send_event.
+"""
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -44,10 +46,10 @@ class TestRecordEvent:
         assert kwargs["dedup_key"] == "rss_failure:http://x/rss"
         assert kwargs["once"] is False
         assert "boom" in kwargs["payload"]
-        assert kwargs["title"] == "RSS 订阅连接异常"
+        assert kwargs["title"] == "RSS feed connection failed"
 
     async def test_record_event_once_skip_returns_zero_without_bump(self):
-        db = _mock_db(None)  # upsert 返回 None = once 去重跳过
+        db = _mock_db(None)  # upsert returning None = skipped by once dedup
         before = inbox_revision()
         event = UpdateAvailableEvent(current="3.3.0", latest="3.3.1", channel="beta")
 

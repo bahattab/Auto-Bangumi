@@ -5,7 +5,7 @@ export interface ConfirmOptions {
   body?: string;
   confirmText?: string;
   cancelText?: string;
-  /** 破坏性操作：确认按钮使用 danger 变体 */
+  /** Destructive action: the confirm button uses the danger variant */
   danger?: boolean;
 }
 
@@ -13,17 +13,17 @@ interface ConfirmRequest extends ConfirmOptions {
   resolve: (value: boolean) => void;
 }
 
-// 模块级单例状态：ab-confirm-host（挂载于 App.vue）消费并渲染
+// Module-level singleton state, consumed and rendered by ab-confirm-host (mounted in App.vue)
 const state = reactive<{ current: ConfirmRequest | null }>({ current: null });
 
 /**
- * Promise 式确认对话框，替代 NPopconfirm / 手搭确认弹窗：
+ * Promise-style confirm dialog, replacing NPopconfirm / hand-rolled confirm modals:
  * `if (await confirm({ title, danger: true })) { … }`
  */
 export function useConfirm() {
   function confirm(options: ConfirmOptions): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
-      // 已有未决确认时，先取消旧的，避免悬挂的 Promise
+      // If a confirmation is already pending, cancel it first to avoid a dangling Promise
       state.current?.resolve(false);
       state.current = { ...options, resolve };
     });
@@ -32,7 +32,7 @@ export function useConfirm() {
   return { confirm };
 }
 
-/** 仅供 ab-confirm-host 内部使用 */
+/** For internal use by ab-confirm-host only */
 export function useConfirmState() {
   function settle(value: boolean) {
     state.current?.resolve(value);

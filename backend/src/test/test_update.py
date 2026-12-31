@@ -1,8 +1,9 @@
-"""在线自动更新测试：check / apply / rollback、boot_overlay 覆盖层、以及三个
-端点的 path+verb+鉴权契约。
+"""Online auto-update tests: check / apply / rollback, the boot_overlay layer and the
+path+verb+auth contract of the three endpoints.
 
-网络与文件系统全部 mock：GitHub Release API 与下载走 httpx2.MockTransport，
-覆盖层落地走 tmp_path，进程退出被打桩以确保测试不会真的退出。
+Network and filesystem are fully mocked: the GitHub Release API and downloads go through
+httpx2.MockTransport, the overlay is written under tmp_path and process exit is stubbed
+so the tests never really exit.
 """
 
 import asyncio
@@ -26,7 +27,8 @@ from module.api import v1
 from module.security.api import get_current_user
 from module.update.updater import Updater, _is_newer, _parse_semver
 
-# 测试用签名密钥对：私钥签 bundle，公钥写到 tmp 供 Updater 验签。
+# Test signing key pair: the private key signs bundles, the public key is written to tmp
+# for the Updater to verify.
 _TEST_SIGNING_KEY = Ed25519PrivateKey.generate()
 
 
@@ -52,7 +54,7 @@ def _write_test_pubkey(dest_dir: Path) -> Path:
 def _make_bundle(
     version: str, min_image_version: str = "3.3.0-beta.1", with_sdk: bool = True
 ) -> bytes:
-    """构造一个合法的 update bundle zip（内存字节）。"""
+    """Build a valid update bundle zip (in-memory bytes)."""
     lock_content = f"# uv.lock for {version}\n".encode()
     lock_sha = hashlib.sha256(lock_content).hexdigest()
     manifest = {
@@ -74,7 +76,7 @@ def _make_bundle(
 
 
 def _releases_payload(bundle_bytes: bytes, sha_text: str) -> list[dict]:
-    """模拟 GitHub /releases 列表：一个 stable 与一个更高的 beta 预发布。"""
+    """Simulate the GitHub /releases list: a stable and a higher beta prerelease."""
     stable_assets = [
         {
             "name": "update-bundle-3.2.0.zip",
@@ -150,7 +152,7 @@ def _read_schema_db(path: Path) -> int:
 
 
 def _default_handler(bundle_bytes: bytes, sha_hex: str, sig_b64: str | None = None):
-    """路由 GitHub API 与下载 URL 到对应的响应。"""
+    """Route GitHub API and download URLs to the matching responses."""
     signature = sig_b64 if sig_b64 is not None else _sign_bytes(bundle_bytes)
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -345,11 +347,13 @@ class TestApplyUpdate:
         assert res.success is True
         applied = json.loads((tmp_path / "u" / "applied.json").read_text())
         assert applied["schema_version_before"] == 7
-        # schema_version_after 在 apply 时不可知（迁移下次启动才跑），不得记录
+        # schema_version_after is unknowable at apply time (migration runs at next
+        # start) and must not be recorded
         assert "schema_version_after" not in applied
         backup_db = tmp_path / "u" / applied["db_backup"]["path"]
         assert _read_schema_db(backup_db) == 7
-        # backup API 快照是独立一致文件，不携带活库的 -wal/-shm 边车
+        # the backup API snapshot is a standalone consistent file without the live DB's
+        # -wal/-shm sidecars
         assert not (backup_db.parent / "data.db-wal").exists()
         assert not (backup_db.parent / "data.db-shm").exists()
 
@@ -397,7 +401,8 @@ class TestApplyUpdate:
     @pytest.mark.asyncio
     async def test_bad_signature_aborts_without_promote(self, tmp_path, bundle):
         data, sha = bundle
-        # 用错误密钥签名：sha256 校验通过但验签必失败
+        # sign with the wrong key: the sha256 check passes but signature verification
+        # must fail
         wrong_key = Ed25519PrivateKey.generate()
         bad_sig = base64.b64encode(wrong_key.sign(data)).decode()
         up = Updater(
@@ -420,14 +425,15 @@ class TestApplyUpdate:
         up = _updater_for_apply(tmp_path, data, sha)
         res = await up.apply_update("beta")
         assert res.success is True
-        # boot_overlay 每次启动都要用留存的已验签 zip + 签名重新验签
+        # boot_overlay re-verifies the retained verified zip + signature on every start
         assert (tmp_path / "u" / "bundle.zip").read_bytes() == data
         assert (tmp_path / "u" / "bundle.zip.sig").exists()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("image", "min_image_version"),
-        # 第二组：已发布的 3.3 镜像在 beta 通道拿到 4.x bundle（缺 ab_sdk 与新依赖）
+        # second set: a released 3.3 image on the beta channel gets a 4.x bundle
+        # (missing ab_sdk and new dependencies)
         [("3.3.0-beta.1", "9.9.9"), ("3.3.6", "4.0.0-beta.1")],
     )
     async def test_incompatible_min_image_version_aborts(
@@ -440,7 +446,8 @@ class TestApplyUpdate:
         assert res.success is False
         assert "too old" in res.message.lower()
         assert not (tmp_path / "u" / "current").exists()
-        # boot_overlay 不看 min_image_version，只要没有留存的 bundle 就不会应用
+        # boot_overlay ignores min_image_version; it is simply never applied without a
+        # retained bundle
         assert not (tmp_path / "u" / "bundle.zip").exists()
 
     @pytest.mark.asyncio
@@ -448,7 +455,8 @@ class TestApplyUpdate:
         data, sha = bundle
         up = _updater_for_apply(tmp_path, data, sha)
         await up.apply_update("beta")
-        # 应用第二次（复用同一 bundle）：旧 current 应被移到 backup。
+        # apply a second time (reusing the bundle): the old current should move to
+        # backup.
         up._cache = None
         await up.apply_update("beta")
         assert (tmp_path / "u" / "backup").exists()
@@ -461,7 +469,9 @@ class TestApplyUpdate:
 
 
 def _seed_backup_bundles(root):
-    """正常签名流程下 backup 树总是伴随留存的已验签 bundle 及其签名。"""
+    """With the normal signing flow the backup tree always comes with the retained
+    verified bundle and its signature.
+    """
     for name in (
         "bundle.zip",
         "bundle.zip.sig",
@@ -492,15 +502,18 @@ class TestRollback:
         assert cur["version"] == "3.2.0"
         applied = json.loads((root / "applied.json").read_text())
         assert applied["version"] == "3.2.0"
-        # bundle 与 backup-bundle 同步互换，boot_overlay 验签对象跟 current 一致
+        # bundle and backup-bundle swap together, so boot_overlay verifies what matches
+        # current
         assert (root / "bundle.zip").read_bytes() == b"stub-bundle-backup.zip"
         assert (root / "bundle-backup.zip").read_bytes() == b"stub-bundle.zip"
 
     @pytest.mark.asyncio
     async def test_rollback_without_backup_bundle_reverts_to_image(self, tmp_path):
-        """backup 树存在但没有留存的已验签 bundle-backup.zip（旧 beta 遗留）：
-        直接互换会把 bundle.zip 换丢，boot_overlay 下次启动拒绝并清除覆盖层。
-        必须改走"回退镜像版本"路径，而不是报告回滚成功却落在另一个版本。"""
+        """The backup tree exists without a retained verified bundle-backup.zip (left by
+        old betas): a direct swap would lose bundle.zip, and boot_overlay would reject
+        and clear the overlay at next start. It must take the "roll back to the image
+        version" path instead of reporting success while landing on another version.
+        """
         root = tmp_path / "u"
         current = root / "current"
         backup = root / "backup"
@@ -515,7 +528,7 @@ class TestRollback:
         up = Updater(root=root, current_version="3.3.0", image_version="3.1.0")
         res = await up.rollback()
         assert res.success is True
-        assert res.version == "3.1.0"  # 镜像版本，而非无法验签的 3.2.0
+        assert res.version == "3.1.0"  # the image version, not the unverifiable 3.2.0
         assert not current.exists()
         assert not backup.exists()
         assert not (root / "bundle.zip").exists()
@@ -554,12 +567,14 @@ class TestRollback:
         res = await up.rollback()
 
         assert res.success is True
-        # schema 自 apply 后前进过（4 -> 9），旧代码读不了新库，必须还原快照
+        # the schema advanced since apply (4 -> 9); old code cannot read the new DB, so
+        # the snapshot must be restored
         assert _read_schema_db(db_path) == 4
         applied = json.loads((root / "applied.json").read_text())
         assert applied["schema_version_before"] == 9
         assert applied["schema_version_after"] == 4
-        # 快照目录用后即焚，避免下一轮回滚误还原陈旧快照
+        # the snapshot directory is discarded after use so the next rollback does not
+        # restore a stale one
         assert not (root / "db-backup").exists()
 
     @pytest.mark.asyncio
@@ -595,7 +610,8 @@ class TestRollback:
         res = await up.rollback()
 
         assert res.success is True
-        # schema 没变：保留活库，不得用快照抹掉更新后写入的数据
+        # schema unchanged: keep the live DB; the snapshot must not wipe data written
+        # after the update
         assert _read_schema_db(db_path) == 4
 
     @pytest.mark.asyncio
@@ -610,7 +626,8 @@ class TestRollback:
         _seed_backup_bundles(root)
         db_path = tmp_path / "data" / "data.db"
         _seed_schema_db(db_path, 9)
-        # 上一轮更新遗留的快照目录；本轮 applied.json 没有 db_backup 记录
+        # snapshot directory left by the previous update; this round's applied.json has
+        # no db_backup record
         stale_backup = root / "db-backup" / "data.db"
         _seed_schema_db(stale_backup, 3)
         (root / "applied.json").write_text(
@@ -632,7 +649,7 @@ class TestRollback:
         res = await up.rollback()
 
         assert res.success is True
-        # 不得回退到磁盘残留的陈旧快照
+        # must not fall back to the stale snapshot left on disk
         assert _read_schema_db(db_path) == 9
 
     @pytest.mark.asyncio
@@ -688,10 +705,11 @@ class TestBootOverlay:
     def _seed(
         self, tmp_path, overlay_version, sign=True, stage_venv=True, with_sdk=True
     ):
-        """构造一个假的 /app 布局 + 已验签覆盖层。返回相关路径。
+        """Build a fake /app layout + verified overlay. Returns the relevant paths.
 
-        module 树与前端 dist 现在从已验签的 bundle.zip 解包，不再从 current/
-        复制；staged .venv 仍来自 current/.venv。
+        The module tree and frontend dist are now unpacked from the verified bundle.zip
+        instead of copied from current/; the staged .venv still comes from
+        current/.venv.
         """
         app = tmp_path / "app"
         (app / "module").mkdir(parents=True)
@@ -707,7 +725,7 @@ class TestBootOverlay:
         (updates / "bundle.zip").write_bytes(bundle_bytes)
         sig = _sign_bytes(bundle_bytes)
         if not sign:
-            # 篡改签名：验签必失败
+            # tamper with the signature: verification must fail
             sig = base64.b64encode(b"\x00" * 64).decode()
         (updates / "bundle.zip.sig").write_text(sig)
         (updates / "applied.json").write_text(json.dumps({"version": overlay_version}))
@@ -736,17 +754,19 @@ class TestBootOverlay:
             pubkey_path=pubkey,
         )
         assert applied is True
-        # module 树来自 zip 内 backend/src/module/__marker__.txt
+        # the module tree comes from backend/src/module/__marker__.txt inside the zip
         assert (app / "module" / "__marker__.txt").exists()
         assert not (app / "module" / "old.txt").exists()  # tree replaced, not merged
-        # module 依赖同版本的 ab_sdk，两者一起替换
+        # module depends on the same version of ab_sdk; replace both together
         assert (app / "ab_sdk" / "__marker__.txt").exists()
         assert not (app / "ab_sdk" / "old.txt").exists()
         assert (app / "dist" / "index.html").exists()
         assert (app / ".venv" / "pyvenv.cfg").read_text() == "overlay venv"
 
     def test_skips_overlay_without_sdk_tree(self, tmp_path):
-        """只换 module 不换 ab_sdk 会让新 module 在旧 SDK 上 ImportError。"""
+        """Replacing module without ab_sdk makes the new module fail with ImportError on
+        the old SDK.
+        """
         import boot_overlay
 
         app, updates, ivp, lock, pubkey = self._seed(tmp_path, "3.4.0", with_sdk=False)
@@ -808,11 +828,11 @@ class TestBootOverlay:
         )
         assert applied is False
         assert (app / "module" / "old.txt").exists()  # image kept
-        # 验签失败的覆盖层被清除
+        # the overlay that failed verification is cleared
         assert not (updates / "bundle.zip").exists()
 
     def test_rejects_legacy_overlay_without_bundle(self, tmp_path):
-        """只有 applied.json + current/（旧格式、无签名 bundle）必须拒绝。"""
+        """applied.json + current/ alone (old format, unsigned bundle) must be rejected."""
         import boot_overlay
 
         app = tmp_path / "app"
@@ -876,8 +896,10 @@ class TestBootOverlay:
     def test_exdev_fallback_restores_old_tree_on_partial_copy(
         self, tmp_path, monkeypatch
     ):
-        """EXDEV 就地替换中途失败（磁盘满/IO 错）不得留下残缺的 module 树——
-        必须恢复旧树，让启动继续跑镜像版本而不是 ImportError 崩溃循环。"""
+        """An EXDEV in-place replacement failing midway (disk full/IO error) must not
+        leave a partial module tree — the old tree must be restored so startup keeps
+        running the image version instead of crash-looping on ImportError.
+        """
         import errno
         import os as os_mod
         import shutil as shutil_mod
@@ -899,8 +921,9 @@ class TestBootOverlay:
 
         def fake_copy2(src, dst, *args, **kwargs):
             d = Path(dst)
-            # 只让"往 /app/module 里灌新文件"这一步失败；快照备份（old.txt）
-            # 与 staging 复制不受影响。
+            # fail only the step that pours new files into /app/module; the snapshot
+            # backup (old.txt)
+            # and staging copy are unaffected.
             if d.parent == app / "module" and d.name == "__marker__.txt":
                 raise OSError(errno.ENOSPC, "No space left on device")
             return real_copy2(src, dst, *args, **kwargs)
@@ -915,15 +938,18 @@ class TestBootOverlay:
             pubkey_path=pubkey,
         )
         assert applied is False
-        # 旧树必须完整恢复，不能是"删光了但没灌进去"的空壳
+        # the old tree must be fully restored, not an emptied shell that was never
+        # refilled
         assert (app / "module" / "old.txt").exists()
         assert not (app / "module" / "__marker__.txt").exists()
-        # 恢复用的快照目录不残留
+        # the restore snapshot directory is not left behind
         assert not (app / "module.ab_bak").exists()
 
     def test_overlay_chowns_replaced_trees_when_root(self, tmp_path, monkeypatch):
-        """以 root 落地覆盖层后必须把树交还应用用户：受限 UMASK（如 077）下
-        extractall 产物是 600/700 root:root，ab 读不了 → 启动崩溃循环。"""
+        """After laying the overlay as root, the tree must be handed back to the app
+        user: under a restrictive UMASK (e.g. 077) extractall output is 600/700
+        root:root, ab cannot read it → startup crash loop.
+        """
         import pwd
         import subprocess
 
@@ -959,8 +985,10 @@ class TestBootOverlay:
     def test_exdev_restore_also_chowns_restored_tree_when_root(
         self, tmp_path, monkeypatch
     ):
-        """EXDEV 部分复制失败后恢复的旧树同样要交还 ab：以 root 复制回来的
-        文件在受限 UMASK 下可能 600 root:root，不 chown 则恢复了也读不了。"""
+        """The old tree restored after a partial EXDEV copy must also be handed back to
+        ab: files copied back as root may be 600 root:root under a restrictive UMASK,
+        unreadable without chown.
+        """
         import errno
         import os as os_mod
         import pwd
@@ -1023,7 +1051,7 @@ class TestBootOverlay:
 def app():
     app = FastAPI()
     app.include_router(v1, prefix="/api")
-    # apply/rollback 通过 ctx.notifier 发更新结果通知
+    # apply/rollback send update result notifications via ctx.notifier
     ctx = MagicMock()
     ctx.notifier.send_event = AsyncMock()
     app.state.ctx = ctx

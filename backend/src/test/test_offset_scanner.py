@@ -362,15 +362,17 @@ class TestCheckBangumiUsesRealSignal:
     @pytest.mark.parametrize(
         ("season", "episode", "kept_after_catch_up"),
         [
-            (1, 13, True),  # 只超出集数：TMDB 跟上后也不自动清除，由用户处理
-            (2, 5, False),  # 季度对不上：TMDB 跟上后不再不匹配，自动清除
+            (1, 13, True),  # episode overflow only: never auto-cleared
+            (2, 5, False),  # season mismatch: gone once TMDB catches up, auto-cleared
         ],
         ids=["overflow-only", "season-mismatch"],
     )
     async def test_airing_show_flag_notifies_once(
         self, season, episode, kept_after_catch_up
     ):
-        """连载中的番剧标记后只通知一次；只超出集数的标记不随复扫清除（#1072）。"""
+        """An airing bangumi is notified only once after being flagged; flags that only
+        exceed the episode count are not cleared by rescans (#1072).
+        """
         scanner = OffsetScanner()
         async with Database() as db:
             bangumi = make_bangumi(
@@ -403,30 +405,38 @@ class TestCheckBangumiUsesRealSignal:
                 updated = await db.bangumi.search_id(bangumi.id)
             return event, updated.needs_review
 
-        # 首次扫描：标记并通知一次
+        # first scan: flag and notify once
         event, needs_review = await scan()
         assert isinstance(event, OffsetReviewEvent)
         assert needs_review is True
 
-        # 复扫仍是同样的不匹配：保留标记，不再通知
+        # rescan with the same mismatch: keep the flag, no new notification
         assert await scan() == (None, True)
 
-        # TMDB 跟上（多了第 13 集和第 2 季）后复扫：不再通知
+        # rescan after TMDB catches up (gains episode 13 and season 2): no new
+        # notification
         tmdb_info.last_season = 2
         tmdb_info.season_episode_counts = {1: 13, 2: 12}
         assert await scan() == (None, kept_after_catch_up)
 
 
 class TestRescanFlaggedBangumi:
-    """已标记的番剧重新扫描：误报自动清除，其余情况保留标记（#1072）。"""
+    """Rescanning flagged bangumi: false positives are auto-cleared, otherwise the flag
+    is kept (#1072).
+    """
 
     @pytest.mark.parametrize(
         ("episode", "season_offset", "tmdb_found", "expected_reason"),
         [
-            (6, 0, True, None),  # TMDB 已更新 / 解析已修正：不再不匹配，清除
-            (13, 0, True, "调整后集数13超出TMDB该季的12集"),  # 仍不匹配：换成新原因
-            (6, -1, True, "旧原因"),  # 用户已手动配置偏移：不动
-            (6, 0, False, "旧原因"),  # TMDB 暂时查不到：没有新结论，不动
+            (6, 0, True, None),  # now matches: cleared
+            (
+                13,
+                0,
+                True,
+                "Adjusted episode 13 exceeds the 12 episodes TMDB lists for this season",
+            ),  # new reason
+            (6, -1, True, "旧原因"),  # manual offset: keep
+            (6, 0, False, "旧原因"),  # TMDB unavailable: keep
         ],
         ids=["no-mismatch", "still-mismatch", "user-offset", "tmdb-miss"],
     )
@@ -443,7 +453,8 @@ class TestRescanFlaggedBangumi:
                 episode_offset=0,
             )
             await db.bangumi.add(bangumi)
-            # 建议偏移非 0 的真实不匹配标记；只超出集数的标记不自动清除
+            # a real mismatch flag with a non-zero suggested offset; episode-only flags
+            # are not auto-cleared
             await db.bangumi.set_needs_review(
                 bangumi.id, reason, suggested_season_offset=-1
             )
@@ -463,7 +474,7 @@ class TestRescanFlaggedBangumi:
         ):
             event = await scanner._check_bangumi(bangumi)
 
-        # 已标记过的番剧不再重复发送检查通知
+        # flagged bangumi get no repeated check notification
         assert event is None
         async with Database() as db:
             updated = await db.bangumi.search_id(bangumi.id)

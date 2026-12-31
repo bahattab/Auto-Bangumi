@@ -1,10 +1,13 @@
-# vulture 白名单：这里登记的名字被确认为「不是死代码」，按原因分组。
-# 新增条目前先确认它确实有用；真正的死代码应当删除而不是加进来。
+# vulture whitelist: names registered here are confirmed "not dead code", grouped by
+# reason.
+# Before adding an entry, confirm it is really used; real dead code should be deleted,
+# not added.
 # ruff: noqa
 # type: ignore
 _ = object()
 
-# --- pydantic / SQLModel 字段：经序列化（API 响应、数据库列）使用 ---
+# --- pydantic / SQLModel fields: used through serialization (API responses, DB columns)
+# ---
 suggested_offset
 total_seasons
 has_mismatch
@@ -14,6 +17,8 @@ message_zh
 message_en
 family
 item_count
+download_path  # setup status, read by the WebUI wizard
+_.download_path
 last_seen_at
 needs_review_reason
 _.needs_review_reason
@@ -36,48 +41,51 @@ has_web
 readme
 update_available
 
-# --- 协议 / 回调签名要求的参数 ---
-connection_record  # SQLAlchemy connect 事件回调
+# --- parameters required by protocol / callback signatures ---
+connection_record  # SQLAlchemy connect event callback
 exc_value  # __aexit__
 traceback  # __aexit__
-hash_  # for 循环解包
+hash_  # for loop unpacking
 
-# --- 模块级 __getattr__（PEP 562）：解释器在属性缺失时调用 ---
+# --- module-level __getattr__ (PEP 562): called by the interpreter on missing
+# attributes ---
 __getattr__
 
-# --- 测试 / e2e 支撑：生产路径不调用 ---
+# --- test / e2e support: not called by production paths ---
 _.check_single  # e2e worker
-_.set_renamed_path  # aria2 测试构造状态
-_.add_mock_torrent  # MockDownloader 测试辅助
-_.get_state  # MockDownloader 测试辅助
+_.set_renamed_path  # builds state for aria2 tests
+_.add_mock_torrent  # MockDownloader test helper
+_.get_state  # MockDownloader test helper
 _reset_client_cache  # conftest
-create_tables  # 同步建表，迁移测试使用
-clear_network_cache  # 测试隔离 lru_cache
-_.contains  # tokenizer Span API，测试覆盖
-_.decision_for  # tokenizer trace API，测试覆盖
-load_corpus  # tokenizer 基准测试工具
+create_tables  # synchronous table creation, used by migration tests
+clear_network_cache  # isolates lru_cache in tests
+_.contains  # tokenizer Span API, covered by tests
+_.decision_for  # tokenizer trace API, covered by tests
+load_corpus  # tokenizer benchmark tool
 run_benchmark
 render_text
 
-# --- 插件运行时（module/plugin）---
-_.drain  # 等待事件处理完，测试使用
-# 动态创建插件包时设置的模块属性
+# --- plugin runtime (module/plugin) ---
+_.drain  # waits for events to be processed, used by tests
+# module attributes set when plugin packages are created dynamically
 _.__path__
 _.__package__
 
 # --- P3 ingest ---
-# 内置插件：由插件加载器按 plugin.toml 的 entry 导入，钩子经 @hook 扫描登记
+# built-in plugins: imported by the loader via plugin.toml entry, hooks registered by
+# scanning @hook
 IngestFilters
 _.include_regex
 
 # --- P4 organize ---
-# 内置插件：由插件管理器按 plugin.toml 加载，经 @provider / @subscribe 登记
+# built-in plugins: loaded by the manager via plugin.toml, registered via @provider /
+# @subscribe
 RenamePlugin
 _.pn_strategy
 _.advance_strategy
 _.template_strategy
 HardlinkPlugin
 MediaServerRefresh
-_.on_organized  # hardlink 与 media-server-refresh 共用
-_.on_linked  # media-server-refresh 订阅 hardlink.linked
-_.api  # 插件 HTTP 路由，宿主挂载到 /api/v1/plugins/<id>/
+_.on_organized  # shared by hardlink and media-server-refresh
+_.on_linked  # media-server-refresh subscribes to hardlink.linked
+_.api  # plugin HTTP routes, mounted by the host at /api/v1/plugins/<id>/

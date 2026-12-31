@@ -93,7 +93,7 @@ def same_release_identity(old: RevisionIdentity, new: RevisionIdentity) -> bool:
 
 
 def revision_snapshot(identity: RevisionIdentity | None) -> Revision | None:
-    """交给 conflict_policy 的只读快照。"""
+    """Read-only snapshot handed to conflict_policy."""
     if identity is None:
         return None
     return Revision(
@@ -108,8 +108,9 @@ def revision_snapshot(identity: RevisionIdentity | None) -> Revision | None:
 
 
 class CoreConflictPolicy:
-    """宿主自带的 ``conflict_policy``（``hold`` / ``replace``）：只在唯一占用者
-    与新种子都是单文件、且新种子是严格的版本升级时，按 ``action`` 决定是否替换。"""
+    """The host's built-in ``conflict_policy`` (``hold`` / ``replace``): decides per
+    ``action`` whether to replace only when both the sole occupant and the new torrent
+    are single-file and the new torrent is a strict version upgrade."""
 
     def __init__(self, action: ConflictAction) -> None:
         self.action = action

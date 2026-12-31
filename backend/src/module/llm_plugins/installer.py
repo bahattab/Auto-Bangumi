@@ -1,7 +1,8 @@
-"""LLM 提供商插件安装管线（下载 / 验签 / 解包由 ``module.plugin.installer`` 提供）。
+"""LLM provider plugin install pipeline (download / verify / unpack come from
+``module.plugin.installer``).
 
-LLM 插件仍使用 ``plugin.json`` 清单，发布在 ``llm-plugins`` tag；通用插件走
-``module.plugin.installer.PluginInstaller``。
+LLM plugins still use the ``plugin.json`` manifest and are published under the
+``llm-plugins`` tag; general plugins use ``module.plugin.installer.PluginInstaller``.
 """
 
 import json
@@ -53,8 +54,8 @@ class PluginInstaller(SignedCatalogInstaller):
         from module.parser import title_parser
         from module.parser.analyser.providers.registry import registry
 
-        # 让全局注册表从本安装器的插件根扫描（生产环境两者默认同为
-        # config/plugins；测试用 tmp_path 时也据此对齐）。
+        # Make the global registry scan this installer's plugin root (in production
+        # both default to config/plugins; this also aligns them for tmp_path tests).
         registry._plugins_root = self.root
         registry.invalidate(plugin_id)
         title_parser.reset_cache()

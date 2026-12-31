@@ -42,7 +42,8 @@ const builtinProviderTypes: {
   { value: 'webhook', label: 'Webhook' },
 ];
 const pluginProviders = usePluginProviders();
-// 插件提供的渠道追加在内置渠道之后；其凭据在插件自己的配置里填写
+// Plugin-provided channels are appended after built-in ones; their credentials are
+// filled in the plugin's own config
 const providerTypes = computed(() => [
   ...builtinProviderTypes,
   ...pluginProviders.value.notifier.map((id) => ({
@@ -58,7 +59,7 @@ const providerFields: Record<
     key: keyof NotificationProviderConfig;
     label: string | (() => string);
     placeholder: string;
-    // 有选项时渲染为可清空的下拉框
+    // Rendered as a clearable dropdown when there are options
     options?: string[];
   }[]
 > = {
@@ -151,7 +152,7 @@ const newProvider = ref<NotificationProviderConfig>({
   enabled: true,
 });
 
-// Testing state：列表与对话框各用一份结果，互不串扰
+// Testing state: the list and the dialog each keep their own result, without cross-talk
 interface TestResult {
   success: boolean;
   message: string;
@@ -159,11 +160,12 @@ interface TestResult {
 const testingIndex = ref(-1);
 const listResult = ref<TestResult | null>(null);
 const dialogResult = ref<TestResult | null>(null);
-// 对话框打开或关闭都清掉上一次的测试结果
+// Opening or closing the dialog clears the previous test result
 watch([showAddDialog, showEditDialog], () => {
   dialogResult.value = null;
 });
-// 插件提供的渠道没有内置字段，凭据在插件自己的配置里填写
+// Plugin-provided channels have no built-in fields; credentials are filled in the
+// plugin's own config
 const isPluginType = computed(
   () => !(newProvider.value.type in providerFields)
 );
@@ -192,7 +194,8 @@ function getProviderLabel(type: string): string {
   return providerTypes.value.find((p) => p.value === type)?.label || type;
 }
 
-// 品牌图标走 simple-icons，其余类型用 Lucide，未知（插件）类型回落到 Bell
+// Brand icons come from simple-icons, other types use Lucide, unknown (plugin) types
+// fall back to Bell
 const brandIcons: Record<string, string> = {
   telegram: 'i-simple-icons-telegram',
   discord: 'i-simple-icons-discord',
@@ -214,8 +217,9 @@ function openAddDialog() {
   showAddDialog.value = true;
 }
 
-// 新增时切换类型：清掉上一类型的字段。Bark 也读 url（点击跳转），
-// 残留的 Webhook URL 会被一起发出去
+// Switching type while adding: clear the previous type's fields. Bark also reads url
+// (tap to open),
+// so a leftover Webhook URL would be sent along
 function changeType(type: NotificationProviderConfig['type']) {
   newProvider.value = { type, enabled: newProvider.value.enabled };
 }
@@ -286,9 +290,12 @@ async function runTest(
   }
 }
 
-// 已保存且未改动的行按下标使用后端保存的配置：前端拿到的密钥是掩码，
-// 发回去必然失败；插件渠道的自带字段也只有后端的完整配置里才有。
-// 其余行（新增、删除后下标错位、已编辑）在后端没有对应项，按当前配置测试
+// Saved, unmodified rows use the backend's saved config by index: the key the frontend
+// has is masked,
+// and sending it back would always fail; a plugin channel's own fields also exist only
+// in the backend's full config.
+// Other rows (new, index shifted after deletion, edited) have no backend counterpart,
+// so test with the current config
 async function testProvider(index: number) {
   testingIndex.value = index;
   listResult.value = null;
@@ -608,7 +615,8 @@ function getFieldsForType(type: string) {
   min-width: 0;
   transition: opacity var(--transition-normal);
 
-  // 停用只淡化信息区，“重新启用”等操作按钮保持可点的样子
+  // Disabling only dims the info area; action buttons such as “re-enable” keep looking
+  // clickable
   .provider-disabled & {
     opacity: 0.5;
   }
@@ -645,11 +653,12 @@ function getFieldsForType(type: string) {
 }
 
 .footer-test {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .field-textarea {
-  // Soft Ink 填充式多行输入（ab-input 组件暂不支持 textarea）
+  // Soft Ink filled multiline input (the ab-input component doesn't support textarea
+  // yet)
   width: 100%;
   padding: 8px 11px;
   border: 1px solid transparent;

@@ -117,7 +117,7 @@ export const useSearchStore = defineStore('search', () => {
     openSearch();
   }
 
-  // 输入被清空时停掉进行中的搜索流：空输入框不该继续转圈
+  // Stop the running search stream when the input is cleared: an empty box should not keep spinning
   watch(keyword, (val) => {
     if (!val.trim()) {
       closeSearch();

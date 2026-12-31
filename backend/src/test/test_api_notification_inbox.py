@@ -1,4 +1,4 @@
-"""通知中心 REST API（/notification/messages*）。"""
+"""Notification center REST API (/notification/messages*)."""
 
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch

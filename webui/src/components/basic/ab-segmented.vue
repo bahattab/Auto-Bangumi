@@ -6,7 +6,8 @@ export interface AbSegmentedOption {
   value: string;
 }
 
-// 视图/筛选切换：Soft Ink 下划线标签页（无浮动滑块），方向键可导航。
+// View/filter switch: Soft Ink underline tabs (no floating slider), navigable with
+// arrow keys.
 const { size = 'md', options } = defineProps<{
   options: AbSegmentedOption[];
   size?: 'sm' | 'md';

@@ -1,4 +1,6 @@
-"""插件运行时：清单、注册表、钩子执行、事件总线、加载器与生命周期管理。"""
+"""Plugin runtime: manifest, registry, hook execution, event bus, loader and lifecycle
+management.
+"""
 
 import asyncio
 import sys
@@ -95,9 +97,15 @@ class TestManifest:
             ("not toml [", "TOML"),
             ("[other]\nid = 'x'", "[plugin]"),
             (MANIFEST.format(id="Bad_ID", sdk=">=0.1", entry="a:B"), "id"),
-            (MANIFEST.format(id="core", sdk=">=0.1", entry="a:B"), "保留"),
-            # local 是 config/plugins/ 下本地插件的目录名
-            (MANIFEST.format(id="local", sdk=">=0.1", entry="a:B"), "保留"),
+            (
+                MANIFEST.format(id="core", sdk=">=0.1", entry="a:B"),
+                "reserved by the host",
+            ),
+            # local is the directory name of a local plugin under config/plugins/
+            (
+                MANIFEST.format(id="local", sdk=">=0.1", entry="a:B"),
+                "reserved by the host",
+            ),
             (MANIFEST.format(id="ok", sdk="garbage", entry="a:B"), "sdk"),
             (MANIFEST.format(id="ok", sdk=">=0.1", entry="no-colon"), "entry"),
         ],
@@ -146,7 +154,8 @@ class TestManifest:
         [
             ("manual-pick", "ab-plugin-manual-pick", True),
             ("manual-pick", "ab-plugin-manual-pick-panel", True),
-            # 元素名须落在本插件 id 的命名空间内，不能占用别的插件的名字
+            # element names must be within this plugin id's namespace and cannot take
+            # another plugin's name
             ("other", "ab-plugin-manual-pick", False),
             ("manual", "ab-plugin-manualpick", False),
         ],
@@ -179,12 +188,12 @@ def make_registry() -> ExtensionRegistry:
 class TestRegistry:
     def test_redeclare_with_different_definition_fails(self):
         registry = make_registry()
-        registry.declare(ExtensionPoint("torrent.filter", "filter"))  # 相同定义：幂等
+        registry.declare(ExtensionPoint("torrent.filter", "filter"))  # same: idempotent
         with pytest.raises(RegistryError):
             registry.declare(ExtensionPoint("torrent.filter", "transform"))
 
     def test_unknown_point(self):
-        with pytest.raises(RegistryError, match="未知扩展点"):
+        with pytest.raises(RegistryError, match="Unknown extension point"):
             make_registry().add_hook("nope", HookEntry("p", print, 100, None))
 
     def test_kind_mismatch(self):
@@ -197,7 +206,7 @@ class TestRegistry:
     def test_provider_id_conflict(self):
         registry = make_registry()
         registry.add_provider("rename_strategy", ProviderEntry("a", "pn", print))
-        with pytest.raises(RegistryError, match="已被插件 a 占用"):
+        with pytest.raises(RegistryError, match="already taken by plugin a"):
             registry.add_provider("rename_strategy", ProviderEntry("b", "pn", print))
 
     def test_hook_order(self):
@@ -423,7 +432,7 @@ class TestHostContext:
         ctx.bus.publish(Synced())
         await asyncio.gather(*context._notify_tasks)
         await bus.drain()
-        # send_event 自己负责发布到总线，PluginBus 不再重复入队
+        # send_event publishes to the bus itself; PluginBus does not enqueue it again
         assert sent == [Synced()] and on_bus == []
         await bus.close()
 
@@ -513,7 +522,7 @@ class TestLoader:
             local_root=tmp_path / "none",
             entry_point_group="ab-test-none",
         )
-        with pytest.raises(PluginLoadError, match="原生扩展"):
+        with pytest.raises(PluginLoadError, match="native extension"):
             candidates[0].load()
 
     def test_vendor_dependencies_are_importable(self, tmp_path):
@@ -540,9 +549,9 @@ class TestLoader:
     @pytest.mark.parametrize(
         "source, message",
         [
-            ("class DemoPlugin:\n    pass\n", "不是 ab_sdk.Plugin"),
-            ("raise RuntimeError('boom')\n", "导入 demo 失败"),
-            ("X = 1\n", "不存在"),
+            ("class DemoPlugin:\n    pass\n", "is not a subclass of ab_sdk.Plugin"),
+            ("raise RuntimeError('boom')\n", "Failed to import demo"),
+            ("X = 1\n", "does not exist"),
         ],
     )
     def test_invalid_entry(self, tmp_path, source, message):
@@ -724,7 +733,7 @@ class TestManager:
         await manager.start()
         [status] = manager.statuses()
         assert status.state == "disabled"
-        # 只导入代码取 schema：不 setup、不注册扩展
+        # only import the code to get the schema: no setup, no extension registration
         assert recorder.events == []
         assert (status.config_schema is not None) == expect_schema
         if expect_schema:
@@ -753,7 +762,8 @@ class TestManager:
         await manager.start()
         assert (manager.statuses()[0].config_schema is None) == first_probe_fails
 
-        # 升级插件目录后重新发现：换成 config_model 不同的新类
+        # rediscover after upgrading the plugin directory: replaced by a new class with
+        # a different config_model
         new = type("NewPlugin", (Plugin,), {"config_model": NewOptions})
         manager._discover = lambda: ([candidate_for(new, default_enabled=False)], [])
         await manager.apply_settings()
@@ -764,7 +774,7 @@ class TestManager:
         "conf, sdk, message",
         [
             ({"options": {"demo": {"min_size": "nope"}}}, ">=0.1,<1", "min_size"),
-            ({}, ">=9", "需要 ab_sdk"),
+            ({}, ">=9", "requires ab_sdk"),
         ],
     )
     async def test_load_errors_are_reported(self, tmp_path, conf, sdk, message):
@@ -821,7 +831,7 @@ class TestManager:
         await manager.start()
         assert manager.registry.hooks("torrent.filter") == []
         assert manager.statuses()[0].error == "cannot connect"
-        # setup 中途创建的资源由 teardown 释放
+        # resources created midway through setup are released by teardown
         assert recorder.events == ["setup", "teardown"]
 
     async def test_disabling_failed_plugin_shows_disabled(self, tmp_path):
@@ -849,8 +859,8 @@ class TestManager:
 
         manager, _ = make_manager(candidate_for(Typo), tmp_path=tmp_path)
         await manager.start()
-        assert "未知扩展点" in (manager.statuses()[0].error or "")
-        # setup 未执行，没有需要释放的资源
+        assert "Unknown extension point" in (manager.statuses()[0].error or "")
+        # setup never ran, so there is nothing to release
         assert recorder.events == []
 
     async def test_apply_settings_reloads_on_option_change_only(self, tmp_path):
@@ -902,7 +912,7 @@ class TestManager:
         await manager.bus.drain()
         [status] = manager.statuses()
         assert status.state == "error"
-        assert "连续失败" in (status.error or "")
+        assert "consecutive failures" in (status.error or "")
         assert manager.registry.hooks("torrent.filter") == []
         assert len(seen) == 1
         await manager.stop()
@@ -929,7 +939,8 @@ class TestManager:
             candidate_for(build_plugin(recorder)), tmp_path=tmp_path
         )
         await manager.start()
-        # 熔断任务尚未拿到锁时，插件已被重新加载（安装升级 / dev_mode）
+        # the plugin was reloaded (install upgrade / dev_mode) before the breaker task
+        # got the lock
         manager._on_trip("demo", "连续失败 5 次")
         await manager.reload("demo")
         await asyncio.gather(*manager._pending)

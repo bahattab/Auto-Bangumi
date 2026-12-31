@@ -8,8 +8,8 @@ import VueRouter from 'vue-router/vite';
 import { VueRouterAutoImports } from 'vue-router/unplugin';
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite';
 
-// 与后端给 SPA 文档加的响应头一致（backend/src/main.py）。只加在 preview：
-// dev 服务器会注入内联脚本，会被这个策略拦下
+// Matches the response headers the backend adds to the SPA document (backend/src/main.py). Added to preview only:
+// the dev server injects inline scripts that this policy would block
 const headers = { 'Content-Security-Policy': "script-src 'self'" };
 
 // https://vitejs.dev/config/
@@ -64,7 +64,7 @@ export default defineConfig({
   },
   resolve: {
     tsconfigPaths: true,
-    // 只用运行时：模板都在构建期编译，不需要打包 @vue/compiler-*
+    // Runtime only: templates are compiled at build time, no need to bundle @vue/compiler-*
     alias: [
       { find: /^vue$/, replacement: 'vue/dist/vue.runtime.esm-bundler.js' },
     ],

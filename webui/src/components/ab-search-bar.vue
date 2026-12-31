@@ -2,7 +2,7 @@
 const { showModal, provider, loading } = storeToRefs(useSearchStore());
 const { toggleModal, getProviders } = useSearchStore();
 
-// 搜索弹窗首次打开时才加载
+// Loaded only when the search modal is first opened
 const { comp: SearchModal } = useLazyModal(
   showModal,
   () => import('./search/ab-search-modal.vue')

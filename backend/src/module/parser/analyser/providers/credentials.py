@@ -1,10 +1,11 @@
-"""订阅提供商凭据访问 + 进程内 auth generation 计数。
+"""Subscription provider credential access + in-process auth generation counter.
 
-- ``CredentialStore``：适配器唯一被允许的凭据通道（provider 域内
-  load/save/clear），内部 session-per-operation 开库。
-- ``auth_generation``：连接/断开时 bump（静默刷新不 bump），
-  title_parser 把它掺进单例键实现"换号即重建、刷新不抖动"。
-  AB 单进程部署，进程内计数即可。
+- ``CredentialStore``: the only credential channel allowed to adapters (within the
+  provider domain load/save/clear), opening the DB session-per-operation.
+- ``auth_generation``: bumped on connect/disconnect (not on silent refresh);
+  title_parser mixes it into the singleton key: "rebuild on account switch, no
+  churn on refresh".
+  AB is a single process, so an in-process counter suffices.
 """
 
 from .base import TokenSet
@@ -21,21 +22,23 @@ def bump_auth_generation(provider_id: str) -> None:
 
 
 class CredentialStore:
-    """单一提供商的凭据读写句柄（注入 AdapterContext.credentials）。"""
+    """Credential read/write handle of one provider (injected as
+    AdapterContext.credentials)."""
 
     def __init__(self, provider_id: str) -> None:
         self.provider_id = provider_id
 
     async def load(self) -> TokenSet | None:
-        # 延迟导入打破 database ↔ providers 循环（database 的 repo 依赖
-        # providers.base 的 TokenSet）。
+        # Deferred import breaks the database ↔ providers cycle (the database repo
+        # depends on TokenSet from providers.base).
         from module.database import Database
 
         async with Database() as db:
             return await db.llm_credential.get(self.provider_id)
 
     async def save(self, tokens: TokenSet) -> None:
-        """持久化凭据（含静默刷新——不 bump generation）。"""
+        """Persist credentials (including silent refresh, which doesn't bump
+        generation)."""
         from module.database import Database
 
         async with Database() as db:

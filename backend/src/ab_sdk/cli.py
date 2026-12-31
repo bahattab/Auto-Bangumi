@@ -1,6 +1,6 @@
-"""``ab-plugin`` 命令行：``new`` / ``validate`` / ``pack`` / ``dev``。
+"""``ab-plugin`` command line: ``new`` / ``validate`` / ``pack`` / ``dev``.
 
-只依赖 ``ab_sdk``，插件作者不需要安装宿主。
+Depends only on ``ab_sdk``, so plugin authors need not install the host.
 """
 
 import argparse
@@ -14,13 +14,14 @@ from string import Template
 from . import SDK_VERSION, points
 from .manifest import ID_RE, MANIFEST_NAME, TOOLING_DIRS, PluginManifest, check
 
-# 打包时排除的目录名与文件后缀：开发产物、测试与作者侧的工程文件
+# Directory names and files excluded from the package: dev artifacts, tests and
+# author-side project files
 _PACK_EXCLUDE_DIRS = TOOLING_DIRS | {
     "tests",
     "web-src",
-}  # web-src 是前端源码，运行时只用构建出的 web/
+}  # web-src is frontend source; only the built web/ is used at runtime
 _PACK_EXCLUDE_FILES = frozenset({".DS_Store", "pyproject.toml", "uv.lock"})
-_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)  # 固定时间戳，同样的内容打出同样的 sha256
+_ZIP_EPOCH = (1980, 1, 1, 0, 0, 0)  # fixed timestamp: same content, same sha256
 
 KINDS = ("rename", "notifier", "search")
 POINTS = {
@@ -29,7 +30,7 @@ POINTS = {
     "search": points.SEARCH_SITE,
 }
 
-# --------------------------------------------------------------------- 脚手架
+# --------------------------------------------------------------------- Scaffolding
 
 _MANIFEST = Template("""\
 [plugin]
@@ -44,7 +45,7 @@ extension_points = ["$point"]
 """)
 
 _PYPROJECT = Template("""\
-# 只用于本地开发与测试，不会被打进插件包（ab-plugin pack 排除它）
+# For local development and testing only; not packaged (ab-plugin pack excludes it)
 [project]
 name = "ab-plugin-$id"
 version = "0.1.0"
@@ -61,7 +62,7 @@ testpaths = ["tests"]
 
 _CODE = {
     "rename": Template('''\
-"""$name：重命名方式 $id。"""
+"""$name: rename method $id."""
 
 from ab_sdk import Plugin, points, provider
 from ab_sdk.rename import RenameInput, RenameStrategy, pad
@@ -78,7 +79,7 @@ class $cls(Plugin):
         return Strategy()
 '''),
     "notifier": Template('''\
-"""$name：通知渠道 $id。"""
+"""$name: notification channel $id."""
 
 from ab_sdk import Plugin, points, provider
 from ab_sdk.notify import NotificationMessage, NotifierFactory, NotifierSettings
@@ -89,14 +90,16 @@ class Channel:
         self.settings = settings
 
     async def send(self, message: NotificationMessage) -> bool:
-        # 在这里把 message 投递到你的服务，成功返回 True
+        # Deliver message to your service here; return True on success
         return True
 
     async def test(self) -> tuple[bool, str]:
         ok = await self.send(
-            NotificationMessage(kind="event", title="AutoBangumi", body="通知测试")
+            NotificationMessage(
+                kind="event", title="AutoBangumi", body="Notification test"
+            )
         )
-        return ok, "ok" if ok else "发送失败"
+        return ok, "ok" if ok else "send failed"
 
 
 class $cls(Plugin):
@@ -105,7 +108,7 @@ class $cls(Plugin):
         return Channel
 '''),
     "search": Template('''\
-"""$name：搜索站点 $id。"""
+"""$name: search site $id."""
 
 from ab_sdk import Plugin, points, provider
 from ab_sdk.search import SearchSite
@@ -114,7 +117,7 @@ from ab_sdk.search import SearchSite
 class $cls(Plugin):
     @provider(points.SEARCH_SITE, id="$id")
     def site(self) -> SearchSite:
-        # %s 会被替换为关键词
+        # %s is replaced with the keywords
         return SearchSite(url="https://example.org/rss?q=%s", parser="tmdb")
 '''),
 }
@@ -156,19 +159,19 @@ class TestSite(SearchSiteContract):
 _README = Template("""\
 # $name
 
-AutoBangumi 插件。
+AutoBangumi plugin.
 
 ```bash
-uv run ab-plugin validate .   # 校验清单与 SDK 版本
-uv run pytest                 # 契约测试
-uv run ab-plugin dev .        # 链接到 config/plugins/local/ 并开启热重载
-uv run ab-plugin pack .       # 打包为 dist/$id-<版本>.zip
+uv run ab-plugin validate .   # check manifest and SDK version
+uv run pytest                 # contract tests
+uv run ab-plugin dev .        # link into config/plugins/local/ and enable hot reload
+uv run ab-plugin pack .       # package as dist/$id-<version>.zip
 ```
 """)
 
 
 def scaffold(target: Path, plugin_id: str, kind: str) -> list[Path]:
-    """在 ``target`` 下创建插件骨架，返回创建的文件。"""
+    """Create a plugin skeleton under ``target``; returns the created files."""
     pkg = plugin_id.replace("-", "_")
     parts = {
         "point": POINTS[kind],
@@ -194,21 +197,22 @@ def scaffold(target: Path, plugin_id: str, kind: str) -> list[Path]:
     return created
 
 
-# --------------------------------------------------------------------- 校验
+# --------------------------------------------------------------------- Validation
 
 
 def _report(plugin_dir: Path) -> PluginManifest | None:
     manifest, problems = check(plugin_dir)
     for problem in problems:
-        print(f"错误：{problem}", file=sys.stderr)
+        print(f"error: {problem}", file=sys.stderr)
     return None if problems else manifest
 
 
-# --------------------------------------------------------------------- 打包
+# --------------------------------------------------------------------- Packaging
 
 
 def pack(plugin_dir: Path, out_dir: Path, manifest: PluginManifest) -> Path:
-    """打成 zip：内容在 zip 根（与签名目录的包布局一致），顺序与时间戳固定。"""
+    """Build the zip: content at the zip root (the signed catalog layout), with fixed
+    order and timestamps."""
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"{manifest.id}-{manifest.version}.zip"
     entries = []
@@ -232,21 +236,22 @@ def pack(plugin_dir: Path, out_dir: Path, manifest: PluginManifest) -> Path:
 
 
 def _config_file(config_dir: Path) -> Path:
-    # 开发版宿主读 config_dev.json，发布版读 config.json（module.conf.config）
+    # Dev hosts read config_dev.json, releases config.json (module.conf.config)
     for name in ("config_dev.json", "config.json"):
         if (config_dir / name).is_file():
             return config_dir / name
-    raise FileNotFoundError(f"{config_dir} 下没有配置文件，请先启动一次 AutoBangumi")
+    raise FileNotFoundError(f"no config file in {config_dir}; start AutoBangumi once")
 
 
 def link_dev(plugin_dir: Path, config_dir: Path, manifest: PluginManifest) -> Path:
-    """软链到 ``<config>/plugins/local/<id>``，并开启 dev_mode、allow_unsigned 与该插件。"""
+    """Symlink into ``<config>/plugins/local/<id>`` and enable dev_mode,
+    allow_unsigned and the plugin."""
     config_path = _config_file(config_dir)
     link = config_dir / "plugins" / "local" / manifest.id
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink() or link.exists():
         if not (link.is_symlink() and link.resolve() == plugin_dir):
-            raise FileExistsError(f"{link} 已存在且不指向 {plugin_dir}")
+            raise FileExistsError(f"{link} exists and does not point to {plugin_dir}")
     else:
         link.symlink_to(plugin_dir, target_is_directory=True)
 
@@ -261,19 +266,22 @@ def link_dev(plugin_dir: Path, config_dir: Path, manifest: PluginManifest) -> Pa
     return link
 
 
-# --------------------------------------------------------------------- 入口
+# --------------------------------------------------------------------- Entry point
 
 
 def _cmd_new(args: argparse.Namespace) -> int:
     if not ID_RE.match(args.id):
-        print("错误：id 只能由小写字母、数字和连字符组成", file=sys.stderr)
+        print(
+            "error: id may only contain lowercase letters, digits and hyphens",
+            file=sys.stderr,
+        )
         return 1
     target = Path(args.dir) / args.id
     if target.exists():
-        print(f"错误：{target} 已存在", file=sys.stderr)
+        print(f"error: {target} already exists", file=sys.stderr)
         return 1
     scaffold(target, args.id, args.kind)
-    print(f"已创建 {target}")
+    print(f"created {target}")
     return 0
 
 
@@ -281,7 +289,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     manifest = _report(Path(args.path).resolve())
     if manifest is None:
         return 1
-    print(f"{manifest.id} {manifest.version}：通过（SDK {SDK_VERSION}）")
+    print(f"{manifest.id} {manifest.version}: OK (SDK {SDK_VERSION})")
     return 0
 
 
@@ -302,35 +310,42 @@ def _cmd_dev(args: argparse.Namespace) -> int:
     try:
         link = link_dev(plugin_dir, Path(args.config_dir), manifest)
     except OSError as e:
-        print(f"错误：{e}", file=sys.stderr)
+        print(f"error: {e}", file=sys.stderr)
         return 1
     print(f"{link} -> {plugin_dir}")
-    print("已开启 plugins.dev_mode：重启 AutoBangumi 后，修改该目录会自动重载插件。")
+    print(
+        "plugins.dev_mode enabled: after restarting AutoBangumi, changes in this "
+        "directory reload the plugin automatically."
+    )
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="ab-plugin", description="AutoBangumi 插件工具"
+        prog="ab-plugin", description="AutoBangumi plugin tool"
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    new = sub.add_parser("new", help="创建插件骨架")
-    new.add_argument("id", help="插件 id（小写字母、数字、连字符）")
-    new.add_argument("--kind", choices=KINDS, default="rename", help="骨架类型")
-    new.add_argument("--dir", default=".", help="在此目录下创建（默认当前目录）")
+    new = sub.add_parser("new", help="create a plugin skeleton")
+    new.add_argument("id", help="plugin id (lowercase letters, digits, hyphens)")
+    new.add_argument("--kind", choices=KINDS, default="rename", help="skeleton type")
+    new.add_argument(
+        "--dir", default=".", help="create under this directory (default: current)"
+    )
     new.set_defaults(func=_cmd_new)
 
-    validate = sub.add_parser("validate", help="校验清单与 SDK 版本范围")
+    validate = sub.add_parser("validate", help="check manifest and SDK version range")
     validate.add_argument("path", nargs="?", default=".")
     validate.set_defaults(func=_cmd_validate)
 
-    pack_cmd = sub.add_parser("pack", help="打包为可安装的 zip")
+    pack_cmd = sub.add_parser("pack", help="package as an installable zip")
     pack_cmd.add_argument("path", nargs="?", default=".")
     pack_cmd.add_argument("-o", "--out", default="dist")
     pack_cmd.set_defaults(func=_cmd_pack)
 
-    dev = sub.add_parser("dev", help="链接到 config/plugins/local/ 并开启热重载")
+    dev = sub.add_parser(
+        "dev", help="link into config/plugins/local/ and enable hot reload"
+    )
     dev.add_argument("path", nargs="?", default=".")
     dev.add_argument("--config-dir", default="config")
     dev.set_defaults(func=_cmd_dev)

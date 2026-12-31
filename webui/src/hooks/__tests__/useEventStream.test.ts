@@ -59,7 +59,7 @@ async function freshEventStream() {
 }
 
 describe('useEventStream', () => {
-  // 单例在模块级注册 visibilitychange 监听且从不卸载；逐测试移除，避免旧实例串扰
+  // The singleton registers a module-level visibilitychange listener and never removes it; remove per test so old instances do not interfere
   const visibilityHandlers: EventListener[] = [];
   const realAddEventListener = document.addEventListener.bind(document);
 
@@ -261,7 +261,7 @@ describe('useEventStream', () => {
       const result = withSetup(() => useEventStream());
       const es = MockEventSource.instances.at(-1)!;
       es.onopen?.();
-      // 旧测试遗留的单例也会连接，故以当前数量为基线
+      // Singletons left over from earlier tests also connect, so use the current count as the baseline
       const baseline = MockEventSource.instances.length;
 
       setHidden(true);
@@ -269,7 +269,7 @@ describe('useEventStream', () => {
       expect(es.closed).toBe(true);
       expect(result.connected.value).toBe(false);
 
-      // 隐藏期间不会重连
+      // No reconnect while hidden
       vi.advanceTimersByTime(60_000);
       expect(MockEventSource.instances).toHaveLength(baseline);
 

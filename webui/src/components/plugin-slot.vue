@@ -4,9 +4,12 @@ import { tokensCss, usePluginHostDeps } from '@/hooks/usePluginHostDeps';
 import { loadPluginElement, watchPluginErrors } from '@/services/plugin-loader';
 import { createAbHost } from '@/services/plugin-host';
 
-// 前端挂载点（设计文档 3.8）：导入插件模块，在 Shadow DOM 中创建它声明的
-// custom element，并把 host / context 设置好后再插入文档。加载失败、元素
-// 未定义或运行时抛错时，只有这个挂载点显示失败提示，页面其余部分不受影响。
+// Frontend mount point (design doc 3.8): import the plugin module, create the custom
+// element it
+// declares inside a Shadow DOM, set host / context, then insert it into the document.
+// On load failure,
+// an undefined element or a runtime error, only this mount point shows a failure
+// notice; the rest of the page is unaffected.
 const props = defineProps<{
   ui: PluginUiSlot;
   context?: Record<string, unknown>;
@@ -22,7 +25,8 @@ let generation = 0;
 let teardown: (() => void) | null = null;
 
 function fail(error: unknown) {
-  // 不用 `[plugin:id]` 式模板串：UnoCSS 会把它当成任意属性规则
+  // No `[plugin:id]`-style template string: UnoCSS would treat it as an
+  // arbitrary-property rule
   console.error('plugin component failed:', props.ui.plugin_id, error);
   failed.value = true;
   loading.value = false;
@@ -39,7 +43,7 @@ async function mount() {
   loading.value = true;
   try {
     await loadPluginElement(props.ui);
-    // 等待导入期间已卸载或上下文又变了：丢弃这一次
+    // Unmounted or the context changed while awaiting the import: discard this attempt
     if (current !== generation) return;
 
     const { host, dispose } = createAbHost(
@@ -50,7 +54,8 @@ async function mount() {
     element.host = host;
     element.context = { ...props.context } as never;
 
-    // 包裹用的 Shadow DOM：隔离宿主的全局样式，并提供 --ab-* 主题变量
+    // Wrapper Shadow DOM: isolates the host's global styles and provides the --ab-*
+    // theme variables
     const root = target.shadowRoot ?? target.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
     style.textContent = tokensCss;
@@ -69,8 +74,9 @@ async function mount() {
   }
 }
 
-// 浏览器会缓存求值失败的模块（插件加载器只丢弃失败的 Promise），
-// 原地重新导入无法恢复，只能刷新页面
+// The browser caches modules that failed to evaluate (the plugin loader only discards
+// the failed Promise),
+// so re-importing in place cannot recover; only a page reload can
 function reload() {
   location.reload();
 }
@@ -83,7 +89,8 @@ function unmount() {
 
 onMounted(mount);
 onBeforeUnmount(unmount);
-// 上下文（如番剧 id）变化时重建元素，组件无需自己监听
+// Recreate the element when the context (e.g. anime id) changes, so the component
+// needn't watch it
 watch(
   () => JSON.stringify(props.context ?? {}),
   () => {
@@ -119,7 +126,8 @@ watch(
   font-family: var(--font-mono);
 }
 
-// 原因（多为 URL 或异常信息）单独一行，长串可在任意位置换行
+// The reason (usually a URL or exception message) gets its own line; long strings may
+// wrap anywhere
 .plugin-slot__reason {
   display: block;
   margin-top: 4px;

@@ -1,7 +1,8 @@
-"""周期任务的单次 tick 逻辑。
+"""Single-tick logic of the periodic tasks.
 
-每个函数就是原 ``sub_thread.py`` 里循环体的内容，去掉了 ``self`` 依赖，改为
-显式参数注入。异常由 :class:`PeriodicTask` 统一捕获，这里不再包裹顶层 try。
+Each function is the loop body from the former ``sub_thread.py``, with the ``self``
+dependency removed in favor of explicit parameter injection. Exceptions are caught
+uniformly by :class:`PeriodicTask`, so there is no top-level try here.
 """
 
 import asyncio
@@ -24,11 +25,13 @@ logger = logging.getLogger(__name__)
 async def rss_tick(analyser: RSSAnalyser, notifier: NotificationManager) -> None:
     """Analyse aggregate RSS feeds and refresh the RSS engine once."""
     async with DownloaderPool() as downloaders, Database() as db:
-        # 每个订阅本轮只拉取一次，聚合分析与下载匹配共用结果（#1026）
+        # Each subscription is fetched only once per round; aggregate analysis and
+        # download matching share the result (#1026)
         events = await RSSEngine(db).refresh_rss(downloaders, analyser=analyser)
     if events:
-        # 站内通知中心要求事件总是送达 notifier（send_event 内部先落库，
-        # 再按 settings.notification.enable 决定是否外发）。
+        # The notification center requires events to always reach the notifier
+        # (send_event stores them first, then decides whether to send them out per
+        # settings.notification.enable).
         # One provider's exception never blocks another event (send_event
         # itself gathers across providers); gathering across events too
         # means a tick with several RSS failures doesn't serialize their
@@ -52,7 +55,7 @@ async def rename_tick(notifier: NotificationManager) -> None:
 
 async def offset_scan_tick(notifier: NotificationManager) -> None:
     """Scan all bangumi for season/episode offset mismatches."""
-    # 扫描结果由 OffsetScanner.scan_all 自己记录，这里不再重复记一行
+    # Scan results are logged by OffsetScanner.scan_all itself; no second line here
     scanner = OffsetScanner()
     events = await scanner.scan_all()
     if events:
@@ -60,10 +63,12 @@ async def offset_scan_tick(notifier: NotificationManager) -> None:
 
 
 async def update_check_tick(notifier: NotificationManager) -> None:
-    """每日检查一次 GitHub Release，发现新版本时写入通知中心。
+    """Check GitHub Releases once a day; write to the notification center when a new
+    version is found.
 
-    ``UpdateAvailableEvent.once=True``（按最新版本号去重），同一版本终生只
-    提醒一次；检查失败（网络/限流）静默跳过，避免每天误报。
+    ``UpdateAvailableEvent.once=True`` (deduplicated by latest version), so each
+    version is announced only once ever; check failures (network/rate limit) are
+    skipped silently to avoid false reports every day.
     """
     result = await updater.check_update(settings.update.channel, force=False)
     if result.error:
@@ -86,6 +91,7 @@ async def calendar_tick() -> None:
     async with Database() as db:
         manager = TorrentManager(db)
         resp = await manager.refresh_calendar()
-        # 成功已由 TorrentManager.refresh_calendar 记录（含更新数量）
+        # Success is already logged by TorrentManager.refresh_calendar (with the
+        # update count)
         if not resp.status:
             logger.warning("Calendar refresh failed: %s", resp.msg_en)

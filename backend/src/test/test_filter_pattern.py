@@ -1,4 +1,4 @@
-"""排除过滤词编译（compile_filter）以及 RSS 侧对空过滤词的处理。"""
+"""Compiling exclusion filter words (compile_filter) and how RSS handles empty filters."""
 
 import re
 
@@ -6,7 +6,9 @@ from module.utils.filter_pattern import compile_filter
 
 
 def test_blank_terms_are_dropped():
-    """设置里多留一个空项时，"720|" 的空分支会匹配所有标题、排除全部种子。"""
+    """With an extra empty entry in settings, the empty branch of "720|" matches every
+    title and excludes all torrents.
+    """
     pattern = compile_filter(["720", "", "  "])
     assert pattern is not None
     assert pattern.search("[Sub] Title - 01 [720p]")
@@ -32,7 +34,9 @@ def test_flags_are_applied():
 
 
 def test_rss_engine_rule_filter_with_trailing_comma():
-    """规则 filter 由全局过滤词用逗号拼成，末尾多一个逗号不能排除所有种子。"""
+    """The rule filter is the global filter words joined by commas; a trailing comma
+    must not exclude every torrent.
+    """
     from module.rss.engine import RSSEngine
 
     engine = RSSEngine.__new__(RSSEngine)

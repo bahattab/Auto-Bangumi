@@ -35,11 +35,11 @@ Redesign the search bar component from a dropdown list to a full modal-based sea
 ┌─────────────────────────────────────────────────────────┐
 │  🔍 [Search input]         [provider ▼]           [×]  │
 ├─────────────────────────────────────────────────────────┤
-│ 字幕组:   [喵萌奶茶屋] [ANi] [桜都] [LoliHouse] [+3]    │
-│ 分辨率:   [1080p] [720p] [4K]                          │
-│ 字幕语言: [简中 CHS] [繁中 CHT] [双语] [内嵌] [外挂]     │
-│ 季度:     [S1] [S2] [剧场版]                           │
-│                                    [清除筛选] 8/24 结果 │
+│ Group:      [喵萌奶茶屋] [ANi] [桜都] [LoliHouse] [+3]  │
+│ Resolution: [1080p] [720p] [4K]                         │
+│ Subtitles:  [CHS] [CHT] [Dual] [Embedded] [External]    │
+│ Season:     [S1] [S2] [Movie]                           │
+│                            [Clear filters] 8/24 results │
 ├─────────────────────────────────────────────────────────┤
 │  ┌─────────┐ ┌─────────┐ ┌─────────┐                   │
 │  │ Result  │ │ Result  │ │ Result  │                   │
@@ -64,10 +64,10 @@ Redesign the search bar component from a dropdown list to a full modal-based sea
 
 ### Four Filter Dimensions
 
-1. **字幕组 (Subtitle Group)** - Fansub team name
-2. **分辨率 (Resolution)** - 720p, 1080p, 4K/2160p
-3. **字幕语言 (Subtitle Type)** - CHS (简中), CHT (繁中), 双语 (Dual), 内嵌 (Hardcoded), 外挂 (External ASS/SRT)
-4. **季度 (Season)** - S1, S2, Movie/剧场版, OVA
+1. **Subtitle Group** - Fansub team name
+2. **Resolution** - 720p, 1080p, 4K/2160p
+3. **Subtitle Type** - CHS (简中, Simplified), CHT (繁中, Traditional), 双语 (Dual), 内嵌 (Hardcoded), 外挂 (External ASS/SRT)
+4. **Season** - S1, S2, Movie/剧场版, OVA
 
 ### Auto-generated Filters
 
@@ -81,8 +81,8 @@ Redesign the search bar component from a dropdown list to a full modal-based sea
 - Multiple filters can be active simultaneously
 - Logic: AND within same category, OR across categories
 - Active filters show with filled background, inactive with outline style
-- "清除筛选" (Clear all) button appears when any filter is active
-- Result count updates dynamically: "显示 8 / 24 个结果"
+- "Clear all" button appears when any filter is active
+- Result count updates dynamically: "Showing 8 / 24 results"
 
 ### Overflow Handling
 
@@ -102,8 +102,8 @@ Redesign the search bar component from a dropdown list to a full modal-based sea
 │ │poster│  Frieren        │
 │ │      │  ─────────────  │
 │ └──────┘  喵萌奶茶屋     │
-│           1080p · 简中   │
-│           S1 · 全28集    │
+│           1080p · CHS    │
+│           S1 · 28 eps    │
 └──────────────────────────┘
 ```
 
@@ -126,10 +126,10 @@ Redesign the search bar component from a dropdown list to a full modal-based sea
 
 | State | Display |
 |-------|---------|
-| Initial | "输入关键词开始搜索" |
+| Initial | "Enter a keyword to start searching" |
 | Searching | Spinner in search input, cards stream in |
-| No results | "未找到相关结果，试试其他关键词" |
-| Filtered to zero | "没有符合筛选条件的结果" + "清除筛选" button |
+| No results | "No results found, try other keywords" |
+| Filtered to zero | "No results match the filters" + "Clear filters" button |
 
 ---
 
@@ -141,27 +141,27 @@ When user clicks a result card, a nested modal appears for review before subscri
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  添加订阅                                      [×]  │
+│  Add Subscription                              [×]  │
 ├─────────────────────────────────────────────────────┤
 │  ┌────────┐                                         │
 │  │        │  葬送的芙莉莲                           │
 │  │ poster │  Sousou no Frieren                      │
-│  │        │  ★ 9.2  ·  2023年秋  ·  全28集          │
+│  │        │  ★ 9.2  ·  Fall 2023  ·  28 eps         │
 │  └────────┘                                         │
 ├─────────────────────────────────────────────────────┤
-│  RSS 源:    [当前选择的RSS链接]              [复制] │
-│  字幕组:    喵萌奶茶屋                              │
-│  分辨率:    1080p                                   │
-│  字幕类型:  简体中文 (内嵌)                          │
+│  RSS feed:    [selected RSS link]          [Copy]   │
+│  Group:       喵萌奶茶屋                            │
+│  Resolution:  1080p                                 │
+│  Subtitles:   Simplified Chinese (embedded)         │
 ├─────────────────────────────────────────────────────┤
-│  高级设置 ▼                                         │
+│  Advanced Settings ▼                                │
 │  ┌─────────────────────────────────────────────┐   │
-│  │ 过滤规则:  [自动生成的filter]                │   │
-│  │ 保存路径:  /media/anime/葬送的芙莉莲/       │   │
-│  │ 重命名:    ☑ 启用自动重命名                  │   │
+│  │ Filter rule:  [auto-generated filter]       │   │
+│  │ Save path:    /media/anime/葬送的芙莉莲/    │   │
+│  │ Rename:       ☑ Enable auto rename          │   │
 │  └─────────────────────────────────────────────┘   │
 ├─────────────────────────────────────────────────────┤
-│                          [取消]    [确认订阅 ✓]     │
+│                        [Cancel]    [Subscribe ✓]    │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -169,8 +169,8 @@ When user clicks a result card, a nested modal appears for review before subscri
 
 - Shows parsed metadata for user review
 - Advanced settings collapsed by default
-- "确认订阅" adds to subscriptions and closes both modals
-- "取消" returns to search results (results preserved)
+- "Subscribe" adds to subscriptions and closes both modals
+- "Cancel" returns to search results (results preserved)
 - Escape key returns to search results (not full close)
 
 ---

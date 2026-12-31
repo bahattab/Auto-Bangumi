@@ -2,9 +2,11 @@
 import { ImageOff } from '@lucide/vue';
 import type { BangumiRule } from '#/bangumi';
 
+const { tr } = useTranslator();
 /**
- * ab-add-rss / ab-edit-rule 共用的番剧预览区块：海报 + 可编辑的标题/年份/季度。
- * 通过 v-model:rule 双向绑定，避免直接修改 props。
+ * Anime preview block shared by ab-add-rss / ab-edit-rule: poster + editable
+ * title/year/season.
+ * Two-way bound through v-model:rule, so props are not mutated directly.
  */
 defineProps<{
   posterSrc: string;
@@ -34,7 +36,7 @@ const rule = defineModel<BangumiRule>('rule', { required: true });
         :placeholder="$t('homepage.rule.official_title')"
       />
       <p v-if="rule.title_raw" class="bangumi-subtitle">
-        {{ rule.title_raw }}
+        {{ tr(rule.title_raw, true) }}
       </p>
       <div class="meta-row">
         <input
@@ -171,7 +173,8 @@ const rule = defineModel<BangumiRule>('rule', { required: true });
     color: var(--color-text-muted);
   }
 
-  // 缺年份：只用警示色下划线标记，不着底色、不改内边距（与标题左缘对齐）
+  // Missing year: mark with a warning-colored underline only, with no background and no
+  // padding change (left-aligned with the title)
   &--empty {
     border-bottom-color: var(--color-warning);
   }

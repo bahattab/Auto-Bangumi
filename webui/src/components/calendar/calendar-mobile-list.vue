@@ -2,6 +2,7 @@
 import { ImageOff } from '@lucide/vue';
 import type { BangumiGroup } from './types';
 
+const { tr } = useTranslator();
 const props = defineProps<{
   dayKeys: readonly string[];
   groupedByDay: Record<string, BangumiGroup[]>;
@@ -75,7 +76,7 @@ function posterSrc(link: string | null | undefined): string {
             <div class="calendar-row-info">
               <div class="calendar-row-title">
                 <span class="calendar-row-title-text">{{
-                  group.primary.official_title
+                  tr(group.primary.official_title)
                 }}</span>
                 <ab-badge
                   v-if="group.rules.length > 1"
@@ -137,7 +138,8 @@ function posterSrc(link: string | null | undefined): string {
   }
 }
 
-// 今天：accent 方块标记 + 墨色文字（DESIGN：accent 只用于日历的今天）
+// Today: accent square marker + ink text (DESIGN: accent is used only for today in the
+// calendar)
 .calendar-today-mark {
   display: inline-flex;
   align-items: center;
@@ -242,6 +244,6 @@ function posterSrc(link: string | null | undefined): string {
 
 .calendar-row-badge {
   flex-shrink: 0;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 </style>

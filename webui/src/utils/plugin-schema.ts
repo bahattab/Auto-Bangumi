@@ -15,23 +15,23 @@ export interface SchemaField {
   label: string;
   description: string;
   kind: SchemaFieldKind;
-  /** select 的候选值 */
+  /** Candidate values for select */
   options: (string | number)[];
-  /** integer 字段输入后取整 */
+  /** integer fields are rounded after input */
   integer: boolean;
-  /** objects（对象数组）每一行的字段 */
+  /** Fields of each row of objects (array of objects) */
   itemFields: SchemaField[];
   default: unknown;
-  /** 出现在 schema 的 required 列表中（pydantic 中没有默认值的字段） */
+  /** Listed in the schema's required list (fields without a default in pydantic) */
   required: boolean;
-  /** Optional 字段（anyOf 含 null），清空时存为 null */
+  /** Optional field (anyOf includes null); saved as null when cleared */
   nullable: boolean;
-  /** number 字段的取值范围 */
+  /** Value range of number fields */
   minimum?: number;
   maximum?: number;
 }
 
-/** 解开 pydantic 生成的 $ref 与 Optional（anyOf: [T, null]） */
+/** Resolve pydantic's $ref and Optional (anyOf: [T, null]) */
 function resolve(
   prop: JsonSchemaProperty,
   defs: Record<string, JsonSchemaProperty>
@@ -97,15 +97,15 @@ function buildFields(
   });
 }
 
-/** 把插件 config_model 的 JSON Schema 转成表单字段描述（保持声明顺序） */
+/** Turn a plugin config_model's JSON Schema into form field descriptions (keeping declaration order) */
 export function schemaFields(schema: JsonSchema | null): SchemaField[] {
   if (!schema?.properties) return [];
   return buildFields(schema.properties, schema.$defs ?? {}, schema.required);
 }
 
 /**
- * 未保存过的字段用 schema 默认值填充，供表单初始展示。深拷贝 options：
- * 表单会原地修改嵌套行，与已保存的 options 共用对象会让脏值检测失效。
+ * Fill unsaved fields with schema defaults for the form's initial display. options is deep-copied:
+ * the form mutates nested rows in place, and sharing objects with the saved options would break dirty detection.
  */
 export function fillSchemaDefaults(
   fields: SchemaField[],

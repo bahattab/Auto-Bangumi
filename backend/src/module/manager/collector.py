@@ -17,17 +17,21 @@ logger = logging.getLogger(__name__)
 
 
 async def _ensure_bangumi_id(db: Database, data: Bangumi) -> bool:
-    """确保 ``data.id`` 可用：新番剧插入拿 id，重复番剧解析出已存在行的 id。
+    """Ensure ``data.id`` is usable: a new bangumi is inserted to get an id, a
+    duplicate resolves to the existing row's id.
 
-    ``add()`` 对精确重复（title_raw+group_name）与语义重复（并入别名）都
-    返回 False 且不回填 id——不解析已存在行的话，add_torrent 的 ab:<id>
-    标签与种子行的 bangumi_id 关联都会丢失，种子被记成孤儿。
+    ``add()`` returns False without filling in the id both for exact duplicates
+    (title_raw+group_name) and semantic duplicates (merged into aliases). Without
+    resolving the existing row, add_torrent's ab:<id> tag and the torrent row's
+    bangumi_id link would both be lost and the torrent recorded as an orphan.
 
-    解析到被软删除（禁用）的行时会重新启用它：显式订阅/收集一个已禁用
-    的规则只能是用户想要它回来——不启用的话种子要么变孤儿、要么挂到
-    对下游所有查询都不可见的行上。传入的 id 指向已不存在的行时清空，
-    避免种子挂到悬空外键。返回是否插入了新行（调用方据此决定失败时
-    是否回滚删除）。
+    A soft-deleted (disabled) row that is resolved gets re-enabled: explicitly
+    subscribing/collecting a disabled rule can only mean the user wants it back;
+    otherwise the torrent is either orphaned or attached to a row invisible to all
+    downstream queries. An incoming id pointing to a row that no longer exists is
+    cleared, so torrents do not hang on a dangling foreign key. Returns whether a
+    new row was inserted (the caller uses it to decide whether to roll back by
+    deleting on failure).
     """
     if await db.bangumi.add(data):
         return True
@@ -60,12 +64,13 @@ class SeasonCollector:
                     link, bangumi.filter.replace(",", "|")
                 )
             torrents = [t for t in torrents if release_fits_bangumi(t.name, bangumi)]
-        # 手动收集整季与 eps_complete 补全同样经过 torrent.filter
+        # Manual season collection and eps_complete also go through torrent.filter
         torrents = [t for t in torrents if await RSSEngine.plugin_accepts(t, bangumi)]
         async with Database() as db:
-            # bangumi 必须先落库拿到 id：add_torrent 用它打 ab:<id> 标签，
-            # 种子行也要用它关联 bangumi_id——否则种子会被记成孤儿，
-            # track_orphans 开关对这些"已匹配"的种子完全失效。
+            # The bangumi must be stored first to get an id: add_torrent uses it for
+            # the ab:<id> tag, and torrent rows use it to link bangumi_id; otherwise
+            # torrents are recorded as orphans and the track_orphans switch has no
+            # effect at all on these "matched" torrents.
             # update() returns False when no existing row matches
             # bangumi.id (i.e. this is a brand-new bangumi), in which
             # case it needs to be inserted (or resolved to the existing
@@ -74,8 +79,9 @@ class SeasonCollector:
             if bangumi.id is None or not await db.bangumi.update(bangumi):
                 inserted = await _ensure_bangumi_id(db, bangumi)
             else:
-                # 载荷带着已禁用行的 id 也能 update 成功：显式收集
-                # 即用户想重新启用，否则种子会挂到不可见的行上
+                # update also succeeds with a payload carrying a disabled row's id:
+                # explicit collection means the user wants it re-enabled, otherwise
+                # torrents hang on an invisible row
                 await db.bangumi.restore_one(bangumi.id)
             if await self.client.add_torrent(torrents, bangumi) is AddResult.ADDED:
                 logger.info(
@@ -85,8 +91,9 @@ class SeasonCollector:
                     torrent.downloaded = True
                     torrent.bangumi_id = bangumi.id
                 bangumi.eps_collect = True
-                # 只更新 eps_collect 单个字段：解析到已存在行时，整行
-                # update 会用刚解析的默认值覆盖用户调好的 offset/filter
+                # Update only the single eps_collect field: when resolved to an
+                # existing row, a whole-row update would overwrite the user's tuned
+                # offset/filter with freshly parsed defaults
                 if bangumi.id is not None:
                     await db.bangumi.mark_eps_collect(bangumi.id)
                 await db.torrent.add_all(torrents)
@@ -98,7 +105,8 @@ class SeasonCollector:
                 )
             else:
                 if inserted and bangumi.id is not None:
-                    # 收集失败时回滚刚插入的行，不留下幽灵订阅规则
+                    # On collection failure roll back the just-inserted row, leaving
+                    # no ghost subscription rule
                     await db.bangumi.delete_one(bangumi.id)
                     bangumi.id = None  # ty: ignore[invalid-assignment]
                 logger.warning(
@@ -123,8 +131,9 @@ class SeasonCollector:
                 aggregate=False,
                 parser=parser,
             )
-            # 先落库拿到 id（重复订阅时解析已存在行的 id）：download_bangumi
-            # 里 add_torrent 的 ab:<id> 标签和种子行的 bangumi_id 关联都依赖它
+            # Store first to get an id (resolving the existing row's id on duplicate
+            # subscription): both add_torrent's ab:<id> tag and the torrent rows'
+            # bangumi_id link in download_bangumi depend on it
             await _ensure_bangumi_id(db, data)
             return await engine.download_bangumi(data)
 
@@ -142,7 +151,7 @@ async def eps_complete():
                                 resolve_downloader_id(data.downloader_id)
                             )
                         except ConnectionError as e:
-                            # 实例不可用：跳过这条规则，下一轮重试
+                            # Instance unavailable: skip this rule, retry next round
                             logger.warning(
                                 "Skip collecting %s: %s", data.official_title, e
                             )

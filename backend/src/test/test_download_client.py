@@ -111,7 +111,9 @@ class TestAddTorrent:
     async def test_add_torrent_same_host_batch_delays_between_fetches(
         self, download_client, mock_qb_client
     ):
-        """同一主机的批量种子下载应串行并在请求间加延时（#1052）。"""
+        """Batch torrent downloads from one host run serially with a delay between
+        requests (#1052).
+        """
         torrents = [
             make_torrent(url=f"https://nyaa.si/download/{i}.torrent")
             for i in range(1, 4)
@@ -143,7 +145,7 @@ class TestAddTorrent:
     async def test_add_torrent_different_hosts_no_delay(
         self, download_client, mock_qb_client
     ):
-        """不同主机之间并行下载，无需延时。"""
+        """Different hosts download in parallel with no delay."""
         torrents = [
             make_torrent(url="https://nyaa.si/download/1.torrent"),
             make_torrent(url="https://mikanani.me/Download/2.torrent"),
@@ -171,7 +173,9 @@ class TestAddTorrent:
     async def test_add_torrent_batch_partial_fetch_failure_keeps_successes(
         self, download_client, mock_qb_client
     ):
-        """批量下载中个别失败（None）应被过滤，其余照常提交。"""
+        """Individual failures (None) in a batch download are filtered out; the rest are
+        submitted.
+        """
         torrents = [
             make_torrent(url=f"https://nyaa.si/download/{i}.torrent")
             for i in range(1, 4)

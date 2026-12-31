@@ -110,7 +110,8 @@ def test_send_without_target_returns_false_without_request():
     assert seen == []
 
 
-# OneBot 实现取不到海报：图片消息返回失败，或请求本身出错
+# The OneBot implementation cannot fetch the poster: the image message returns a
+# failure, or the request itself errors
 def image_rejected(body: dict) -> httpx2.Response:
     if body["message"] == IMAGE:
         return httpx2.Response(200, json={"status": "failed", "retcode": 1200})
@@ -140,7 +141,10 @@ def test_send_text_failure_skips_image_and_is_not_retried():
 
 @pytest.mark.parametrize(
     ("status", "body", "expected"),
-    [(502, "<html>Bad Gateway</html>", "HTTP 502"), (200, "<html>", "不是预期的 JSON")],
+    [
+        (502, "<html>Bad Gateway</html>", "HTTP 502"),
+        (200, "<html>", "not the expected JSON"),
+    ],
 )
 def test_test_non_json_response_reports_status(status, body, expected):
     ok, detail = asyncio.run(channel(status, body).test())

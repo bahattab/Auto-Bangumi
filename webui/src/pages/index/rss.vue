@@ -8,6 +8,7 @@ import AbTooltip from '@/components/basic/ab-tooltip.vue';
 import { useConfirm } from '@/hooks/useConfirm';
 import type { RSS } from '#/rss';
 
+const { tr } = useTranslator();
 definePage({
   name: 'RSS',
 });
@@ -61,12 +62,12 @@ const rssColumns = computed<DataTableColumns<RSS>>(() => [
     type: 'selection',
   },
   {
-    // 名称列同时承载来源元信息（解析器 / 聚合），Status 列只保留运行状态
+    // The name column also carries source metadata (parser / aggregate); the Status column keeps only run state
     title: t('rss.name'),
     key: 'name',
     render(rss: RSS) {
       return h('div', { class: 'rss-name-cell' }, [
-        h('span', { class: 'rss-name', title: rss.name }, rss.name),
+        h('span', { class: 'rss-name', title: rss.name }, tr(rss.name)),
         rss.parser && h(AbTag, { type: 'info', title: rss.parser }),
         rss.aggregate && h(AbTag, { type: 'info', title: t('rss.aggregate') }),
       ]);
@@ -90,7 +91,7 @@ const rssColumns = computed<DataTableColumns<RSS>>(() => [
         rss.connection_status === 'healthy' &&
           h(AbTag, { type: 'success', title: t('rss.connected') }),
         rss.connection_status === 'error' &&
-          h(AbTooltip, { content: rss.last_error || t('rss.error') }, () =>
+          h(AbTooltip, { content: tr(rss.last_error) || t('rss.error') }, () =>
             h(AbTag, { type: 'danger', title: t('rss.error') })
           ),
         rss.enabled
@@ -167,7 +168,7 @@ function onSelectedRSSUpdate(keys: unknown[]) {
           <div class="rss-card-content">
             <div class="rss-card-header">
               <div class="rss-card-name">
-                {{ item.name }}
+                {{ tr(item.name) }}
               </div>
               <AbButton
                 size="sm"
@@ -213,7 +214,7 @@ function onSelectedRSSUpdate(keys: unknown[]) {
               v-if="item.connection_status === 'error' && item.last_error"
               class="rss-card-error"
             >
-              {{ item.last_error }}
+              {{ tr(item.last_error) }}
             </div>
           </div>
         </template>
@@ -237,7 +238,7 @@ function onSelectedRSSUpdate(keys: unknown[]) {
       </NDataTable>
     </ab-container>
 
-    <!-- 操作栏在卡片下方占位，长列表时 sticky 贴在滚动区底部；样式与下载器页一致 -->
+    <!-- The action bar takes space below the card, sticky to the bottom of the scroll area for long lists; styled like the downloader page -->
     <Transition name="action-bar">
       <div v-if="selectedRSS.length > 0" class="action-bar">
         <span class="action-bar-count">
@@ -281,13 +282,13 @@ function onSelectedRSSUpdate(keys: unknown[]) {
   }
 }
 
-// naive 的空状态容器居中内容；ab-empty 是左对齐说明，铺满表格宽度
+// naive's empty state container centers content; ab-empty is left-aligned text, so stretch it to the table width
 :deep(.n-data-table-empty .ab-empty) {
   width: 100%;
 }
 
-// 与 downloader.vue 的 .action-bar 同一套样式；在 .page-rss 滚动区内 sticky，
-// 按内容区居中，手机上与卡片同宽，不压底栏
+// Same styles as .action-bar in downloader.vue; sticky inside the .page-rss scroll area,
+// centered in the content area, same width as the cards on phones, not covering the bottom bar
 .action-bar {
   position: sticky;
   bottom: 0;
@@ -345,14 +346,14 @@ function onSelectedRSSUpdate(keys: unknown[]) {
 }
 
 // Mobile RSS card styles
-// 复选框与名称行顶部对齐，不随卡片高度垂直居中
+// Align the checkbox with the top of the name row instead of centering it in the card height
 :deep(.ab-list-row) {
   align-items: flex-start;
 }
 
 :deep(.ab-list-check) {
-  // 名称行高度 = 刷新按钮高度（桌面 28px，触屏 44px），复选框 16px，居中到该行；
-  // ab-list 用 6px 内边距 + -6px 外边距扩大命中区，这里的值已扣掉那 6px
+  // Name row height = refresh button height (28px desktop, 44px touch), checkbox 16px, centered in that row;
+  // ab-list enlarges the hit area with 6px padding + -6px margin; the values here already subtract those 6px
   margin-top: 0;
 
   @include forTouch {
@@ -373,7 +374,7 @@ function onSelectedRSSUpdate(keys: unknown[]) {
   align-items: center;
   gap: 8px;
 
-  // 按钮与卡片同为 surface-2，换成 surface 底色才能看出按钮边界
+  // Buttons and cards are both surface-2; use the surface background so button edges are visible
   :deep(.ab-btn--secondary) {
     flex-shrink: 0;
     background: var(--color-surface);

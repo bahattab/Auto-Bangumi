@@ -6,10 +6,11 @@ import {
   NMessageProvider,
   darkTheme,
 } from 'naive-ui';
-import { abNaiveTheme } from './style/naive-theme';
+import { abNaiveTheme, abRtl } from './style/naive-theme';
 
 const { isDark } = useDarkMode();
 const { refresh, isLoggedIn } = useAuth();
+const { isRtl } = useMyI18n();
 
 if (isLoggedIn.value) {
   refresh();
@@ -23,7 +24,11 @@ const naiveTheme = computed(() => (isDark.value ? darkTheme : null));
 
 <template>
   <Suspense>
-    <NConfigProvider :theme="naiveTheme" :theme-overrides="themeOverrides">
+    <NConfigProvider
+      :theme="naiveTheme"
+      :theme-overrides="themeOverrides"
+      :rtl="isRtl ? abRtl : undefined"
+    >
       <NMessageProvider>
         <NDialogProvider>
           <RouterView />

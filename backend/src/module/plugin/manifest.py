@@ -1,4 +1,5 @@
-"""插件清单的解析与校验在 ``ab_sdk.manifest``（``ab-plugin`` 命令行共用），这里再导出。"""
+"""Manifest parsing/validation lives in ``ab_sdk.manifest`` (shared with ``ab-plugin``);
+re-exported here."""
 
 from ab_sdk.manifest import (
     MANIFEST_NAME,

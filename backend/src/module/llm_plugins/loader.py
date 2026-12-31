@@ -1,7 +1,7 @@
-"""从已安装的插件树按 manifest.entry 加载适配器类。
+"""Load the adapter class named by manifest.entry from the installed plugin tree.
 
-用版本化的模块名（``ab_llm_plugin_{id}_{ver}``）+ spec_from_file_location
-加载，不污染 sys.path，升级时新版本是全新模块名 → 热加载无需重启。
+Uses a versioned module name (``ab_llm_plugin_{id}_{ver}``) + spec_from_file_location
+without touching sys.path; an upgrade is a brand-new module name → hot load, no restart.
 """
 
 import importlib.util
@@ -22,10 +22,11 @@ def _module_name(plugin_id: str, version: str) -> str:
 
 
 def load_adapter_class(plugin_dir: Path, manifest: dict) -> type[LLMProviderAdapter]:
-    """加载并返回 manifest.entry 指定的适配器类。
+    """Load and return the adapter class named by manifest.entry.
 
-    entry 形如 ``pkg.module:ClassName``。校验类继承 LLMProviderAdapter 且
-    info.id 与 manifest id 一致（防止 zip 内混入冒名适配器）。
+    entry looks like ``pkg.module:ClassName``. Checks that the class subclasses
+    LLMProviderAdapter and that info.id matches the manifest id (prevents an
+    impersonating adapter smuggled into the zip).
     """
     from module.parser.analyser.providers.base import LLMProviderAdapter
 

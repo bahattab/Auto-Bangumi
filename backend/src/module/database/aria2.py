@@ -1,7 +1,7 @@
-"""aria2 gid 关联表数据库操作层。
+"""Database operations for the aria2 gid mapping table.
 
-只有 ``Aria2Downloader`` 会用到这张表：aria2 没有 tag/category，需要本地
-持久化 gid -> bangumi_id / category / dedup_key 的映射。
+Only ``Aria2Downloader`` uses this table: aria2 has no tags/categories, so the
+gid -> bangumi_id / category / dedup_key mapping must be persisted locally.
 """
 
 import json
@@ -52,7 +52,7 @@ class Aria2RenameIntent:
 
 
 class Aria2GidDatabase:
-    """一个 aria2 实例的 gid 映射，所有读写都限定在 ``downloader_id`` 内。"""
+    """gid mapping of one aria2 instance; access is scoped to ``downloader_id``."""
 
     def __init__(self, session: AsyncSession, downloader_id: str):
         self.session = session
@@ -71,7 +71,7 @@ class Aria2GidDatabase:
         dedup_key: str | None = None,
         renamed_paths: str | None = None,
     ) -> None:
-        """新增一条 gid 记录，或者用非空字段覆盖已有记录。"""
+        """Add a gid record, or overwrite an existing one with the non-empty fields."""
         existing = await self._get(gid)
         if existing is None:
             self.session.add(
@@ -111,7 +111,8 @@ class Aria2GidDatabase:
         return {row.gid: row for row in result.scalars().all()}
 
     async def find_by_dedup_key(self, dedup_key: str) -> str | None:
-        """返回携带该 dedup_key 的已有 gid（没有则 None），用于新增前判重。"""
+        """Return the gid already carrying this dedup_key (None if absent), for
+        dedup."""
         result = await self.session.execute(
             select(Aria2Gid.gid).where(
                 col(Aria2Gid.downloader_id) == self.downloader_id,

@@ -1,4 +1,4 @@
-"""插件配置模型的辅助函数。"""
+"""Helpers for plugin configuration models."""
 
 from typing import Any
 
@@ -6,10 +6,11 @@ from pydantic import Field
 
 
 def secret_field(default: str = "", *, description: str = "", **kwargs: Any) -> Any:
-    """声明秘密字段（密码、令牌、Cookie 等）。
+    """Declare a secret field (password, token, cookie, etc.).
 
-    WebUI 以密码框渲染；读取配置的接口只返回掩码，保存时收到掩码会保留原值。
-    用法：``cookie: str = secret_field(description="站点 Cookie")``。
+    The WebUI renders it as a password input; config read APIs return only a mask, and
+    saving a mask keeps the original value.
+    Usage: ``cookie: str = secret_field(description="Site cookie")``.
     """
     return Field(
         default, description=description, json_schema_extra={"secret": True}, **kwargs

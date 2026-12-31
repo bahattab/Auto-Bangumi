@@ -23,7 +23,8 @@ const { t } = useMyI18n();
         :aria-valuemax="totalSteps"
         :aria-valuenow="currentStep + 1"
       >
-        <!-- 按“已到第几步”计算，避免第一步进度条完全空白 -->
+        <!-- Computed from the "step reached", so the progress bar isn't completely
+             empty on the first step -->
         <div
           class="wizard-progress-fill"
           :style="{ transform: `scaleX(${(currentStep + 1) / totalSteps})` }"
@@ -81,7 +82,7 @@ const { t } = useMyI18n();
 .wizard-step-indicator {
   font-size: 12px;
   color: var(--color-text-muted);
-  text-align: right;
+  text-align: end;
 }
 
 .wizard-content {
@@ -102,8 +103,8 @@ const { t } = useMyI18n();
 
     :deep(.wizard-actions .ab-btn),
     :deep(.test-section .ab-btn) {
-      padding-left: 18px;
-      padding-right: 18px;
+      padding-inline-start: 18px;
+      padding-inline-end: 18px;
     }
   }
 }

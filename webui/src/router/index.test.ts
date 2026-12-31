@@ -1,6 +1,6 @@
 import { router } from './index';
 
-// setup.ts 全局 mock 了 vue-router，这里换回真实模块
+// setup.ts mocks vue-router globally; restore the real module here
 vi.unmock('vue-router');
 
 describe('router', () => {

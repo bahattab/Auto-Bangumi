@@ -1,6 +1,6 @@
-# 定时任务（scheduled_task）
+# Scheduled Task (scheduled_task)
 
-增加一个周期执行的后台任务。`@provider(points.SCHEDULED_TASK, id=...)` 返回 `ScheduledTask`。
+Adds a periodic background task. `@provider(points.SCHEDULED_TASK, id=...)` returns a `ScheduledTask`.
 
 ```python
 from ab_sdk.tasks import ScheduledTask
@@ -13,14 +13,14 @@ def sync(self):
     return ScheduledTask(run, interval=lambda: self.config.interval, initial_delay=60)
 ```
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `run` | 无参数的异步函数 |
-| `interval` | 两次执行之间的间隔（秒）。可以是函数，每轮重新读取，以便跟随配置变化 |
-| `initial_delay` | 首次执行前先等待的秒数，默认 0 |
-| `enabled` | 可选的函数，返回 `False` 时本轮跳过 |
+| `run` | An async function with no parameters |
+| `interval` | The wait between two runs, in seconds. It can be a function. AB reads it again each round, so it follows configuration changes |
+| `initial_delay` | The seconds to wait before the first run. Default 0 |
+| `enabled` | An optional function. If it returns `False`, AB skips that round |
 
-- `id` 只需在插件内唯一。重载或停用一个插件，不会替换或停止其它插件的同名任务。
-- 任务只在程序运行时执行，与 RSS 刷新等内置任务一同启停。
-- `run` 抛出的异常计入插件熔断。
-- 间隔从上一次执行结束时算起，不是固定节拍。
+- The `id` only needs to be unique within the plugin. Reloading or disabling one plugin does not replace or stop another plugin's task with the same id.
+- The task runs only while the program runs. It starts and stops together with built-in tasks such as the RSS refresh.
+- An exception from `run` counts toward the plugin breaker.
+- The interval starts when the previous run ends. It is not a fixed beat.

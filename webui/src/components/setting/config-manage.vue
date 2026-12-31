@@ -12,11 +12,13 @@ const { t } = useMyI18n();
 const { getSettingGroup } = useConfigStore();
 
 const manage = getSettingGroup('bangumi_manage');
-// 重命名方式与版本冲突策略是 Provider 选择，存放在 plugins.slots
+// Rename method and version conflict policy are Provider choices, stored in
+// plugins.slots
 const plugins = getSettingGroup('plugins');
 const builtinMethods: RenameMethod = ['pn', 'advance', 'none'];
 const pluginProviders = usePluginProviders();
-// pn / advance 也由内置插件 rename 提供；插件新增的方式（如 template）追加在后
+// pn / advance are also provided by the built-in plugin rename; methods added by
+// plugins (e.g. template) come after
 const renameMethod = computed(() => [
   ...builtinMethods,
   ...pluginProviders.value.rename_strategy.filter(

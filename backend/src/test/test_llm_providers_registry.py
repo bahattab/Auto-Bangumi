@@ -1,4 +1,4 @@
-"""ProviderRegistry — LLM 提供商注册表（内置适配器解析与列举）。"""
+"""ProviderRegistry — LLM provider registry (resolving and listing built-in adapters)."""
 
 import pytest
 
@@ -33,7 +33,8 @@ class TestListInfos:
 
 
 def test_installed_manifests_skips_generic_plugin_dirs_silently(tmp_path, caplog):
-    # 通用插件（plugin.toml）与 LLM 插件共用 config/plugins/<id>/ 布局
+    # generic plugins (plugin.toml) and LLM plugins share the config/plugins/<id>/
+    # layout
     version_dir = tmp_path / "generic" / "1.0.0"
     version_dir.mkdir(parents=True)
     (version_dir / "plugin.toml").write_text("[plugin]\n")

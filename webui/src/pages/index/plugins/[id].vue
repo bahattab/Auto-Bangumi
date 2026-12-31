@@ -7,12 +7,12 @@ definePage({
   name: 'Plugin',
 });
 
-// 插件经 page 挂载点提供的独立页面；同一插件声明多个时取第一个
+// Standalone page provided by a plugin via the page mount point; if a plugin declares several, take the first
 const route = useRoute('Plugin');
 const { slots, loaded, loadFailed } = usePluginUi();
 const { lang } = useMyI18n();
 const { isMobile } = useBreakpointQuery();
-// 离场淡出时 useRoute() 已是下一个路由：只在本路由激活时取参数，否则保留上一个值
+// While fading out, useRoute() is already the next route: read the param only while this route is active, else keep the previous value
 const ui = computed<PluginUiSlot | undefined>((prev) =>
   route.name !== 'Plugin'
     ? prev
@@ -20,7 +20,7 @@ const ui = computed<PluginUiSlot | undefined>((prev) =>
         (s) => s.slot === 'page' && s.plugin_id === route.params.id
       )
 );
-// 同上：离场时保留上一个 id，标题不在淡出中变化
+// Same as above: keep the previous id while leaving, so the title does not change during the fade
 const pluginId = computed<string>((prev) =>
   route.name !== 'Plugin' ? (prev ?? '') : route.params.id
 );
@@ -28,8 +28,8 @@ const pluginId = computed<string>((prev) =>
 
 <template>
   <div class="page-plugin">
-    <!-- 手机上 ab-page-title 隐藏，页面自己给标题 -->
-    <!-- 与 index.vue 的 pageTitle 一致：插件不存在时用 id 作标题 -->
+    <!-- ab-page-title is hidden on phones, so the page shows its own title -->
+    <!-- Matches pageTitle in index.vue: use the id as title when the plugin does not exist -->
     <h1
       v-if="isMobile && (ui || loaded || loadFailed)"
       class="page-plugin__title"

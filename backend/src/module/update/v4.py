@@ -1,18 +1,20 @@
-"""3.3 → 4.0 配置迁移（设计文档第 9 节）。
+"""3.3 → 4.0 config migration (design doc section 9).
 
-只迁移 4.0 中已有去处的字段：
+Only fields that have a home in 4.0 are migrated:
 
-- ``downloader`` → ``plugins.instances`` 中 id 为 ``default`` 的下载器实例，
+- ``downloader`` → the downloader instance with id ``default`` in
+  ``plugins.instances``,
   ``plugins.slots.downloader = "default"``
 - ``bangumi_manage.rename_method`` → ``plugins.slots.rename_strategy``
-  （废弃的 ``normal`` 改为 ``none``）
+  (the deprecated ``normal`` becomes ``none``)
 - ``bangumi_manage.revision_conflict_policy`` → ``plugins.slots.conflict_policy``
-- 通知渠道的旧字段别名：Bark 的 ``token`` → ``device_key``，WeCom 的 ``chat_id``
-  → ``webhook_url``（渠道实现不再读旧字段）
+- Old notification field aliases: Bark ``token`` → ``device_key``, WeCom ``chat_id``
+  → ``webhook_url`` (channel implementations no longer read the old fields)
 
-在 ``Settings`` 读写配置文件之前运行。改写前把原文件备份为 ``<文件名>.v3.bak``；
-失败时从备份恢复（不留下备份）并抛出 :class:`ConfigMigrationError`，拒绝启动。
-本模块不能 import ``module.conf``：它在 ``settings`` 构造之前被调用。
+Runs before ``Settings`` reads or writes the config file. The original is backed up
+as ``<filename>.v3.bak`` before rewriting; on failure it is restored (leaving no
+backup) and :class:`ConfigMigrationError` is raised, refusing to start.
+This module must not import ``module.conf``: it is called before ``settings`` exists.
 """
 
 import json
@@ -34,7 +36,7 @@ _SLOT_FIELDS = {
 }
 
 
-# 渠道类型 → (旧字段, 新字段)；3.x 的渠道实现以 ``新字段 or 旧字段`` 读取
+# Channel type → (old field, new field); 3.x channels read ``new or old``
 _PROVIDER_ALIASES = {
     "bark": ("token", "device_key"),
     "wecom": ("chat_id", "webhook_url"),
@@ -42,7 +44,7 @@ _PROVIDER_ALIASES = {
 
 
 class ConfigMigrationError(RuntimeError):
-    """配置迁移失败；配置文件已从备份恢复。"""
+    """Config migration failed; the config file was restored from backup."""
 
 
 def _section(config: dict[str, Any], key: str) -> dict[str, Any]:
@@ -55,9 +57,11 @@ def _section(config: dict[str, Any], key: str) -> dict[str, Any]:
 
 
 def migrate_v3_dict(config: dict[str, Any]) -> list[str]:
-    """就地把 3.3 的字段移到 4.0 的位置，返回被移动的字段（空列表表示无需迁移）。
+    """Move 3.3 fields to their 4.0 places in place; returns the moved fields (empty
+    list means nothing to migrate).
 
-    下载器字段合并到已有的 ``default`` 实例上，没有时新建；未出现的字段保持原样。
+    Downloader fields merge into the existing ``default`` instance, created if absent;
+    fields not present stay unchanged.
     """
     return _migrate_plugin_fields(config) + _migrate_provider_aliases(config)
 
@@ -71,7 +75,8 @@ def _migrate_provider_aliases(config: dict[str, Any]) -> list[str]:
         old, new = _PROVIDER_ALIASES.get(
             str(provider.get("type", "")).lower(), ("", "")
         )
-        # Settings.save() 总是把旧字段以 null 写回，只有带值的才是 3.3 遗留
+        # Settings.save() always writes old fields back as null; only ones with a
+        # value are 3.3 leftovers
         if provider.get(old):
             legacy = provider.pop(old)
             provider[new] = provider.get(new) or legacy
@@ -125,13 +130,15 @@ def _failed_field(error: Exception) -> str:
 
 
 def migrate_v3_config(path: Path) -> bool:
-    """迁移 ``path`` 处的配置文件，返回是否改写了文件。已是 4.0 格式时什么也不做。"""
+    """Migrate the config file at ``path``; returns whether it was rewritten. A no-op
+    for files already in 4.0 format."""
     config = json.loads(path.read_text(encoding="utf-8"))
     moved = migrate_v3_dict(config)
     if not moved:
         return False
-    # 已有的备份不覆盖（降级回 3.3 再升级时，第一份备份里才有真实的下载器
-    # 凭据），本次备份另取 .v3.bak.1、.v3.bak.2 …
+    # Existing backups are not overwritten (downgrading to 3.3 then upgrading again,
+    # only the first backup has the real downloader credentials); use .v3.bak.1,
+    # .v3.bak.2 ...
     backup = path.with_name(path.name + ".v3.bak")
     n = 0
     while backup.exists():
@@ -140,14 +147,15 @@ def migrate_v3_config(path: Path) -> bool:
     shutil.copy2(path, backup)
     try:
         Config.model_validate(config)
-        # 先写临时文件再替换：中途崩溃不会留下半个配置文件
+        # Write a temp file then replace: a crash never leaves a half config file
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(
             json.dumps(config, indent=4, ensure_ascii=False), encoding="utf-8"
         )
         os.replace(tmp, path)
     except Exception as e:
-        # 移回而不是复制：备份与原文件相同，留着会让每次失败的重启多一份
+        # Move back rather than copy: the backup equals the original, and keeping it
+        # would add one per failed restart
         os.replace(backup, path)
         message = (
             f"config migration to 4.0 failed at {_failed_field(e)}; "

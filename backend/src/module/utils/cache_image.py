@@ -8,12 +8,13 @@ logger = logging.getLogger(__name__)
 async def save_image(
     img: bytes | None, suffix: str, source_url: str | None = None
 ) -> str | None:
-    """保存图片到本地缓存。文件写入是同步阻塞的，放到线程池中执行，避免
-    在 RSS/通知等异步热路径上阻塞事件循环。
+    """Save an image to the local cache. File writes block synchronously, so run in a
+    thread pool to avoid blocking the event loop on async hot paths like RSS and
+    notifications.
 
-    传入 source_url 时在图片旁写一个 ``<name>.url`` sidecar 记录源地址：
-    通知端（Telegram sendPhoto 等）可以直接发 URL 让服务端拉图，绕开本地
-    multipart 上传（#1094）。
+    With source_url, write a ``<name>.url`` sidecar next to the image recording it:
+    notifiers (Telegram sendPhoto etc.) can send the URL for the server to fetch,
+    skipping the local multipart upload (#1094).
     """
     if img is None:
         # Fetching the poster failed upstream; skip caching instead of
@@ -34,8 +35,9 @@ async def save_image(
 
 
 async def load_image(img_path: str | None) -> bytes | None:
-    """读取缓存图片。文件读取是同步阻塞的，放到线程池中执行。
-    缓存文件丢失（手动清理、迁移不完整）返回 None，不炸穿通知发送。"""
+    """Read a cached image. File reads block synchronously, so run in a thread pool.
+    A lost cache file (manual cleanup, partial migration) returns None instead of
+    blowing up notification sending."""
     if not img_path:
         return None
 
@@ -51,7 +53,7 @@ async def load_image(img_path: str | None) -> bytes | None:
 
 
 async def load_poster_url(img_path: str | None) -> str | None:
-    """读取缓存图片对应的源 URL sidecar；旧缓存没有 sidecar 时返回 None。"""
+    """Read the source URL sidecar of a cached image; None for old caches without."""
     if not img_path:
         return None
 

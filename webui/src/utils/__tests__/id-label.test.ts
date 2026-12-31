@@ -5,8 +5,8 @@ import zhCN from '@/i18n/zh-CN.json';
 
 const t = (key: string) => `t:${key}`;
 
-// 应用里 @intlify/unplugin-vue-i18n 把 i18n/*.json 的文案预编译成 AST，
-// 这里同样把叶子换成生产构建的 AST，按生产环境的形态测试
+// In the app, @intlify/unplugin-vue-i18n precompiles i18n/*.json messages to ASTs;
+// replace leaves with production-build ASTs here too, to test the production shape
 vi.mock('@/i18n/en.json', async (importOriginal) => {
   const compile = (node: unknown): unknown =>
     typeof node === 'string'

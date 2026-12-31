@@ -291,8 +291,10 @@ async def test_conflict_query_and_done_pruning(db_session):
 async def test_prune_done_unchanged_path_rows_only_when_task_gone(
     db_session, live_task_ids, downloader_type, pruned
 ):
-    """路径未变（重命名方式 none）的 done 记录是只通知一次的依据：任务仍在、
-    快照为空或属于别的实例时保留，任务已从该实例删除时清理（#1082）。"""
+    """A done record with unchanged path (rename method none) backs notify-once: keep it
+    while the task exists, the snapshot is empty or it belongs to another instance;
+    clean it up once the task is deleted from this instance (#1082).
+    """
     repo = RenameOperationDatabase(db_session)
     now = datetime.now(UTC)
     row, _ = await repo.get_or_create(
@@ -324,7 +326,9 @@ async def test_database_facade_exposes_rename_operation_repository(db_engine):
 
 
 async def test_get_by_target_active_filter_uses_partial_unique_index(db_session):
-    """state 过滤必须写成 NOT IN ('done')，才能命中同样条件的部分唯一索引。"""
+    """The state filter must be written as NOT IN ('done') to hit the partial unique
+    index with the same condition.
+    """
     repo = RenameOperationDatabase(db_session)
     captured: list[Any] = []
     original = db_session.execute

@@ -29,7 +29,7 @@ describe('config store refreshGroup', () => {
     const store = useConfigStore();
     await store.getConfig();
 
-    // 用户改了别的段（未保存），同时插件卡片直接保存了 plugins 段
+    // The user changed another section (unsaved) while the plugin card saved the plugins section directly
     store.config.program.rss_time = 1234;
     server.plugins.enabled = { demo: true };
     vi.mocked(apiConfig.getConfig).mockResolvedValue(clone(server));
@@ -37,7 +37,7 @@ describe('config store refreshGroup', () => {
 
     expect(store.config.plugins.enabled).toEqual({ demo: true });
     expect(store.config.program.rss_time).toBe(1234);
-    // plugins 段不再算作未保存，program 段仍然是脏的
+    // The plugins section no longer counts as unsaved; the program section is still dirty
     expect(store.dirtyGroups).toContain('program');
     expect(store.dirtyGroups).not.toContain('plugins');
   });
@@ -63,7 +63,7 @@ describe('config store refreshGroup', () => {
       'default',
       'nas',
     ]);
-    // 实例与 slots 的修改仍未保存
+    // Instance and slots edits are still unsaved
     expect(store.dirtyGroups).toContain('plugins');
   });
 });

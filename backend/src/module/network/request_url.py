@@ -17,30 +17,31 @@ logger = logging.getLogger(__name__)
 _shared_client: httpx2.AsyncClient | None = None
 _shared_client_proxy_key: str | None = None
 
-# RSS 循环间隔 900s， 远超服务端 keep-alive 超时（60-120s）
-# keepalive_expiry=60 让空闲连接在过期前主动丢弃，避免复用过期连接
-# max_connections=20 足够覆盖典型订阅数量
+# The RSS loop interval (900s) far exceeds server keep-alive timeouts (60-120s)
+# keepalive_expiry=60 drops idle connections early, avoiding stale reuse
+# max_connections=20 comfortably covers typical feed counts
 _CONNECTION_LIMITS = httpx2.Limits(
     max_keepalive_connections=5,
     max_connections=20,
     keepalive_expiry=60.0,
 )
 
-# HTTP 429 限流退避（#1052）：无 Retry-After（或非数字形式）时的默认等待，
-# 以及对服务端 Retry-After 的上限保护
+# HTTP 429 backoff (#1052): default wait without Retry-After (or a non-numeric
+# one), and the upper cap on a server-sent Retry-After
 HTTP_429_FALLBACK_DELAY = 10.0
 HTTP_429_MAX_RETRY_AFTER = 60.0
 
 
 def _retry_after_delay(response: httpx2.Response) -> float:
-    """从 429 响应解析等待秒数；仅接受数字形式的 Retry-After，日期形式走默认值。"""
+    """Parse the wait in seconds from a 429; only numeric Retry-After, else default."""
     retry_after = response.headers.get("Retry-After")
     if retry_after is not None:
         try:
             value = float(retry_after)
         except ValueError:
             return HTTP_429_FALLBACK_DELAY
-        # float("nan") 能通过解析，且 min/max 会传播 NaN → asyncio.sleep(nan) 永不唤醒
+        # float("nan") parses, and min/max propagate NaN → asyncio.sleep(nan) never
+        # wakes
         if math.isnan(value):
             return HTTP_429_FALLBACK_DELAY
         return min(max(value, 0.0), HTTP_429_MAX_RETRY_AFTER)
@@ -54,9 +55,9 @@ def _proxy_config_key() -> str:
 
 
 def proxy_url() -> str | None:
-    """settings.proxy 对应的代理 URL；未启用或类型未知时为 None。
+    """Proxy URL for settings.proxy; None if disabled or of unknown type.
 
-    socks5 由 httpx2 原生支持，目标主机名交给代理解析（等同旧的 rdns=True）。
+    socks5 is native to httpx2; the proxy resolves the hostname (old rdns=True).
     """
     proxy = settings.proxy
     if not proxy.enable:
@@ -93,19 +94,21 @@ async def get_shared_client() -> httpx2.AsyncClient:
 
 
 async def _replace_stale_client(stale: httpx2.AsyncClient) -> httpx2.AsyncClient:
-    """#1104: httpcore2 在 HTTP 代理 CONNECT 成功、TLS 握手失败时泄漏隧道连接，
-    连接池被占满后永久 PoolTimeout。换一个新 client 给后续请求；旧的不 aclose
-    （其他协程可能仍在使用，见 dc786a29），交给 GC 回收。"""
+    """#1104: httpcore2 leaks the tunnel connection when the HTTP proxy CONNECT
+    succeeds but the TLS handshake fails; once the pool fills, PoolTimeout is
+    permanent. Give later requests a new client; don't aclose the old one
+    (other coroutines may still use it, see dc786a29); leave it to GC."""
     global _shared_client
-    # ponytail: 旧连接要等 GC 才释放；httpcore2 2.15.1 的 start_tls 失败路径仍未关闭隧道
-    # （同 encode/httpcore#1087），修复发布后升级依赖并删除此函数
+    # ponytail: old connections are freed only by GC; httpcore2 2.15.1's start_tls
+    # failure path still doesn't close the tunnel
+    # (same as encode/httpcore#1087); once fixed, upgrade and delete this function
     if _shared_client is stale:
         _shared_client = None
     return await get_shared_client()
 
 
 async def reset_shared_client():
-    """关闭并清除共享客户端，下次请求时自动创建新连接池。"""
+    """Close and clear the shared client; the next request creates a new pool."""
     global _shared_client, _shared_client_proxy_key
     if _shared_client is not None:
         await _shared_client.aclose()
@@ -114,14 +117,15 @@ async def reset_shared_client():
 
 
 def _valid_http_request(request: HttpRequest) -> bool:
-    """请求头须是 str → str 的映射，否则每个 GET 都会失败。"""
+    """Request headers must map str → str, otherwise every GET fails."""
     return isinstance(request.headers, Mapping) and all(
         isinstance(k, str) and isinstance(v, str) for k, v in request.headers.items()
     )
 
 
 async def _apply_http_hooks(url: str, headers: dict) -> dict:
-    """``http.request``：插件按 URL 修改请求头（私有站 Cookie、UA 等）。"""
+    """``http.request``: plugins modify headers by URL (private-site Cookie, UA
+    etc.)."""
     runner = plugin_host.hook_runner(points.HTTP_REQUEST)
     if runner is None:
         return headers
@@ -129,7 +133,7 @@ async def _apply_http_hooks(url: str, headers: dict) -> dict:
     result = await runner.transform(
         points.HTTP_REQUEST, request, expect=HttpRequest, check=_valid_http_request
     )
-    # url / method 不允许被改写，只取请求头
+    # url / method must not be rewritten; only take the headers
     return dict(result.headers)
 
 
@@ -178,7 +182,7 @@ class RequestURL:
                 logger.warning(f"HTTP {e.response.status_code} from {url}")
                 if e.response.status_code != 429:
                     break
-                # 429 限流：按 Retry-After 退避后重试（#1052）
+                # 429 rate limit: back off per Retry-After, then retry (#1052)
                 try_time += 1
                 if try_time >= retry:
                     break
@@ -220,8 +224,9 @@ class RequestURL:
                 req.raise_for_status()
                 return req
             except httpx2.HTTPStatusError as e:
-                # 服务端拒绝不是连接失败，重试无意义；把状态码和响应体
-                # （如 Telegram 的 JSON description）记下来便于排查（#1094）。
+                # A server rejection is not a connection failure; retrying is pointless.
+                # Log status code and body (e.g. Telegram's JSON description) to aid
+                # debugging (#1094).
                 logger.warning(
                     "HTTP %s from %s: %s",
                     e.response.status_code,
@@ -256,8 +261,9 @@ class RequestURL:
             req.raise_for_status()
             return req
         except httpx2.HTTPStatusError as e:
-            # 别把服务端拒绝（4xx/5xx）误报成连接失败：响应体里通常带有明确的
-            # 拒绝原因（如 Telegram 的 JSON description），排查 #1094 全靠它。
+            # Don't misreport a server rejection (4xx/5xx) as a connection failure: the
+            # body usually states the reason (e.g. Telegram's JSON description), key for
+            # #1094.
             logger.warning(
                 "HTTP %s from %s: %s",
                 e.response.status_code,

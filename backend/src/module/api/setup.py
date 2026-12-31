@@ -2,6 +2,7 @@ import asyncio
 import ipaddress
 import logging
 import socket
+import sys
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlparse
@@ -34,19 +35,26 @@ SENTINEL_PATH = Path("config/.setup_complete")
 
 
 def _wizard_provider(type_: str, token: str, chat_id: str) -> dict:
-    """向导只有通用的 token / chat_id 输入，按渠道改写到实际读取的字段
-    （Bark 的 device_key、WeCom 的 webhook_url）。"""
+    """The wizard has only generic token / chat_id inputs; rewrite them per channel
+    to the fields actually read (Bark's device_key, WeCom's webhook_url)."""
     provider = {"type": type_, "enabled": True, "token": token, "chat_id": chat_id}
     migrate_v3_dict({"notification": {"providers": [provider]}})
     return provider
 
 
+def _is_setup_needed() -> bool:
+    if SENTINEL_PATH.exists():
+        return False
+    # In development, and in the Windows executable (which sets desktop defaults on
+    # the first run), settings that differ do not mean that the user made them
+    if VERSION == "DEV_VERSION" or getattr(sys, "frozen", False):
+        return True
+    return settings.model_dump() == Config().model_dump()
+
+
 def _require_setup_needed():
     """Guard: raise 403 if setup is already completed."""
-    if SENTINEL_PATH.exists():
-        raise HTTPException(status_code=403, detail="Setup already completed.")
-    # Allow setup in dev mode even if settings differ
-    if VERSION != "DEV_VERSION" and settings.model_dump() != Config().model_dump():
+    if not _is_setup_needed():
         raise HTTPException(status_code=403, detail="Setup already completed.")
 
 
@@ -136,6 +144,9 @@ def _validate_url(url: str) -> None:
 class SetupStatusResponse(BaseModel):
     need_setup: bool
     version: str
+    # Values to start the wizard with; only the Windows executable sets them
+    downloader_host: str = ""
+    download_path: str = ""
 
 
 class TestDownloaderRequest(BaseModel):
@@ -187,15 +198,11 @@ class SetupCompleteRequest(BaseModel):
 @router.get("/status", response_model=SetupStatusResponse)
 async def get_setup_status():
     """Check whether the setup wizard is needed."""
-    # In dev mode, always allow setup wizard for testing
-    if VERSION == "DEV_VERSION":
-        need_setup = not SENTINEL_PATH.exists()
-    else:
-        need_setup = (
-            not SENTINEL_PATH.exists()
-            and settings.model_dump() == Config().model_dump()
-        )
-    return SetupStatusResponse(need_setup=need_setup, version=VERSION)
+    status = SetupStatusResponse(need_setup=_is_setup_needed(), version=VERSION)
+    if status.need_setup and getattr(sys, "frozen", False):
+        status.downloader_host = settings.downloader.host
+        status.download_path = settings.downloader.path
+    return status
 
 
 @router.post("/test-downloader", response_model=TestResultResponse)
@@ -220,7 +227,8 @@ async def test_downloader(req: TestDownloaderRequest):
     try:
         async with httpx2.AsyncClient(timeout=5.0) as client:
             if req.type == "aria2":
-                # aria2 走 JSON-RPC：getVersion 一次验证可达性与 RPC secret
+                # aria2 uses JSON-RPC: a single getVersion verifies both reachability
+                # and the RPC secret
                 params = [f"token:{req.password}"] if req.password else []
                 rpc_resp = await client.post(
                     f"{host}/jsonrpc",
@@ -416,7 +424,8 @@ async def complete_setup(
 
         # 2. Update configuration
         config_dict = settings.model_dump()
-        # 向导填写的下载器写入默认实例（slots.downloader 指向的实例）
+        # The downloader entered in the wizard is written to the default instance
+        # (the one slots.downloader points to)
         plugins = config_dict["plugins"]
         default = next(
             i for i in plugins["instances"] if i["id"] == plugins["slots"]["downloader"]

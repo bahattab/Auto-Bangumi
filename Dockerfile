@@ -3,7 +3,7 @@
 FROM ghcr.io/astral-sh/uv:0.13-python3.14-alpine AS builder
 
 WORKDIR /app
-# 依赖与应用源码都预编译为 .pyc，容器冷启动不再逐个编译
+# Dependencies and app sources are precompiled to .pyc, so cold starts skip per-file compiles
 ENV UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
 
@@ -38,19 +38,19 @@ COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/src .
 COPY --chmod=755 entrypoint.sh /entrypoint.sh
 
-# uv 二进制 + 基线 lock：在线自动更新落地时，若覆盖层的 uv.lock 相对基线变化，
-# entrypoint 会用 uv 按锁文件把依赖同步到 /app/.venv。
+# uv binary + baseline lock: when an online auto-update lands and the overlay uv.lock differs
+# from the baseline, the entrypoint uses uv to sync dependencies into /app/.venv from the lock.
 COPY --from=builder /usr/local/bin/uv /usr/local/bin/uv
 COPY --from=builder /app/uv.lock /app/uv.lock
 
-# 更新签名公钥：在线更新的信任根。必须位于覆盖层不会替换的位置（/app 下、
-# 而非 /app/module 内），boot_overlay 每次启动都用它验签留存的 bundle。私钥
-# 只在 CI 的 UPDATE_SIGNING_KEY secret 里。它随 src 一起 COPY 进来，这里显式
-# 再放一次以固化信任根位置、防止后续目录调整把它漏掉。
+# Update signing public key: the trust root of online updates. It must live where the overlay
+# never replaces it (under /app, not inside /app/module); boot_overlay verifies the retained
+# bundle with it on every start. The private key exists only in the CI UPDATE_SIGNING_KEY
+# secret. It is COPYed in with src; copying it again pins the trust root and guards layout moves.
 COPY backend/src/ab_update_pubkey.pem /app/ab_update_pubkey.pem
 
-# 构建期写入镜像基线版本，供 boot_overlay 判断“镜像 vs 覆盖层”谁更新，以及
-# 在线更新的 min_image_version 兼容性检查。CI 通过 build-arg 注入真实版本。
+# Write the image baseline version at build time, for boot_overlay to tell whether image or
+# overlay is newer, and for the min_image_version check. CI injects the version via build-arg.
 ARG VERSION=DEV_VERSION
 RUN echo "${VERSION}" > /app/IMAGE_VERSION
 

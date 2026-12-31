@@ -1,4 +1,6 @@
-"""启动时日志轮转（rotate_boot_log）：历史进备份而非被删除。"""
+"""Log rotation at startup (rotate_boot_log): history moves to backups instead of being
+deleted.
+"""
 
 import os
 import subprocess
@@ -44,7 +46,7 @@ class TestRotateBootLog:
 
         conf_log.rotate_boot_log()
 
-        # 备份数量固定：最老的一份被淘汰
+        # The number of backups is fixed: the oldest is evicted
         assert log_path.with_name("log.txt.3").read_text() == "old 2"
         assert log_path.with_name("log.txt.1").read_text() == "new"
 
@@ -58,7 +60,9 @@ class TestRotateBootLog:
         assert not log_path.with_name("log.txt.1").exists()
 
     def test_rotate_swallows_os_errors(self, log_path: Path, monkeypatch):
-        """轮转失败（如卷上遗留 root 属主的备份）不能阻断启动。"""
+        """A failed rotation (e.g. a root-owned backup left on the volume) must not
+        block startup.
+        """
         log_path.write_text("content")
 
         def boom(self):
@@ -72,8 +76,10 @@ class TestRotateBootLog:
 
 
 def test_setup_logger_replaces_handlers_installed_by_earlier_imports(tmp_path: Path):
-    """生产导入顺序里 mcp 早于 setup_logger 导入；根日志器已有处理器时
-    basicConfig 不能被静默跳过，日志必须落到 data/log.txt。"""
+    """In production import order mcp is imported before setup_logger; basicConfig must
+    not be silently skipped when the root logger already has handlers, and logs must
+    reach data/log.txt.
+    """
     code = (
         "import logging, main\n"
         "assert [type(h).__name__ for h in logging.getLogger().handlers]"
@@ -85,5 +91,5 @@ def test_setup_logger_replaces_handlers_installed_by_earlier_imports(tmp_path: P
     subprocess.run(
         [sys.executable, "-c", code], cwd=tmp_path, env=env, check=True, timeout=60
     )
-    # 子进程退出时 atexit 会排空日志队列
+    # atexit drains the log queue when the subprocess exits
     assert "probe-marker" in (tmp_path / "data" / "log.txt").read_text()

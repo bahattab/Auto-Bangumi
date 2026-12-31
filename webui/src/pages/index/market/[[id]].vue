@@ -21,6 +21,7 @@ import {
 } from '@/utils/plugin-market';
 import { relativeTime } from '@/utils/relative-time';
 
+const { tr, trMarkdown } = useTranslator();
 definePage({
   name: 'Market',
 });
@@ -31,8 +32,8 @@ const route = useRoute();
 const router = useRouter();
 const { isMobile } = useBreakpointQuery();
 
-// 目录：成功获取后写入 localStorage；目录不可达时显示上一次的目录（stale），
-// 此时安装与更新不可用。error 为 null 表示最近一次获取成功，'' 表示失败但后端没给原因。
+// Catalog: written to localStorage after a successful fetch; when unreachable, show the last one (stale)
+// and disable install/update. error null = last fetch succeeded, '' = failed but the backend gave no reason.
 const catalog = ref<CatalogEntry[] | null>(null);
 const fetchedAt = ref(0);
 const loading = ref(false);
@@ -50,7 +51,7 @@ async function loadCatalog() {
     error.value = null;
     writeCachedCatalog({ entries, fetchedAt: fetchedAt.value });
   } catch (e) {
-    // axios 拦截器把失败归一成 ApiError，后端原因在 detail
+    // The axios interceptor normalizes failures into ApiError; the backend reason is in detail
     error.value = (e as ApiError).detail ?? '';
     const cached = catalog.value ? null : readCachedCatalog();
     if (cached) {
@@ -66,23 +67,23 @@ async function loadInstalled() {
   try {
     installed.value = (await apiPlugins.list()).plugins;
   } catch {
-    // 只用于更新确认中的权限对比；失败时按“没有旧权限”处理，新增权限都需确认
+    // Only for the permission comparison in the update confirmation; on failure treat as "no old permissions", so new ones all need confirming
   }
 }
 
 onMounted(() => Promise.all([loadCatalog(), loadInstalled()]));
 
-// 页面被 KeepAlive 缓存：其它页面（如设置）改过插件后，再次进入时重新获取目录与安装状态
+// The page is KeepAlive cached: after plugins change on other pages (e.g. settings), re-fetch catalog and install state on re-entry
 let seenVersion = pluginSetVersion.value;
 onActivated(async () => {
   const version = pluginSetVersion.value;
   if (seenVersion === version) return;
   await Promise.all([loadCatalog(), loadInstalled()]);
-  // 失败时下次进入再试
+  // On failure, retry on next entry
   if (error.value === null) seenVersion = version;
 });
 
-// 相对时间每分钟刷新一次
+// Refresh relative times every minute
 const now = ref(Date.now());
 useIntervalFn(() => (now.value = Date.now()), 60_000);
 const updatedText = computed(() =>
@@ -95,7 +96,7 @@ const cachedAt = computed(() =>
   })
 );
 
-// 筛选（分类与状态的取值来自下面的选项，模型类型是 string）
+// Filters (category and status values come from the options below; the model type is string)
 const query = ref('');
 const category = ref<string>('all');
 const state = ref<string>('all');
@@ -135,9 +136,9 @@ function resetFilters() {
   state.value = 'all';
 }
 
-// 选中项：/market/:id；桌面上没有 id 时默认显示列表第一项
-// 离场淡出时 useRoute() 已是下一个路由（如 /plugins/:id 也叫 id）：
-// 只在本路由激活时取参数，否则保留上一个值
+// Selected item: /market/:id; on desktop without an id, show the first list item
+// While fading out, useRoute() is already the next route (e.g. /plugins/:id also uses id):
+// read the param only while this route is active, otherwise keep the previous value
 const routeId = computed<string | undefined>((prev) =>
   route.name === 'Market'
     ? (route.params as Record<string, string | undefined>).id
@@ -151,11 +152,11 @@ const selected = computed(() => {
 const showDetail = computed(() => isMobile.value && Boolean(routeId.value));
 
 const confirming = ref(false);
-// 换了插件，或刷新目录换了条目（版本与权限可能已变），确认都要重新开始
+// Switching plugin, or a refreshed catalog entry (version and permissions may differ), restarts the confirmation
 watch(selected, () => (confirming.value = false));
 
-// 上一条历史就是列表时后退（保留滚动位置），否则直接回列表：
-// 桌面上选插件用 replace，变窄后上一条历史可能是别的页面
+// Go back if the previous history entry is the list (keeps scroll position), otherwise go straight to the list:
+// on desktop, picking a plugin uses replace, so after narrowing the previous entry may be another page
 function back() {
   const prev = (window.history.state as { back?: unknown } | null)?.back;
   if (prev === '/market') router.back();
@@ -185,21 +186,23 @@ const primaryLabel = computed(() =>
       )
     : ''
 );
-// 已是最新，或目录不可达（安装需要联网）
+// Already latest, or the catalog is unreachable (install needs network)
 const primaryDisabled = computed(
   () =>
     !selected.value || entryState(selected.value) === 'installed' || stale.value
 );
 
 const readme = computed(() =>
-  selected.value?.readme ? renderMarkdown(selected.value.readme) : ''
+  selected.value?.readme
+    ? renderMarkdown(trMarkdown(selected.value.readme))
+    : ''
 );
 
-// 安装/更新
+// Install/update
 const busy = ref(false);
 
 async function install(entry: CatalogEntry) {
-  const name = entry.name || entry.id;
+  const name = tr(entry.name) || entry.id;
   const updating = entry.installed_version !== null;
   busy.value = true;
   try {
@@ -207,7 +210,7 @@ async function install(entry: CatalogEntry) {
       await apiPlugins.install(entry.id, entry.version)
     ).plugins;
   } catch {
-    // 后端的具体原因（如验签失败）由 axios 拦截器另行提示
+    // The backend's specific reason (e.g. signature check failure) is reported separately by the axios interceptor
     message.error(
       t(updating ? 'market.update_failed' : 'market.install_failed', { name })
     );
@@ -237,21 +240,21 @@ function permissionLabel(id: string) {
 
 <template>
   <div class="market" :class="{ 'market--detail': showDetail }">
-    <!-- 手机：详情是单独一屏，顶部返回 -->
+    <!-- Phone: the detail is its own screen with a back button on top -->
     <header v-if="showDetail" class="market__bar">
       <ab-icon-button :label="$t('market.back')" @click="back">
         <ChevronLeft :size="20" />
       </ab-icon-button>
       <h1
         class="market__bar-title"
-        :title="selected ? selected.name || selected.id : undefined"
+        :title="selected ? tr(selected.name) || selected.id : undefined"
       >
-        {{ selected ? selected.name || selected.id : $t('market.title') }}
+        {{ selected ? tr(selected.name) || selected.id : $t('market.title') }}
       </h1>
     </header>
 
     <template v-else>
-      <!-- 桌面：搜索 | 状态 | 目录状态；手机：标题 | 目录状态，下一行搜索 | 状态 -->
+      <!-- Desktop: search | status | catalog state; phone: title | catalog state, then search | status -->
       <header class="market__top">
         <h1 v-if="isMobile" class="market__title">
           {{ $t('market.title') }}
@@ -301,7 +304,7 @@ function permissionLabel(id: string) {
           :options="categoryOptions"
           :aria-label="$t('market.categories')"
         />
-        <!-- 首次加载：给分类 Tab 留同高的位置，内容出现时不再下移 -->
+        <!-- First load: reserve the category tabs' height so content does not shift down when it appears -->
         <div
           v-else-if="!catalog && loading"
           class="market__tabs market__tabs--placeholder"
@@ -320,7 +323,7 @@ function permissionLabel(id: string) {
       </template>
     </ab-alert>
 
-    <!-- 骨架与最终的列表 + 详情双栏同形 -->
+    <!-- Skeleton shaped like the final list + detail two-column layout -->
     <div v-if="!catalog && loading" class="market__panes">
       <div class="market__list">
         <ab-skeleton preset="row" :count="6" />
@@ -345,8 +348,8 @@ function permissionLabel(id: string) {
       </template>
     </ab-empty>
 
-    <!-- 列表为空且没有选中的插件：单独的左对齐空状态，不嵌进双栏。
-         路由带 id 时保留双栏，详情与进行中的安装确认不能消失 -->
+    <!-- Empty list and no selected plugin: a standalone left-aligned empty state, not inside the two columns.
+         With an id in the route keep two columns, so the detail and an in-progress install confirmation do not vanish -->
     <template v-else-if="catalog && !visible.length && !routeId">
       <ab-empty
         v-if="query.trim()"
@@ -372,8 +375,8 @@ function permissionLabel(id: string) {
     </template>
 
     <div v-else-if="catalog" class="market__panes">
-      <!-- 手机上从详情返回时列表按 v-if 重新挂载：与进入详情同样的淡入上移；
-           不加 appear，从别的页面进来时只走路由过渡 -->
+      <!-- On phones, returning from the detail remounts the list via v-if: same fade-and-rise as entering the detail;
+           no appear, so arriving from another page only uses the route transition -->
       <Transition name="market-pane">
         <nav
           v-if="!showDetail"
@@ -391,7 +394,7 @@ function permissionLabel(id: string) {
               !isMobile && selected?.id === entry.id ? 'true' : undefined
             "
           >
-            <span class="row__name">{{ entry.name || entry.id }}</span>
+            <span class="row__name">{{ tr(entry.name) || entry.id }}</span>
             <span class="row__version" :title="entry.version">{{
               entry.version
             }}</span>
@@ -435,10 +438,10 @@ function permissionLabel(id: string) {
           <header class="detail__head">
             <div class="detail__heading">
               <h2 v-if="!isMobile" class="detail__title">
-                {{ selected.name || selected.id }}
+                {{ tr(selected.name) || selected.id }}
               </h2>
               <p v-if="selected.description" class="detail__desc">
-                {{ selected.description }}
+                {{ tr(selected.description) }}
               </p>
             </div>
             <ab-button
@@ -485,7 +488,7 @@ function permissionLabel(id: string) {
 
             <dt>{{ $t('market.extension_points') }}</dt>
             <dd class="detail__tags">
-              <!-- ab-tag 的 title 是文字内容，原始 id 的提示放在外层 -->
+              <!-- ab-tag's title is its text content; the raw id tooltip goes on the outer element -->
               <span
                 v-for="id in selected.extension_points"
                 :key="id"
@@ -515,7 +518,7 @@ function permissionLabel(id: string) {
             <dd>{{ selected.has_web ? $t('market.yes') : $t('market.no') }}</dd>
           </dl>
 
-          <!-- renderMarkdown 先转义全部 HTML，只输出白名单标签与 http(s) 链接 -->
+          <!-- renderMarkdown escapes all HTML first and emits only allow-listed tags and http(s) links -->
           <article v-if="readme" class="readme" v-html="readme" />
 
           <div v-if="isMobile" class="detail__sticky">
@@ -559,16 +562,16 @@ function permissionLabel(id: string) {
 
 .market__tabs {
   grid-area: tabs;
-  // 与原先在 header 外时一样，离搜索行 12px（header 行距 8px）
+  // Same as when outside the header: 12px from the search row (header row gap 8px)
   margin-top: 4px;
 
   @include forMobile {
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
-    // overflow-x 让 overflow-y 也成了 auto，裁剪到 padding 盒：盒外的边框盖不到
-    // 选中下划线（margin-bottom:-1px），焦点框也被裁。上下留 4px 并用背景线画边框，
-    // 负 margin 抵消留白，布局与边线位置不变。
+    // overflow-x also makes overflow-y auto, clipping to the padding box: a border outside the box cannot cover
+    // the selected underline (margin-bottom:-1px), and the focus ring is clipped too. Leave 4px above and below, draw the border with a background line,
+    // and cancel the space with negative margin, so layout and line position are unchanged.
     padding-block: 4px;
     margin-block: 0 -3px;
     border-bottom: none;
@@ -585,15 +588,15 @@ function permissionLabel(id: string) {
     }
   }
 
-  // 平板以上底线由 .market__top::after 画满整行；这里只留透明边框占位
+  // From tablet up, .market__top::after draws the bottom line across the row; only a transparent border placeholder here
   @include forTablet {
     border-bottom-color: transparent;
     background: none;
   }
 }
 
-// 手机：标题 | 目录状态 / 搜索 | 状态 / 分类；
-// 平板以上：搜索 | 状态 / 分类 | 目录状态 —— 目录状态宽度变化不再推动搜索框与下拉
+// Phone: title | catalog state / search | status / categories;
+// tablet and up: search | status / categories | catalog state, so catalog state width changes no longer push the search box and dropdown
 .market__top {
   display: grid;
   grid-template-areas:
@@ -611,8 +614,8 @@ function permissionLabel(id: string) {
     grid-template-columns: minmax(0, 1fr) auto 140px;
     gap: 8px 12px;
 
-    // 分类底线横跨整行（含目录状态），不随目录状态宽度伸缩；
-    // order 让它先画，选中下划线盖在上面
+    // The category underline spans the whole row (including catalog state), independent of its width;
+    // order makes it paint first so the selected underline sits on top
     &:has(.market__tabs)::after {
       content: '';
       grid-column: 1 / -1;
@@ -624,12 +627,12 @@ function permissionLabel(id: string) {
   }
 }
 
-// 与 ab-segmented 同高：标签行 27px + 底线（手机/平板由 .market__tabs 加上下 4px 留白）
+// Same height as ab-segmented: 27px label row + bottom line (phone/tablet add the 4px top/bottom space on .market__tabs)
 .market__tabs--placeholder {
   box-sizing: content-box;
   height: 27px;
 
-  // 桌面与 ab-segmented 一样留 1px 底边；线由 .market__top::after 画
+  // On desktop leave a 1px bottom edge like ab-segmented; .market__top::after draws the line
   @include forDesktop {
     border-bottom: 1px solid transparent;
   }
@@ -667,7 +670,7 @@ function permissionLabel(id: string) {
   gap: 6px;
 }
 
-// 手机上标题旁放不下：只留色块与时间，文字留给读屏（与 title 提示）
+// No room next to the title on phones: keep only the color block and time, leave the text to screen readers (and the title tooltip)
 .market__verified-text {
   @include forMobile {
     position: absolute;
@@ -693,7 +696,7 @@ function permissionLabel(id: string) {
   grid-area: state;
 }
 
-// 后端给出的原因（英文原文），单独一行
+// Reason given by the backend (original English), on its own line
 .market__error {
   display: block;
   margin: 4px 0 8px;
@@ -710,7 +713,7 @@ function permissionLabel(id: string) {
   min-width: 0;
 }
 
-// 长名称最多两行，完整名称在 title 提示里
+// Long names take at most two lines; the full name is in the title tooltip
 .market__bar-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -719,7 +722,7 @@ function permissionLabel(id: string) {
   overflow-wrap: anywhere;
 }
 
-// 桌面：列表 + 详情双栏，各自滚动；手机：只显示其中一栏
+// Desktop: list + detail columns scrolling separately; phone: only one of them is shown
 .market__panes {
   display: grid;
   grid-template-columns: 1fr;
@@ -743,16 +746,16 @@ function permissionLabel(id: string) {
   overflow: auto;
 
   @include forTablet {
-    border-right: 1px solid var(--color-border);
+    border-inline-end: 1px solid var(--color-border);
   }
 }
 
-// 只在手机上从详情返回列表时触发（见模板里的 Transition）
+// Triggered only on phones when returning from the detail to the list (see the Transition in the template)
 .market-pane-enter-active {
   animation: detail-enter var(--transition-normal) both;
 }
 
-// 右列最多占 45%，名称至少保留一半以上
+// The right column takes at most 45%; the name keeps at least half
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(45%);
@@ -804,7 +807,7 @@ function permissionLabel(id: string) {
   overflow: hidden;
   color: var(--color-text-secondary);
   font-size: 12px;
-  text-align: right;
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -822,12 +825,12 @@ function permissionLabel(id: string) {
   overflow: hidden;
   color: var(--color-text-secondary);
   font-size: 12px;
-  text-align: right;
+  text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-// Soft Ink 状态标记：方形色块 + 墨色文字
+// Soft Ink status marker: square color block + ink text
 .mark {
   display: inline-block;
   flex: none;
@@ -855,7 +858,7 @@ function permissionLabel(id: string) {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  // 换插件 / 进入确认时按 key 重建：与路由切换同样的淡入上移
+  // Rebuilt by key when switching plugin / entering confirmation: same fade-and-rise as route transitions
   animation: detail-enter var(--transition-normal) both;
 
   @include forTablet {
@@ -939,7 +942,7 @@ function permissionLabel(id: string) {
   }
 }
 
-// 手机：主操作固定在详情滚动区的底部（底部导航之上）
+// Phone: the primary action is pinned to the bottom of the detail scroll area (above the bottom nav)
 .detail__sticky {
   position: sticky;
   bottom: 0;
@@ -978,7 +981,7 @@ function permissionLabel(id: string) {
 
   :deep(ul),
   :deep(ol) {
-    padding-left: 20px;
+    padding-inline-start: 20px;
   }
 
   :deep(ul) {
@@ -1019,7 +1022,7 @@ function permissionLabel(id: string) {
   :deep(td) {
     padding: 4px 8px;
     border-bottom: 1px solid var(--color-border);
-    text-align: left;
+    text-align: start;
     vertical-align: top;
   }
 

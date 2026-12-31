@@ -95,14 +95,18 @@ class OffsetScanner:
             "high",
             "medium",
         )
-        # 已标记的番剧也要重新扫描：TMDB 集数更新或解析修正后，误报不会自己消失
-        # （#1072）。needs_review 只由本扫描器设置；用户忽略或应用后标记已清除，
-        # 手动配了偏移的在上面已跳过，这里清除的只会是扫描器自己的旧标记
+        # Flagged bangumi are rescanned too: false positives do not disappear by
+        # themselves after TMDB episode counts update or parsing is fixed (#1072).
+        # needs_review is set only by this scanner; after the user ignores or applies
+        # it the flag is already cleared, and those with manual offsets were skipped
+        # above, so only the scanner's own old flags are cleared here
         if bangumi.needs_review:
             if not flagged:
-                # 建议的偏移全为 0 的标记只是集数超出 TMDB 该季集数：连载中 TMDB
-                # 跟上后清除、下周新集又超出，会每周重复通知，所以不自动清除，
-                # 由用户忽略或应用
+                # A flag whose suggested offsets are all 0 only means the episode
+                # number exceeds TMDB's count for the season: for an airing show it
+                # would clear once TMDB catches up and be exceeded again by next
+                # week's episode, notifying every week, so it is not cleared
+                # automatically; the user ignores or applies it
                 if bangumi.suggested_season_offset or bangumi.suggested_episode_offset:
                     async with Database() as db:
                         await db.bangumi.clear_needs_review(bangumi.id)
@@ -119,7 +123,8 @@ class OffsetScanner:
                 bangumi.suggested_season_offset,
                 bangumi.suggested_episode_offset,
             ):
-                # 仍不匹配但原因或建议变了：更新为最新结论，不再重复通知
+                # Still mismatched but the reason or suggestion changed: update to
+                # the latest conclusion without notifying again
                 async with Database() as db:
                     await db.bangumi.set_needs_review(
                         bangumi.id,
@@ -148,10 +153,12 @@ class OffsetScanner:
         return None
 
     async def _get_latest_parsed_episode(self, bangumi_id: int) -> int | None:
-        """从 Torrent 表解析该番剧已知的最新集数，作为真实信号使用。
+        """Parse the latest known episode of this bangumi from the Torrent table, used
+        as a real signal.
 
         Returns:
-            解析到的最大集数；若没有种子记录或均无法解析出集数则返回 None。
+            The highest episode parsed; None if there are no torrent records or no
+            episode can be parsed from any of them.
         """
         async with Database() as db:
             torrents = await db.torrent.search_by_bangumi_id(bangumi_id)

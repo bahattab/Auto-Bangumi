@@ -1,8 +1,8 @@
-"""AutoBangumi 插件 SDK。
+"""AutoBangumi plugin SDK.
 
-第三方插件只应 import ``ab_sdk``，不要 import ``module.*``：后者是宿主内部实现，
-随时可能重构；``ab_sdk`` 按 ``SDK_VERSION`` 遵守语义化版本（4.0 期间为 0.x，
-允许不兼容调整，4.1 冻结 1.0）。
+Third-party plugins should import only ``ab_sdk``, never ``module.*``: the latter is
+host internals that may be refactored anytime. ``ab_sdk`` follows semantic versioning
+by ``SDK_VERSION`` (0.x during 4.0, breaking changes allowed; 1.0 frozen in 4.1).
 """
 
 from . import points

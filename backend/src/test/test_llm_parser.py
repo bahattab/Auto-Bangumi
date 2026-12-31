@@ -1,4 +1,4 @@
-"""LLMParser 多提供商单元测试（客户端全部打桩，不发真实请求）。"""
+"""LLMParser multi-provider unit tests (all clients stubbed, no real requests)."""
 
 import json
 from types import SimpleNamespace
@@ -142,7 +142,9 @@ class TestOpenAIProvider:
     async def test_parse_omits_temperature_for_reasoning_models(
         self, model, expects_temperature
     ):
-        """推理模型只接受默认 temperature，传 0 会被 API 以 400 拒绝。"""
+        """Reasoning models only accept the default temperature; passing 0 gets a 400
+        from the API.
+        """
         parser = self._make_parser(**({"model": model} if model else {}))
         stub_resp = SimpleNamespace(
             choices=[

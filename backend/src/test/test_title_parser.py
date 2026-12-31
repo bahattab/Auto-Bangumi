@@ -78,13 +78,15 @@ class TestTitleParser:
 
 
 class TestRawParserLLMFallbackMode:
-    """fallback 模式（默认）：正则优先，LLM 仅在正则失败时兜底。"""
+    """fallback mode (default): regex first, the LLM only as a backstop when regex
+    fails.
+    """
 
     def teardown_method(self):
         title_parser_module.reset_cache()
 
     async def test_regex_success_skips_llm(self):
-        """正则解析成功时，即使启用了 LLM 也不得调用。"""
+        """When regex parsing succeeds the LLM must not be called even if enabled."""
         with (
             patch.object(
                 settings, "llm", LLM(enable=True, api_key="k", mode="fallback")
@@ -100,7 +102,9 @@ class TestRawParserLLMFallbackMode:
         mock_llm.assert_not_awaited()
 
     async def test_regex_failure_falls_back_to_llm(self):
-        """正则失败且启用 LLM 时，LLM 兜底解析并采用其结果。"""
+        """When regex fails and the LLM is enabled, the LLM parses as fallback and its
+        result is used.
+        """
         with (
             patch.object(
                 settings, "llm", LLM(enable=True, api_key="k", mode="fallback")
@@ -124,7 +128,7 @@ class TestRawParserLLMFallbackMode:
         assert result.group_name == "LLMGroup"
 
     async def test_regex_failure_llm_disabled_returns_none(self):
-        """正则失败且 LLM 未启用时直接返回 None。"""
+        """When regex fails and the LLM is disabled, return None directly."""
         with (
             patch.object(settings, "llm", LLM(enable=False, mode="fallback")),
             patch(
@@ -142,13 +146,17 @@ class TestRawParserLLMFallbackMode:
 
 
 class TestRawParserLLMPrimaryMode:
-    """primary 模式：LLM 优先解析每个标题，失败时正则兜底，不丢标题。"""
+    """primary mode: the LLM parses every title first, with regex fallback on failure so
+    no title is lost.
+    """
 
     def teardown_method(self):
         title_parser_module.reset_cache()
 
     async def test_llm_keeps_primary_titles_and_reads_deterministic_hints(self):
-        """LLM 标题优先，同时确定性解析仍提供安全的结构提示。"""
+        """The LLM title wins while deterministic parsing still supplies safe structural
+        hints.
+        """
         with (
             patch.object(
                 settings, "llm", LLM(enable=True, api_key="k", mode="primary")
@@ -187,7 +195,9 @@ class TestRawParserLLMPrimaryMode:
         assert isinstance(result, Movie)
 
     async def test_llm_failure_falls_back_to_regex(self):
-        """LLM 失败（返回 None）时用正则兜底，标题不丢失。"""
+        """On LLM failure (returns None) regex is the fallback and the title is not
+        lost.
+        """
         with (
             patch.object(
                 settings, "llm", LLM(enable=True, api_key="k", mode="primary")
@@ -262,8 +272,10 @@ class TestConfiguredParserEngine:
         assert result is None
 
     async def test_classic_admits_episodeless_release_with_evidence(self):
-        """无集数且无类型标记但带发布证据的单发资源（#1092）：旧版 Episode
-        投影仍拒绝（冻结契约），但 classic 准入与 Preview 策略对齐后放行。"""
+        """Single releases with no episode and no type marker but with release evidence
+        (#1092): the legacy Episode projection still rejects them (frozen contract), but
+        classic admission now passes, aligned with the Preview policy.
+        """
         raw = "[Group] Anime [1080p]"
         parsed = parse_classic_release_title(raw)
 
@@ -571,7 +583,9 @@ class TestParsedReleaseAdmission:
 
 
 class TestLLMParseErrorHandling:
-    """_llm_parse 对 LLM 异常/坏输出的容错：一律返回 None，不向上抛。"""
+    """_llm_parse tolerates LLM exceptions/bad output: always returns None without
+    raising.
+    """
 
     def teardown_method(self):
         title_parser_module.reset_cache()

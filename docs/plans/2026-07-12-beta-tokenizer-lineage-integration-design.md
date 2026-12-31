@@ -1,65 +1,66 @@
-# 3.3.4 Beta 与通用解析器历史整合设计
+# 3.3.4 Beta and Universal Parser History Integration Design
 
-## 背景
+## Background
 
-`3.3.4-beta.1` 标签直接指向 PR #1074 的 head `86e39811`。当前
-`3.3-dev` 的通用解析器工作则从共同基线 `31edfd84` 独立演进，并通过 merge
-包含了两组 patch 等价但 SHA 不同的提交。直接合并两条分支会保留重复历史，
-直接 rebase 当前 merge commit 又会重复重放相同补丁。
+The `3.3.4-beta.1` tag points directly to the head of PR #1074, `86e39811`. The universal parser work on the
+current `3.3-dev` evolved independently from the common baseline `31edfd84` and included, through merges, two
+sets of commits that are patch-equivalent but have different SHAs. Merging the two branches directly would keep
+duplicate history, and rebasing the current merge commit directly would replay the same patches again.
 
-日历修复 `be8d23c3` 是 beta 标签的直接子提交，因此用它作为新集成基线。
-只重放线性的 `refactor/generic-resource-tokenizer` 分支中
-`31edfd84..bd04460b` 的 13 个提交。
+The calendar fix `be8d23c3` is a direct child of the beta tag, so it is used as the new integration baseline.
+Only the 13 commits `31edfd84..bd04460b` of the linear `refactor/generic-resource-tokenizer` branch are
+replayed.
 
-## 方案比较
+## Option comparison
 
-1. **直接 merge #1074 到现有 3.3-dev**：无需改写历史，但会保留重复 parser
-   提交，且 migration/raw parser 冲突的语义不清晰。
-2. **rebase 现有 3.3-dev**：该分支包含 merge commit 和两组 patch 等价提交，
-   会重复应用相同改动。
-3. **在 beta + 日历修复上重放线性 tokenizer 分支**：历史最小，能逐个解决三个
-   实质冲突，并保留已发布 beta 的认证与 E2E 工作。采用此方案。
+1. **Merge #1074 directly into the existing 3.3-dev**: no history rewrite, but duplicate parser commits are
+   kept, and the semantics of the migration/raw parser conflicts are unclear.
+2. **Rebase the existing 3.3-dev**: that branch contains merge commits and two sets of patch-equivalent commits,
+   so the same changes would be applied twice.
+3. **Replay the linear tokenizer branch on beta + calendar fix**: smallest history, lets the three substantive
+   conflicts be resolved one by one, and keeps the authentication and E2E work of the released beta. This option
+   is chosen.
 
-## 数据库迁移
+## Database migrations
 
-已发布 beta 使用：
+The released beta uses:
 
-- v18：多用户字段与索引；
-- v19：持久 session 与 API token；
-- v20：scope-aware token 表重建。
+- v18: multi-user fields and indexes;
+- v19: persistent sessions and API tokens;
+- v20: rebuild of the scope-aware token table.
 
-旧 tokenizer 开发分支也曾把 v18 用作 Movie 表。最终历史必须保留 beta 的
-v18-v20，不得改号或重跑 v20：v20 的 guard 故意恒为 false，重复执行会再次
-重建 token 表。
+The old tokenizer development branch also once used v18 for the Movie table. The final history must keep the
+beta's v18-v20 and must not renumber or rerun v20: the v20 guard is deliberately always false, and running it
+again would rebuild the token table again.
 
-新增迁移：
+New migrations:
 
-- v21：guarded 创建 Movie 表及索引；
-- v22：guarded 修复多用户 v18 的三列与两个索引。
+- v21: guarded creation of the Movie table and indexes;
+- v22: guarded repair of the three columns and two indexes of the multi-user v18.
 
-v22 用于已经运行过旧 `3.3-dev` 的数据库：它们的 `schema_version=18`，Movie
-已存在，但用户表缺少 beta v18 字段。升级会依次运行 v19-v22，最终同时拥有
-认证和 Movie schema。
+v22 serves databases that already ran the old `3.3-dev`: their `schema_version=18` and Movie exists, but the
+user table lacks the beta v18 fields. The upgrade runs v19-v22 in order and ends up with both the
+authentication and the Movie schema.
 
-## 冲突策略
+## Conflict strategy
 
-- `raw_parser.py` 保留 selector-aware Classic/Preview 兼容入口；beta 的版本号、
-  Movie 标题修复由新 tokenizer 及回归测试覆盖。
-- OffsetScanner 保留 selector + `is_offset_signal`，同时保留 beta 的 #1072、CRC
-  和 no-false-review 测试。
-- Database facade 同时保留 `AuthDatabase`/`begin_write` 与 `MovieDatabase`。
-- #1076 不再重放：beta 的 `af0c8833` 已用 `urlencode` 和多语言测试更完整地
-  覆盖 TV/Movie search、去空格重试和 fallback。
+- `raw_parser.py` keeps the selector-aware Classic/Preview compatibility entry point; the beta's version number
+  and Movie title fixes are covered by the new tokenizer and regression tests.
+- OffsetScanner keeps the selector + `is_offset_signal`, and also keeps the beta's #1072, CRC and
+  no-false-review tests.
+- The Database facade keeps both `AuthDatabase`/`begin_write` and `MovieDatabase`.
+- #1076 is not replayed: the beta's `af0c8833` already covers TV/Movie search, the retry without spaces and the
+  fallback more completely with `urlencode` and multilingual tests.
 
-## 验证与发布
+## Verification and release
 
-必须覆盖三条真实升级谱系：
+Three real upgrade lineages must be covered:
 
-1. stable v17 -> v22；
-2. `3.3.4-beta.1` auth v20 -> v22；
-3. 旧 tokenizer Movie v18 -> v22。
+1. stable v17 -> v22;
+2. `3.3.4-beta.1` auth v20 -> v22;
+3. old tokenizer Movie v18 -> v22.
 
-每条路径验证 schema version、用户字段、auth/session/token 表及索引、Movie 表
-与既有数据均保留。随后运行后端全量测试、Ruff、Black、Mypy，以及前端 Vitest、
-类型检查、ESLint 和生产构建。最终用 `--force-with-lease` 更新 `3.3-dev`，并在
-本地保留旧 `438aec67` 的备份 ref，防止并发远端更新或需要回滚。
+Each path verifies the schema version, the user fields, the auth/session/token tables and indexes, and that the
+Movie table and existing data are all preserved. Then run the full backend tests, Ruff, Black and Mypy, plus
+frontend Vitest, type check, ESLint and production build. Finally update `3.3-dev` with `--force-with-lease`,
+and keep a local backup ref of the old `438aec67` in case of concurrent remote updates or a needed rollback.

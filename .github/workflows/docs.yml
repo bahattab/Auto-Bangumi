@@ -2,7 +2,8 @@ name: Deploy Docs
 
 on:
   push:
-    # 只从 main 部署：文档与已发布的版本一致，多分支部署会互相覆盖。
+    # Deploy only from main: docs match the released version; multi-branch deploys would overwrite
+    # each other.
     branches:
       - main
     paths:
@@ -25,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # lastUpdated 需要完整 git 历史
+          fetch-depth: 0 # lastUpdated needs the full git history
 
       - uses: pnpm/action-setup@v6
         with:

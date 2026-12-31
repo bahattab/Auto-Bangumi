@@ -1,7 +1,7 @@
 /**
- * #1145：路由守卫在 app.runWithContext() 中第一次调用 useAuth() → useMessage()。
- * 此时创建的 discrete app 会从外层应用查找 n-message-provider，message 为 undefined，
- * 登录成功后 message.success 抛错，跳转不执行。
+ * #1145: the router guard first calls useAuth() → useMessage() inside app.runWithContext().
+ * A discrete app created then looks up n-message-provider from the outer app, so message is undefined,
+ * message.success throws after a successful login, and the redirect never happens.
  */
 import { describe, expect, it } from 'vitest';
 import { createApp } from 'vue';

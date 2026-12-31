@@ -18,7 +18,7 @@ ORGANIZED = TorrentOrganized(
 
 
 def deliver(options: dict, status: int = 200):
-    """返回 (收到的请求, 发送函数)。"""
+    """Return (received requests, send function)."""
     plugin, _ = create_plugin(WebhookOnEvent, options)
     seen: list[httpx2.Request] = []
 

@@ -243,8 +243,9 @@ class RenameOperationDatabase:
         return bool(rowcount(result))
 
     async def reopen_done(self, operation_id: int | None, *, before: datetime) -> bool:
-        """把 ``before`` 之前完成的记录改回 retry；刚完成的记录不动，因为下载器
-        的文件列表可能还没更新。版本替换留下的记录也按普通重命名重做。"""
+        """Reset records completed before ``before`` to retry; just-completed ones are
+        left alone since the downloader file list may be stale. Records left by version
+        replacement are also redone as ordinary renames."""
 
         if operation_id is None:
             return False
@@ -377,8 +378,8 @@ class RenameOperationDatabase:
     async def list_active_replacements(
         self, downloader_type: str | None, limit: int = 100
     ) -> list[RenameOperation]:
-        """某个下载器实例（``downloader_type``）上未完成的版本替换事务；
-        ``None`` 时不限实例。"""
+        """Unfinished version-replacement transactions on a downloader instance
+        (``downloader_type``); ``None`` means any instance."""
         statement = select(RenameOperation).where(
             RenameOperation.kind == "replacement",
             col(RenameOperation.state).in_(
@@ -408,13 +409,14 @@ class RenameOperationDatabase:
         live_task_ids: set[str],
         downloader_type: str | None,
     ) -> int:
-        """清理过期的 done 记录。
+        """Remove expired done records.
 
-        路径未变的记录（重命名方式 none）只在任务已不在下载器里时清理：这类
-        种子不打 ab:renamed、每轮都会再处理，删掉仍在的任务的记录会重建记录并
-        再发一次下载完成通知（#1082）。``live_task_ids`` 是该实例当前的全部任务；
-        为空时不能证明任务已删除，不清理这类记录。``downloader_type`` 为
-        ``None`` 时不限实例。
+        Records whose path did not change (rename method none) are removed only once
+        the task is gone from the downloader: such torrents are not tagged ab:renamed
+        and are reprocessed every round; deleting a live task's record would recreate it
+        and resend the download-finished notification (#1082). ``live_task_ids`` is
+        every current task of the instance; if empty, deletion cannot be proven, so
+        these are not removed. ``None`` for ``downloader_type`` means any instance.
         """
         expired = (
             col(RenameOperation.state) == "done",

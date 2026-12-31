@@ -18,11 +18,11 @@ from module.downloader.base import (
 
 logger = logging.getLogger(__name__)
 
-# 每次 JSON-RPC 调用的默认超时（秒），auth() 期间的探测调用会传入更短的值。
+# Default timeout (s) per JSON-RPC call; probes during auth() pass a shorter one.
 _DEFAULT_CALL_TIMEOUT = 10.0
 
-# qBittorrent 风格 status_filter -> aria2 status 集合的映射。None（不过滤）
-# 之外的未知取值一律当作"不过滤"处理，而不是返回空列表。
+# Maps qBittorrent-style status_filter -> set of aria2 statuses. Unknown values other
+# than None (no filter) are treated as "no filter" rather than returning an empty list.
 _STATUS_FILTER_MAP: dict[str, set[str]] = {
     "completed": {"complete"},
     "downloading": {"active"},
@@ -33,8 +33,8 @@ _STATUS_FILTER_MAP: dict[str, set[str]] = {
 
 
 def _map_qb_state(aria2_status: str, finished: bool) -> str:
-    """aria2 status -> qB 状态词汇。WebUI 的状态徽标/文案只认 qB 的取值，
-    直接透传 aria2 原词会显示未翻译的原始字符串。"""
+    """aria2 status -> qB state vocabulary. The WebUI status badges/labels only know
+    qB values; passing aria2 words through would show raw untranslated strings."""
     if aria2_status == "active":
         return "uploading" if finished else "downloading"
     if aria2_status == "waiting":
@@ -49,7 +49,7 @@ def _map_qb_state(aria2_status: str, finished: bool) -> str:
 
 
 class Aria2RpcError(Exception):
-    """aria2 JSON-RPC 返回的业务错误（服务器收到了请求，但拒绝执行）。"""
+    """Business error from aria2 JSON-RPC (the server got the request but refused)."""
 
     def __init__(self, code: int | None, message: str):
         self.code = code
@@ -58,13 +58,13 @@ class Aria2RpcError(Exception):
 
 
 class Aria2ConnectionError(Exception):
-    """请求根本没有得到 aria2 服务器的有效响应（网络/超时/JSON 解析失败）。"""
+    """No valid response from the aria2 server (network / timeout / JSON parse)."""
 
 
 class Aria2Downloader:
-    # aria2 通过 JSON-RPC 暴露真实的查询/重命名/管理能力（tellActive/tellFiles/
-    # changeOption 等），只是没有 qBittorrent 原生的 RSS 规则功能，因此
-    # can_rss_rules 保持 False，其余按真实支持情况置 True。
+    # aria2 exposes real query/rename/management over JSON-RPC (tellActive/tellFiles/
+    # changeOption etc.), only lacking qBittorrent's native RSS rules, so
+    # can_rss_rules stays False and the rest are True per actual support.
     capabilities: ClassVar[DownloaderCapabilities] = DownloaderCapabilities(
         can_query=True,
         can_rename=True,
@@ -74,7 +74,7 @@ class Aria2Downloader:
 
     def __init__(self, host: str, username: str, password: str, instance_id: str):
         self.host = host
-        # gid 只在 aria2 实例内唯一，本地映射按实例 id 区分
+        # gid is unique only within an aria2 instance; local mapping is per instance id
         self.instance_id = instance_id
         self.secret = password
         self._client: httpx2.AsyncClient | None = None
@@ -155,7 +155,7 @@ class Aria2Downloader:
 
     @staticmethod
     def _parse_bangumi_id_from_tag(tags: str | None) -> int | None:
-        """从 'ab:<id>' 格式的 tag/tags 中解出 bangumi_id（与 Renamer 的约定一致）。"""
+        """Parse bangumi_id from an 'ab:<id>' tag/tags (same convention as Renamer)."""
         if not tags:
             return None
         for tag in tags.split(","):
@@ -206,10 +206,10 @@ class Aria2Downloader:
 
     @staticmethod
     def _move_file(old_abs: str, new_abs: str) -> None:
-        """移动单个文件；目标已存在且不是同一个文件时拒绝覆盖。
+        """Move one file; refuse to overwrite if the target exists and is another file.
 
-        多文件种子若映射到同一目标名，直接覆盖会毁掉已重命名好的文件，
-        所以这里显式拦下来。
+        If a multi-file torrent maps several files to one name, overwriting would
+        destroy an already renamed file, so block it explicitly.
         """
         if (
             os.path.exists(old_abs)
@@ -262,10 +262,11 @@ class Aria2Downloader:
 
     @staticmethod
     def _remove_file_and_empty_dirs(path: str, boundary: str) -> None:
-        """删除单个文件，并向上清理变空的父目录，直到 boundary（含）为止不再删除。
+        """Delete one file and prune emptied parent directories up to, but not
+        including, boundary.
 
-        boundary 通常是 aria2 的 ``dir``（bangumi 的 season 目录），可能被多个
-        gid 共享，所以绝不删除 boundary 本身或它之外的目录。
+        boundary is usually aria2's ``dir`` (the bangumi season directory), possibly
+        shared by several gids, so it and anything outside it are never deleted.
         """
         if os.path.exists(path):
             os.remove(path)
@@ -285,15 +286,16 @@ class Aria2Downloader:
     # ------------------------------------------------------------------
 
     async def _dedup_record_is_stale(self, db: Database, gid: str) -> bool | None:
-        """dedup 命中后校验 gid 是否仍存在于 aria2；陈旧则删记录并返回 True。
+        """After a dedup hit, check the gid still exists in aria2; if stale, delete
+        the record and return True.
 
-        本地 aria2_gid 表可能和 aria2 真实状态脱节（用户在 aria2 UI 里删了
-        任务、或 aria2 没开 --save-session 就重启了），不校验的话陈旧记录
-        会让同一个种子永远被当作"已添加"而无法重新下载。
+        The local aria2_gid table can drift from aria2 (user deleted the task in the
+        aria2 UI, or aria2 restarted without --save-session); without this check a
+        stale record would mark the torrent "already added" forever.
 
-        - RPC 报 not found、或 status 为 "removed" → 记录陈旧，删掉，返回 True；
-        - aria2 不可达（连接错误）→ 无法断言，保守保留记录，返回 None；
-        - 其余 RPC 错误 → 同样保守保留，返回 None。
+        - RPC says not found, or status "removed" → stale: delete, return True;
+        - aria2 unreachable (connection error) → cannot tell: keep it, return None;
+        - other RPC errors → also keep it, return None.
         """
         try:
             status = await self._call("tellStatus", [gid, ["status"]])
@@ -309,7 +311,7 @@ class Aria2Downloader:
             logger.debug("Cannot verify gid %s, keeping record: %s", gid, e)
             return None
         except Aria2ConnectionError as e:
-            # aria2 不可达 != 记录陈旧，绝不能因此删本地记录。
+            # Unreachable aria2 != stale record: never delete local records for that.
             logger.debug(
                 "aria2 unreachable while verifying gid %s, keeping record: %s",
                 gid,
@@ -370,12 +372,12 @@ class Aria2Downloader:
     async def add_torrents(
         self, torrent_urls, torrent_files, save_path, category, tags=None
     ) -> AddResult:
-        """添加下载任务，返回新增/重复/失败的三态结果。
+        """Add downloads, returning a three-state added / duplicate / failed result.
 
-        去重优先靠本地的 dedup_key（url 或种子内容 hash）判断"已经添加过"，
-        aria2 RPC 报错里带 already/duplicate 字样时也当作重复处理（见
-        ``_is_duplicate_error``）——这样调用方（DownloadClient.add_torrent）
-        才能像 qBittorrent 一样区分"新增成功"和"之前加过了"。
+        Dedup relies first on the local dedup_key (url or torrent content hash); aria2
+        RPC errors containing already/duplicate also count as duplicates (see
+        ``_is_duplicate_error``), so the caller (DownloadClient.add_torrent) can
+        tell "added" from "added before" like with qBittorrent.
         """
         bangumi_id = self._parse_bangumi_id_from_tag(tags)
         options = {"dir": save_path}
@@ -445,8 +447,9 @@ class Aria2Downloader:
                         gid, bangumi_id, category, dedup_key
                     )
                     added_any = True
-        # 部分成功按 ADDED 报告（与 qB 的批量语义一致）：已经真正开始下载
-        # 的任务必须让上层入库，否则会与 aria2 状态脱节；全部失败才算 FAILED。
+        # Partial success reports ADDED (same as qB batch semantics): tasks that
+        # really started must be stored by the caller or they drift from aria2 state;
+        # only total failure is FAILED.
         if added_any:
             return AddResult.ADDED
         if failed_any:
@@ -488,9 +491,10 @@ class Aria2Downloader:
             gid = d.get("gid", "")
             aria2_status = d.get("status", "")
             if gid in followed_by:
-                # 磁力元数据 stub：真实下载由 followedBy gid 表示。stub 的
-                # status 是 "complete"，若不跳过会以完成态混进结果，让
-                # 重命名循环拿元数据文件当正片处理，且 UI 出现重复条目。
+                # Magnet metadata stub: the real download is the followedBy gid. The
+                # stub's status is "complete"; unless skipped it would appear as done,
+                # the rename loop would treat the metadata file as an episode, and the
+                # UI would show duplicate entries.
                 continue
             if allowed_statuses is not None and aria2_status not in allowed_statuses:
                 continue
@@ -501,15 +505,15 @@ class Aria2Downloader:
             tags_str = f"ab:{info.bangumi_id}" if info and info.bangumi_id else ""
             if tag and tag != tags_str:
                 continue
-            # aria2 JSON-RPC 的数值字段全是字符串（"0" 也是 truthy），必须先
-            # 转 int 再判断，否则磁力链拉元数据阶段 totalLength "0" 会除零。
+            # aria2 JSON-RPC numbers are all strings ("0" is truthy), so convert to
+            # int first, or totalLength "0" during magnet metadata divides by zero.
             total = int(d.get("totalLength", 0) or 0)
             completed = int(d.get("completedLength", 0) or 0)
             dlspeed = int(d.get("downloadSpeed", 0) or 0)
             num_seeds = int(d.get("numSeeders", 0) or 0)
             connections = int(d.get("connections", 0) or 0)
             finished = total > 0 and completed >= total
-            # ETA 沿 qB 约定：8640000 = 未知/无穷（UI 渲染为 "-"）。
+            # ETA follows qB: 8640000 = unknown/infinite (shown as "-" in the UI).
             if finished:
                 eta = 0
             elif dlspeed > 0 and total > 0:
@@ -529,11 +533,11 @@ class Aria2Downloader:
                     "dlspeed": dlspeed,
                     "upspeed": int(d.get("uploadSpeed", 0) or 0),
                     "num_seeds": num_seeds,
-                    # qB 的 num_leechs ≈ 非做种连接数；aria2 只报连接总数。
+                    # qB num_leechs ≈ non-seed connections; aria2 gives only a total.
                     "num_leechs": max(connections - num_seeds, 0),
                     "eta": eta,
-                    # aria2 不记录添加时间；用本地 gid 映射的入库时间近似
-                    # （UI 按 added_on 排序），无记录时归 0 排到最后。
+                    # aria2 does not record add time; approximate with the local gid
+                    # mapping's insert time (UI sorts by added_on); 0 (last) if absent.
                     "added_on": (
                         int(info.created_at.timestamp())
                         if info and info.created_at
@@ -875,7 +879,8 @@ class Aria2Downloader:
                 await db.aria2(self.instance_id).set_category(gid, category)
 
     async def add_tag(self, _hash: str, tag: str) -> None:
-        """只认识 'ab:<bangumi_id>' 格式的 tag（用于 offset 关联），其余忽略。"""
+        """Only 'ab:<bangumi_id>' tags are recognized (offset association); others
+        are ignored."""
         bangumi_id = self._parse_bangumi_id_from_tag(tag)
         if bangumi_id is None:
             logger.debug("Ignoring unsupported tag: %s", tag)

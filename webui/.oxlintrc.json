@@ -30,9 +30,9 @@
     "types/dts/router-type.d.ts"
   ],
   "rules": {
-    // 沿用旧 ESLint 配置：允许 console；未使用变量只警告，`_` 前缀豁免
+    // Carried over from the old ESLint config: console allowed; unused variables only warn, `_` prefix exempt
     "no-console": "off",
-    // 要求 vi.fn<T>() 写类型参数，测试里大量 vi.fn() 无需此噪音
+    // Would require type parameters on vi.fn<T>(); tests use many bare vi.fn(), so skip the noise
     "vitest/require-mock-type-parameters": "off",
     "no-unused-vars": [
       "warn",
@@ -45,7 +45,7 @@
       }
     ],
 
-    // 以下大致对应 @antfu/eslint-config 默认开启、且 oxlint 已实现的规则
+    // Roughly the rules that @antfu/eslint-config enables by default and oxlint implements
     "array-callback-return": "error",
     "block-scoped-var": "error",
     "default-case-last": "error",
@@ -158,7 +158,7 @@
   },
   "overrides": [
     {
-      // Service Worker 里 self 就是 ServiceWorkerGlobalScope
+      // In a Service Worker, self is the ServiceWorkerGlobalScope
       "files": ["public/sw.js"],
       "rules": {
         "no-restricted-globals": "off"

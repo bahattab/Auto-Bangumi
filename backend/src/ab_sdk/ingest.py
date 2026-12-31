@@ -1,16 +1,17 @@
-"""ingest 流水线（RSS → 解析 → 匹配 → 过滤 → 元数据 → 添加种子）的插件契约。
+"""Plugin contract of the ingest pipeline (RSS → parse → match → filter → metadata →
+add torrent).
 
-钩子与 Provider 收到的都是只读快照（冻结 dataclass），不是数据库对象：
-插件不能、也不应该直接修改宿主的 ORM 实例。需要修改时用
-:func:`dataclasses.replace` 返回一个新副本。
+Hooks and Providers receive read-only snapshots (frozen dataclasses), not database
+objects: plugins cannot and should not modify host ORM instances. To change something,
+return a new copy with :func:`dataclasses.replace`.
 
-扩展点一览（常量见 :mod:`ab_sdk.points`）：
+Extension points (constants in :mod:`ab_sdk.points`):
 
-- ``torrent.filter``（filter）：``accept(torrent, release, bangumi) -> Verdict``
-- ``title.parsed``（transform）：``fix(release) -> release``
-- ``torrent.adding``（transform）：``adjust(request: AddRequest) -> AddRequest``
-- ``http.request``（transform）：``adjust(request: HttpRequest) -> HttpRequest``
-- ``metadata_provider``（Provider）：返回 :class:`MetadataProvider`
+- ``torrent.filter`` (filter): ``accept(torrent, release, bangumi) -> Verdict``
+- ``title.parsed`` (transform): ``fix(release) -> release``
+- ``torrent.adding`` (transform): ``adjust(request: AddRequest) -> AddRequest``
+- ``http.request`` (transform): ``adjust(request: HttpRequest) -> HttpRequest``
+- ``metadata_provider`` (Provider): returns a :class:`MetadataProvider`
 """
 
 from collections.abc import Mapping
@@ -20,7 +21,7 @@ from typing import Literal, Protocol
 
 @dataclass(frozen=True, slots=True)
 class TorrentInfo:
-    """RSS 中的一条种子。"""
+    """One torrent from RSS."""
 
     name: str
     url: str
@@ -30,7 +31,7 @@ class TorrentInfo:
 
 @dataclass(frozen=True, slots=True)
 class BangumiInfo:
-    """番剧规则（订阅）的只读视图。"""
+    """Read-only view of a bangumi rule (subscription)."""
 
     id: int | None
     official_title: str
@@ -40,17 +41,17 @@ class BangumiInfo:
     episode_type: str = "episode"
     rss_link: str = ""
     save_path: str | None = None
-    # 规则上的排除过滤（逗号分隔），宿主已在调用 torrent.filter 前应用过
+    # The rule's exclude filter (comma separated), already applied before torrent.filter
     filter: str = ""
 
 
 class Release(Protocol):
-    """标题解析结果（``ParsedRelease``）的只读视图。
+    """Read-only view of the title parse result (``ParsedRelease``).
 
-    宿主传入的是冻结 dataclass，``title.parsed`` 钩子用
-    ``dataclasses.replace(release, group=...)`` 返回修改后的副本。
-    下列字段之外的属性（``media_type``、``release_kind``、``codecs`` 等）
-    同样可读，但在 SDK 1.0 之前不保证稳定。
+    The host passes a frozen dataclass; ``title.parsed`` hooks return a modified copy
+    via ``dataclasses.replace(release, group=...)``. Attributes beyond the fields below
+    (``media_type``, ``release_kind``, ``codecs``, etc.) are readable too, but not
+    guaranteed stable before SDK 1.0.
     """
 
     @property
@@ -89,15 +90,17 @@ class Release(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class AddRequest:
-    """即将交给下载器的添加请求，``torrent.adding`` 钩子可返回修改后的副本。
+    """Add request about to go to the downloader; ``torrent.adding`` hooks may return a
+    modified copy.
 
-    注意：
+    Note:
 
-    - 整理/重命名只扫描 ``Bangumi`` 分类的种子；改掉 ``category`` 意味着
-      AB 不再整理这些种子。
-    - ``ab:<id>`` 标签用于重命名时查找番剧，钩子删掉它时宿主会补回。
-    - 重命名会从 ``save_path`` 的 ``<番剧名>/Season N`` 结构推断番剧与季度，
-      修改时请保留这一结构。
+    - Organizing/renaming scans only torrents in the ``Bangumi`` category; changing
+      ``category`` means AB no longer organizes them.
+    - The ``ab:<id>`` tag locates the bangumi when renaming; the host restores it if a
+      hook removes it.
+    - Renaming infers bangumi and season from the ``<name>/Season N`` structure of
+      ``save_path``; keep it when modifying.
     """
 
     bangumi: BangumiInfo
@@ -109,10 +112,10 @@ class AddRequest:
 
 @dataclass(frozen=True, slots=True)
 class HttpRequest:
-    """宿主发出的 GET 请求（RSS、种子文件、站点页面）。
+    """A GET request sent by the host (RSS, torrent files, site pages).
 
-    ``http.request`` 钩子可返回修改了 ``headers`` 的副本，例如为私有站点
-    添加 Cookie 或替换 User-Agent::
+    ``http.request`` hooks may return a copy with modified ``headers``, e.g. adding a
+    Cookie or replacing User-Agent for a private site::
 
         return replace(req, headers={**req.headers, "Cookie": "uid=1"})
     """
@@ -124,7 +127,7 @@ class HttpRequest:
 
 @dataclass(frozen=True, slots=True)
 class Metadata:
-    """番剧/电影的展示元数据。"""
+    """Display metadata of a bangumi/movie."""
 
     official_title: str
     season: int = 1
@@ -134,11 +137,11 @@ class Metadata:
 
 @dataclass(frozen=True, slots=True)
 class MetadataRequest:
-    """新规则入库前的元数据补全请求。
+    """Metadata completion request before a new rule is stored.
 
-    ``current`` 是解析器得出的当前值。Provider 返回完整的新
-    :class:`Metadata`（通常是 ``replace(request.current, ...)``），
-    返回 None 表示不修改。
+    ``current`` is the parser's value. Providers return a complete new
+    :class:`Metadata` (usually ``replace(request.current, ...)``), or None for no
+    change.
     """
 
     kind: Literal["bangumi", "movie"]
@@ -149,6 +152,7 @@ class MetadataRequest:
 
 
 class MetadataProvider(Protocol):
-    """元数据源，按 RSS 订阅的「解析器」（``RSSItem.parser``）选择。"""
+    """Metadata source, selected by the RSS subscription's "parser"
+    (``RSSItem.parser``)."""
 
     async def enrich(self, request: MetadataRequest) -> Metadata | None: ...

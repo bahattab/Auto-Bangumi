@@ -1,4 +1,4 @@
-name: 项目讨论
+name: Project discussion
 description: discussion
 title: "[Discussion] "
 labels: ["discussion"]
@@ -6,12 +6,12 @@ body:
   - type: markdown
     attributes:
       value: |
-        [BUG](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=bug_report.yml&title=%5BBUG%5D%3A) 与 [Feature Request](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=feature+request&template=feature_request.yml&title=%5BFeature+Request%5D%3A+) 请转到对应位置提交。
+        Please submit [BUG](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=bug_report.yml&title=%5BBUG%5D%3A) and [Feature Request](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=feature+request&template=feature_request.yml&title=%5BFeature+Request%5D%3A+) in their own places.
   - type: textarea
     id: discussion
     attributes:
-      label: 项目讨论
-      description: 请详细描述需要讨论的内容。
-      placeholder: "项目讨论"
+      label: Project discussion
+      description: Please describe in detail what you want to discuss.
+      placeholder: "Project discussion"
     validations:
       required: true

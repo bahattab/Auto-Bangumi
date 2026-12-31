@@ -1,7 +1,8 @@
-"""WPUSH 通知渠道。
+"""WPUSH notification channel.
 
-POST JSON 到 WPUSH 接口；HTTP 2xx 且返回 JSON 的 ``code == 0`` 才算成功。
-接口文档：https://wpush.cn/docs
+POSTs JSON to the WPUSH API; success requires HTTP 2xx and ``code == 0`` in the
+returned JSON.
+API docs: https://wpush.cn/docs
 """
 
 from collections.abc import Callable
@@ -16,12 +17,18 @@ API_URL = "https://api.wpush.cn/api/v1/send"
 
 
 class Options(BaseModel):
-    apikey: str = secret_field(title="API Key", description="WPUSH 控制台中的 apikey")
+    apikey: str = secret_field(
+        title="API Key", description="The apikey from the WPUSH console"
+    )
     channel: str = Field(
-        "wechat", title="推送渠道", description="如 wechat、sms、mail，见 WPUSH 文档"
+        "wechat",
+        title="Push channel",
+        description="E.g. wechat, sms, mail; see the WPUSH docs",
     )
     topic_code: str = Field(
-        "", title="群组编码", description="可选：推送到群组时填写 topic_code"
+        "",
+        title="Topic code",
+        description="Optional: set topic_code to push to a group",
     )
 
 
@@ -39,7 +46,7 @@ class Channel:
     async def _post(self, message: NotificationMessage) -> tuple[bool, str]:
         opts = self.options
         if not opts.apikey:
-            return False, "未填写 apikey"
+            return False, "apikey is not set"
         payload = {
             "apikey": opts.apikey,
             "title": message.title,
@@ -52,7 +59,7 @@ class Channel:
             async with self.client_factory() as client:
                 resp = await client.post(API_URL, json=payload)
         except httpx2.HTTPError as e:
-            return False, f"请求失败：{e}"
+            return False, f"Request failed: {e}"
         try:
             body = resp.json()
         except ValueError:
@@ -61,9 +68,11 @@ class Channel:
             return True, "ok"
         detail = body.get("message") if isinstance(body, dict) else None
         if not resp.is_success:
-            # 网关的错误页不是 JSON，先报 HTTP 状态
-            detail = f"HTTP {resp.status_code}" + (f"，{detail}" if detail else "")
-        return False, f"WPUSH 返回错误：{detail or '响应不是预期的 JSON'}"
+            # A gateway's error page is not JSON, so report the HTTP status first
+            detail = f"HTTP {resp.status_code}" + (f", {detail}" if detail else "")
+        return False, (
+            f"WPUSH returned an error: {detail or 'response is not the expected JSON'}"
+        )
 
     async def send(self, message: NotificationMessage) -> bool:
         ok, _ = await self._post(message)
@@ -72,7 +81,9 @@ class Channel:
     async def test(self) -> tuple[bool, str]:
         return await self._post(
             NotificationMessage(
-                kind="event", title="AutoBangumi 通知测试", body="通知测试成功！"
+                kind="event",
+                title="AutoBangumi notification test",
+                body="Test successful!",
             )
         )
 
@@ -80,7 +91,7 @@ class Channel:
 class WPushNotifier(Plugin[Options]):
     config_model = Options
 
-    # 测试可替换为带 MockTransport 的客户端
+    # Tests can replace this with a client that uses MockTransport
     client_factory: Callable[[], httpx2.AsyncClient] = staticmethod(
         lambda: httpx2.AsyncClient(timeout=10)
     )

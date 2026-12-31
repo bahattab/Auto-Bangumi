@@ -1,4 +1,6 @@
-"""宿主自带的 Provider 与内置插件通过 ``ab_sdk.testing`` 的契约套件。"""
+"""The host's bundled Providers and built-in plugins pass the ``ab_sdk.testing``
+contract suites.
+"""
 
 from types import SimpleNamespace
 from typing import Any
@@ -20,14 +22,14 @@ from module.models.config import NotificationProvider as ProviderConfig
 from module.notification.base import NotificationProvider
 from module.plugin.host import provider as host_provider
 
-# ------------------------------------------------------------------ 下载器
+# ------------------------------------------------------------------ downloader
 
 _CONNECTION = DownloaderConnection("localhost:8080", "admin", "secret", False)
 
 
 def _registered(point: str, provider_id: str) -> Any:
     impl = host_provider(point, provider_id)
-    assert impl is not None, f"{point} {provider_id} 未登记"
+    assert impl is not None, f"{point} {provider_id} is not registered"
     return impl
 
 
@@ -52,7 +54,7 @@ class TestAria2Contract(DownloaderContract):
         return _downloader("aria2")
 
 
-# ------------------------------------------------------------------ 重命名
+# ------------------------------------------------------------------ rename
 
 
 def _strategy(provider_id: str):
@@ -79,13 +81,15 @@ class TestTemplateContract(RenameStrategyContract):
         return _strategy("template")
 
 
-# ------------------------------------------------------------------ 通知
+# ------------------------------------------------------------------ notification
 
 
 class _CoreNotifier:
-    """把宿主的渠道（接收 ``Notification`` 与整条配置）适配为 SDK 的 Notifier。
+    """Adapt the host's channels (which take a ``Notification`` and the whole config) to
+    the SDK Notifier.
 
-    HTTP 层换成固定状态码的替身，契约套件因此能在没有网络的环境里运行。
+    The HTTP layer is replaced by a fixed-status stub, so the contract suite runs
+    without a network.
     """
 
     def __init__(self, config: ProviderConfig, status_code: int) -> None:
@@ -146,7 +150,7 @@ TestWebhookContract = _core_notifier_suite(
 )
 
 
-# ------------------------------------------------------------------ 搜索站点
+# ------------------------------------------------------------------ search sites
 
 
 def _default_site_suite(site_id: str) -> type[SearchSiteContract]:

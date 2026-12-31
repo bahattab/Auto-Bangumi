@@ -1,7 +1,7 @@
-"""宿主自带的重命名方式 ``none``：保留原路径。
+"""The host's built-in rename method ``none``: keep the original path.
 
-``pn`` / ``advance`` / ``template`` 由内置插件 ``rename`` 提供
-（module/plugins/builtin/rename/）。
+``pn`` / ``advance`` / ``template`` are provided by the built-in plugin ``rename``
+(module/plugins/builtin/rename/).
 """
 
 from ab_sdk.rename import RenameInput

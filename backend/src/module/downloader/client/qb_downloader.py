@@ -21,15 +21,17 @@ _MAGNET_BTIH_RE = re.compile(r"xt=urn:btih:([0-9A-Fa-f]{40}|[A-Za-z2-7]{32})")
 
 
 def _torrent_infohash(data: bytes) -> str | None:
-    """从 .torrent 字节中提取 v1 infohash（bencoded ``info`` 字典的 SHA-1）。
+    """Extract the v1 infohash (SHA-1 of the bencoded ``info`` dict) from .torrent
+    bytes.
 
-    qB ≤5.1 对重复上传只回笼统的 "Fails."——要确认"其实已存在"就得拿文件
-    自己算 hash 去查。手写极简 bencode 游标（只需定位 info 值的字节区间，
-    不需要完整解码），损坏/非 bencode 输入返回 None。
+    qB ≤5.1 answers duplicate uploads with a bare "Fails.": confirming it "already
+    exists" requires hashing the file and looking it up. A minimal hand-written
+    bencode cursor (only the byte range of the info value is needed, no full
+    decoding); returns None for corrupt / non-bencode input.
     """
 
     def _skip(i: int) -> int:
-        """返回从 i 开始的 bencode 元素的结束下标（exclusive）。"""
+        """Return the end index (exclusive) of the bencode element starting at i."""
         c = data[i : i + 1]
         if c == b"i":
             return data.index(b"e", i) + 1
@@ -80,18 +82,18 @@ class QbDownloader:
         self.ssl = ssl
         self._client: httpx2.AsyncClient | None = None
         self._authed = False
-        # 最近一次 auth 失败的原因（unreachable | credentials | banned），
-        # 供上层（checker/startup 等待循环）区分故障类型；成功后清空。
+        # Reason of the last auth failure (unreachable | credentials | banned), for
+        # callers (checker/startup wait loop) to tell them apart; cleared on success.
         self.last_auth_error: str | None = None
         # Single-flights the reactive 403 re-login below so concurrent
         # requests don't each fire their own login attempt and trip
         # qBittorrent's IP ban (#1046-adjacent).
         self._auth_lock = asyncio.Lock()
-        # 每完成一次真实登录尝试 +1：让排在锁后的并发等待者识别"我等待期间
-        # 已有一次登录被凭据拒绝"，从而不再补发自己的 POST。
+        # +1 per finished real login attempt: lets concurrent waiters behind the lock
+        # see "a login was rejected while I waited" and not send their own POST.
         self._auth_generation = 0
-        # qB 5.0 把 torrents/pause|resume 改名为 stop|start 且无别名（旧名
-        # 404），4.x 则没有新名。记住哪套命名有效；None = 还没探测过。
+        # qB 5.0 renamed torrents/pause|resume to stop|start with no alias (old names
+        # 404), 4.x lacks the new ones. Remember which works; None = not probed yet.
         self._uses_stop_start: bool | None = None
 
     def _url(self, endpoint: str) -> str:
@@ -118,8 +120,8 @@ class QbDownloader:
         # repeated operations don't re-login every cycle (#1039 / #900).
         if self._client is not None and self._authed:
             return True
-        # 单飞：并发的 loop tick 同时 auth() 时只发一次 login POST——失败的
-        # 并发登录会各自计入 qB 的 WebUI IP ban 阈值（默认 5 次即封禁）。
+        # Single flight: concurrent loop ticks calling auth() send one login POST;
+        # failed concurrent logins each count towards qB's WebUI IP ban (default 5).
         generation = self._auth_generation
         async with self._auth_lock:
             if self._client is not None and self._authed:
@@ -128,21 +130,21 @@ class QbDownloader:
                 generation != self._auth_generation
                 and self.last_auth_error == "credentials"
             ):
-                # 等锁期间已有一次真实登录被凭据拒绝：共享这个否定结果，
-                # 不再补发自己的 POST。之后的全新 auth() 调用（如 checker
-                # 主动探测）不受影响，仍可重试并在成功后清除失败原因。
+                # A real login was rejected while waiting for the lock: share that
+                # result, send no POST of our own. Later fresh auth() calls (e.g. the
+                # checker probing) are unaffected and clear the reason on success.
                 return False
             return await self._locked_auth(retry)
 
     async def _locked_auth(self, retry=3):
-        """auth() 的主体；调用方必须已持有 ``_auth_lock``。"""
+        """Body of auth(); the caller must already hold ``_auth_lock``."""
         if self._client is not None and self._authed:
             return True
         try:
             return await self._login_attempt(retry)
         finally:
-            # 尝试结束后才 +1：在本次尝试期间排队的等待者捕获的是旧值，
-            # 醒来后据此识别"结果已出"，共享失败结论而非重复 POST。
+            # +1 only after the attempt: waiters queued during it captured the old
+            # value, so on waking they know the result is in and share the failure.
             self._auth_generation += 1
 
     async def _login_attempt(self, retry=3):
@@ -170,8 +172,8 @@ class QbDownloader:
                 elif (
                     resp.status_code == 200 and resp.text.startswith("Fails")
                 ) or resp.status_code == 401:
-                    # 密码错误重试只会触发 qB 的 WebUI IP ban（默认 5 次失败
-                    # 即封禁，之后全部 403），必须立刻停下并明确提示。
+                    # Retrying a wrong password only triggers qB's WebUI IP ban (5
+                    # failures by default, then all 403): stop now and say so clearly.
                     self.last_auth_error = "credentials"
                     logger.error(
                         "qBittorrent rejected the username or password. "
@@ -273,9 +275,9 @@ class QbDownloader:
     @qb_connect_failed_wait
     async def torrents_info(self, status_filter, category, tag=None):
         params = {}
-        # qB 5.0 把 filter=paused 改名为 stopped，且未知 filter 值会静默
-        # 退化成 All（返回全部种子）——服务端过滤无法跨版本，改为不带
-        # filter 拉取后按 state 本地过滤。其余值（completed 等）未改名。
+        # qB 5.0 renamed filter=paused to stopped, and unknown filter values silently
+        # become All (every torrent): server filtering cannot span versions, so fetch
+        # without a filter and filter by state locally. Others (completed...) unchanged.
         paused_filter = status_filter in ("paused", "stopped")
         if status_filter and not paused_filter:
             params["filter"] = status_filter
@@ -318,8 +320,8 @@ class QbDownloader:
     @qb_connect_failed_wait
     async def torrents_files(self, torrent_hash: str):
         resp = await self._get("torrents/files", params={"hash": torrent_hash})
-        # 任务在 info 与 files 两次请求之间被删除时 qB 返回 404 纯文本：按无文件处理，
-        # 只跳过这一个任务，不让整轮重命名失败
+        # qB returns a plain-text 404 if the task was deleted between the info and
+        # files requests: treat as no files, skip only that task, not the whole round
         if resp.status_code >= 300:
             logger.warning(
                 "Could not list files of qBittorrent task %s: HTTP %s",
@@ -330,10 +332,11 @@ class QbDownloader:
         return resp.json()
 
     async def _urls_already_added(self, torrent_urls) -> bool:
-        """尽力确认"Fails."是否因为任务已存在：从磁力链提取 btih 并查询 qB。
+        """Best effort to confirm "Fails." means the task exists: extract btih from
+        magnet links and query qB.
 
-        只有全部 URL 都是可提取 hash 的磁力链、且每个 hash 都已在 qB 中时才
-        返回 True；.torrent URL 无法事先得知 hash，返回 False（按失败处理）。
+        True only if every URL is a magnet with an extractable hash that is already
+        in qB; .torrent URL hashes are unknown in advance, so False (failure).
         """
         urls = (
             torrent_urls
@@ -361,10 +364,9 @@ class QbDownloader:
         return await self._hashes_all_present(hashes)
 
     async def _files_already_added(self, torrent_files) -> bool:
-        """尽力确认"Fails."是否因为任务已存在：对 .torrent 文件字节计算
-        infohash 并查询 qB。只有全部文件都能算出 hash、且每个 hash 都已在
-        qB 中时才返回 True；算不出 hash（损坏文件）返回 False（按失败处理）。
-        """
+        """Best effort to confirm "Fails." means the task exists: compute the
+        infohash of the .torrent bytes and query qB. True only if every file yields a
+        hash already in qB; False (failure) if a hash cannot be computed."""
         if not torrent_files:
             return False
         file_list = (
@@ -390,9 +392,9 @@ class QbDownloader:
 
     @staticmethod
     def _parse_add_response_json(resp: httpx2.Response) -> dict | None:
-        """qB >= 5.2 的 torrents/add 回 JSON 计数；旧版本回 "Ok."/"Fails."。
-        不是该结构（如代理返回的 HTML 错误页）时返回 None，走通用失败路径。
-        """
+        """qB >= 5.2 torrents/add returns JSON counts; older returns "Ok."/"Fails.".
+        Returns None for other shapes (e.g. a proxy's HTML error page), falling back
+        to the generic failure path."""
         try:
             data = resp.json()
         except ValueError:
@@ -407,8 +409,8 @@ class QbDownloader:
         data = {
             "savepath": save_path,
             "category": category,
-            # qB 5.0 把 paused 参数改名为 stopped；双方都静默忽略未知参数，
-            # 两个都发才能覆盖所有版本。
+            # qB 5.0 renamed the paused parameter to stopped; both sides silently
+            # ignore unknown parameters, so send both to cover all versions.
             "paused": "false",
             "stopped": "false",
             "autoTMM": "false",
@@ -448,25 +450,25 @@ class QbDownloader:
                 if resp.status_code == 200 and resp.text == "Ok.":
                     return AddResult.ADDED
                 if resp.status_code in (200, 202):
-                    # qBittorrent >= 5.2 返回逐种子 JSON 结果：
+                    # qBittorrent >= 5.2 returns a per-torrent JSON result:
                     # {"added_torrent_ids": [...], "failure_count": 0,
                     #  "pending_count": 0, "success_count": 1}
-                    # URL 形式的 add 是异步下载，qB 回 202 + pending_count>0
-                    # ——已受理即算成功。部分成功也按 ADDED 处理：与旧版
-                    # "Ok."（>=1 成功即 Ok.）和 aria2 客户端的约定一致，
-                    # 否则已投递的种子会被整批记成失败。计数全 0 说明什么
-                    # 都没发生，不算成功。
+                    # URL adds download asynchronously: qB answers 202 +
+                    # pending_count>0, and accepted counts as success. Partial success
+                    # is ADDED too, matching the old "Ok." (>=1 success) and the aria2
+                    # client; otherwise added torrents would all be recorded as
+                    # failed. All-zero counts mean nothing happened: not success.
                     counts = self._parse_add_response_json(resp)
                     if counts is not None and (
                         counts.get("success_count") or counts.get("pending_count")
                     ):
                         return AddResult.ADDED
-                    # "Fails."（qB <= 5.1）与 JSON failure_count > 0 都覆盖
-                    # 所有被拒绝的 add（重复、种子损坏、磁力链无法解析……），
-                    # 不能一律当重复——否则损坏种子会被记成已下载、永远不
-                    # 重试。只有能通过 hash（磁力链的 btih 或 .torrent 文件
-                    # 算出的 infohash）确认任务已存在时才归类为重复，
-                    # 其余按失败抛出让上层重试。
+                    # "Fails." (qB <= 5.1) and JSON failure_count > 0 cover every
+                    # rejected add (duplicate, corrupt torrent, unparsable magnet...),
+                    # so they cannot all be duplicates, or a corrupt torrent would be
+                    # recorded as downloaded and never retried. Classify as duplicate
+                    # only when the hash (magnet btih or .torrent infohash) confirms
+                    # the task exists; otherwise raise so the caller retries.
                     if await self._urls_already_added(
                         torrent_urls
                     ) or await self._files_already_added(torrent_files):
@@ -477,11 +479,12 @@ class QbDownloader:
                         "and no matching torrent found"
                     )
                 if resp.status_code == 409:
-                    # qBittorrent >= 5.2：全部为重复/失败且无 pending 时回
-                    # 409 Conflict (qbittorrent/qBittorrent#18361)。文件上传
-                    # 是同步解析的，损坏文件走 415（BadData），所以文件的
-                    # 409 就是重复；磁力链尽力用 hash 确认，确认不了的按
-                    # 失败抛出，避免把损坏的 add 记成已下载、永远不重试。
+                    # qBittorrent >= 5.2: 409 Conflict when all are duplicates/failed
+                    # with nothing pending (qbittorrent/qBittorrent#18361). File
+                    # uploads are parsed synchronously and corrupt files give 415
+                    # (BadData), so a file 409 is a duplicate; confirm magnets by hash
+                    # where possible and raise otherwise, so a corrupt add is never
+                    # recorded as downloaded and left unretried.
                     if torrent_files is not None or await self._urls_already_added(
                         torrent_urls
                     ):
@@ -521,7 +524,7 @@ class QbDownloader:
             "torrents/delete",
             data={"hashes": hashes, "deleteFiles": str(delete_files).lower()},
         )
-        # qB 5.2 起空响应体统一回 204，不能用 ==200 判定
+        # Since qB 5.2 empty bodies are 204, so ==200 cannot be used
         if resp.status_code >= 300:
             logger.error(
                 "Failed to delete torrents %s: HTTP %s",
@@ -534,9 +537,9 @@ class QbDownloader:
     async def _start_stop(
         self, hashes: str | list[str], modern: str, legacy: str
     ) -> None:
-        """qB 5.0 把 pause/resume 改名为 stop/start 且无别名（旧名 404），
-        4.x 没有新名。先试上次成功的那套命名（默认新名），404 时换另一套
-        并记住。操作幂等，重发一次无副作用。
+        """qB 5.0 renamed pause/resume to stop/start with no alias (old names 404);
+        4.x lacks the new names. Try the last successful set (new by default), and on
+        404 switch to the other and remember it. Idempotent, so resending is safe.
         """
         data = {"hashes": self._normalize_hashes(hashes)}
         prefer_modern = self._uses_stop_start is not False
@@ -578,7 +581,7 @@ class QbDownloader:
                     RenameOutcome.DESTINATION_EXISTS,
                     detail="qBittorrent rejected rename with HTTP 409",
                 )
-            # qB 5.2 对成功的 renameFile 回 204（空响应体全局改为 204）
+            # qB 5.2 returns 204 for a successful renameFile (empty bodies became 204)
             if resp.status_code >= 300:
                 return RenameResult(
                     RenameOutcome.RETRYABLE_FAILURE,
@@ -597,9 +600,10 @@ class QbDownloader:
                 files = await self.torrents_files(torrent_hash)
                 if any(f.get("name") == new_path for f in files):
                     return RenameResult(RenameOutcome.RENAMED)
-                # new_path 未出现（旧名仍在，或两个名字都不在列表里）一律不算
-                # 成功：盲目返回 True 会让 renamer 每周期重复改名 + 发通知
-                # (#754/#749)。返回 False 由调用方走 _PENDING_RENAME_COOLDOWN 退避。
+                # new_path not present (old name remains, or neither is listed) is
+                # never success: returning True blindly would make the renamer rename
+                # and notify every cycle (#754/#749). Return False so the caller backs
+                # off via _PENDING_RENAME_COOLDOWN.
                 if attempt == 2:
                     logger.debug(
                         "Rename API returned 200 but %s never appeared (rename of %s)",

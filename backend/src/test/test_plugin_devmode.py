@@ -1,4 +1,4 @@
-"""dev_mode：本地插件文件变更后自动重载。"""
+"""dev_mode: auto reload after local plugin files change."""
 
 import asyncio
 import shutil
@@ -70,7 +70,7 @@ def strategy(manager: PluginManager) -> str | None:
 
 async def eventually(check: Callable[[], bool], timeout: float = 3.0) -> None:
     async with asyncio.timeout(timeout):
-        while not check():  # noqa: ASYNC110 轮询外部条件（文件系统/重载结果），没有可等待的事件
+        while not check():  # noqa: ASYNC110 polls filesystem/reload state; no event to await
             await asyncio.sleep(0.02)
 
 

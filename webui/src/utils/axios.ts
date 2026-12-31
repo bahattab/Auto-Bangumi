@@ -92,7 +92,7 @@ export function onResponseError(err: AxiosError<ApiErrorResponse>) {
 
   // Handle network errors (no response from server)
   if (!err.response) {
-    // 页面跳转中断的请求（ECONNABORTED）不是网络故障，不弹提示
+    // Requests aborted by page navigation (ECONNABORTED) are not network failures; no toast
     if (!silent && err.code !== 'ECONNABORTED') {
       showErrorThrottled(
         returnUserLangText({
@@ -123,7 +123,7 @@ export function onResponseError(err: AxiosError<ApiErrorResponse>) {
   }
 
   switch (status) {
-    /** token 过期 - only logout on auth errors */
+    /** Token expired - only logout on auth errors */
     case 401:
       handleAuthExpired();
       showErrorThrottled(
@@ -134,11 +134,11 @@ export function onResponseError(err: AxiosError<ApiErrorResponse>) {
           })
       );
       break;
-    /** 执行失败 */
+    /** Execution failed */
     case 406:
       if (errorMsg) showErrorThrottled(errorMsg);
       break;
-    /** 服务器错误 - don't logout, just show error */
+    /** Server error - don't logout, just show error */
     case 500:
       showErrorThrottled(
         errorMsg ||

@@ -4,6 +4,7 @@ import { useConfirm } from '@/hooks/useConfirm';
 import { renderMarkdown } from '@/utils/markdown';
 import type { UpdateChannel, UpdateInfo } from '#/update';
 
+const { trMarkdown } = useTranslator();
 const { t } = useMyI18n();
 const { confirm } = useConfirm();
 
@@ -36,8 +37,10 @@ const info = ref<UpdateInfo | null>(null);
 const channel = ref<UpdateChannel>(config.value.update?.channel ?? 'stable');
 const autoCheck = ref(true);
 
-// 渠道/自动检查改动直接写回配置（不经过设置页的“保存并重启”流程，
-// 也不触发重启）。设置页有未保存修改时只改内存值，随用户的保存一起提交。
+// Channel / auto-check changes are written straight back to config (bypassing the
+// settings page's “save and restart” flow,
+// and triggering no restart). With unsaved changes on the settings page, only the
+// in-memory value changes and is submitted with the user's save.
 async function persistUpdateSetting(patch: {
   channel?: UpdateChannel;
   auto_check?: boolean;
@@ -75,7 +78,7 @@ const hasUpdate = computed(() => info.value?.has_update === true);
 const canRollback = computed(() => info.value?.can_rollback === true);
 const appliedVersion = computed(() => info.value?.applied_version || '');
 
-// SSE 推送的进度：apply 期间用来驱动进度条与阶段文案。
+// SSE-pushed progress: drives the progress bar and stage text during apply.
 const progress = computed(() => updateData.value);
 const progressPercent = computed(() => progress.value?.percent ?? 0);
 const isDownloading = computed(() => progress.value?.phase === 'downloading');
@@ -91,17 +94,22 @@ const phaseLabel = computed(() => {
   return phase ? (map[phase] ?? '') : '';
 });
 
-// 与插件 README 同一个安全渲染器：先转义全部 HTML，链接只接受 http(s)
-const notesHtml = computed(() => renderMarkdown(info.value?.notes ?? ''));
+// Same safe renderer as the plugin README: escape all HTML first; links accept only
+// http(s)
+const notesHtml = computed(() =>
+  renderMarkdown(trMarkdown(info.value?.notes ?? ''))
+);
 
-// 上次检查完成的时刻；用户主动点检查时每次刷新，给出"确实检查过了"的反馈。
+// Time the last check finished; refreshed on every user-initiated check, as feedback
+// that "it really did check".
 const lastCheckedAt = ref<Date | null>(null);
 const lastCheckedLabel = computed(() =>
   lastCheckedAt.value ? lastCheckedAt.value.toLocaleTimeString() : ''
 );
 
-// userInitiated：来自“检查更新”按钮。强制绕过后端 15 分钟缓存并弹出主动反馈；
-// 挂载时的自动检查走缓存、保持安静。
+// userInitiated: from the “check for updates” button. Forces past the backend's
+// 15-minute cache and shows active feedback;
+// the automatic check on mount uses the cache and stays quiet.
 async function onCheck(userInitiated = false) {
   checking.value = true;
   try {
@@ -109,7 +117,8 @@ async function onCheck(userInitiated = false) {
     info.value = res;
     lastCheckedAt.value = new Date();
     if (res.error) {
-      // 展示后端的具体原因（如 GitHub 限流 / 无匹配 Release），而非泛化文案
+      // Show the backend's specific reason (e.g. GitHub rate limit / no matching
+      // Release) instead of generic text
       message.error(`${t('update.check_failed')}: ${res.error}`);
     } else if (userInitiated) {
       if (res.has_update) {
@@ -119,7 +128,7 @@ async function onCheck(userInitiated = false) {
       }
     }
   } catch {
-    // axios 拦截器已提示网络错误
+    // The axios interceptor has already reported the network error
   } finally {
     checking.value = false;
   }
@@ -133,7 +142,8 @@ function startRestartWatch() {
   pollTimer = setInterval(async () => {
     try {
       await apiProgram.status();
-      // 重启完成：先经历一次不可达（sawDown）再恢复，才判定已回来。
+      // Restart done: only after first being unreachable (sawDown) and then recovering
+      // is it considered back.
       if (sawDown) {
         clearInterval(pollTimer);
         clearTimeout(timeoutTimer);
@@ -143,7 +153,8 @@ function startRestartWatch() {
       sawDown = true;
     }
   }, 3000);
-  // 超时仍未恢复：提示需要 restart: unless-stopped 或手动重启。
+  // Still not recovered after the timeout: hint that restart: unless-stopped or a
+  // manual restart is needed.
   clearTimeout(timeoutTimer);
   timeoutTimer = setTimeout(() => {
     restartTimedOut.value = true;
@@ -180,18 +191,20 @@ async function onRollback() {
   }
 }
 
-// 切换渠道后若已检查过，则自动用新渠道重新检查。
+// After switching channel, if a check was already done, re-check with the new channel
+// automatically.
 watch(channel, () => {
   if (info.value) onCheck();
 });
 
 onMounted(async () => {
-  // 日志页不一定加载过配置：先取一次，避免读到 initConfig 默认值
+  // The log page may not have loaded config yet: fetch it first to avoid reading the
+  // initConfig defaults
   if (!isDirty.value) {
     try {
       await getConfig();
     } catch {
-      // 拉取失败时按默认行为处理
+      // Handle a fetch failure with the default behaviour
     }
   }
   channel.value = config.value.update?.channel ?? 'stable';
@@ -210,7 +223,7 @@ onBeforeUnmount(() => {
 <template>
   <ab-fold-panel :title="$t('update.title')">
     <div class="update-card">
-      <!-- 版本信息 -->
+      <!-- Version info -->
       <div class="update-row">
         <span class="update-key">{{ $t('update.current_version') }}</span>
         <span class="update-val">{{ currentVersion }}</span>
@@ -231,7 +244,7 @@ onBeforeUnmount(() => {
         {{ $t('update.applied_overlay', { version: appliedVersion }) }}
       </p>
 
-      <!-- 渠道选择 -->
+      <!-- Channel selection -->
       <div class="update-row">
         <span class="update-key">{{ $t('update.channel') }}</span>
         <div class="update-channel">
@@ -250,7 +263,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 自动检查 -->
+      <!-- Auto check -->
       <div class="update-row">
         <span class="update-key">{{ $t('update.auto_check') }}</span>
         <ab-switch
@@ -261,21 +274,22 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <!-- 状态提示 -->
+      <!-- Status hints -->
       <p v-if="info && !info.error && !hasUpdate" class="update-ok">
         {{ $t('update.up_to_date') }}
       </p>
 
-      <!-- Release 说明 -->
+      <!-- Release notes -->
       <div v-if="hasUpdate && notesHtml" class="update-notes-wrap">
         <div class="update-key">
           {{ $t('update.release_notes') }}
         </div>
-        <!-- renderMarkdown 先转义全部 HTML，只输出白名单标签与 http(s) 链接 -->
+        <!-- renderMarkdown escapes all HTML first and emits only whitelisted tags
+             and http(s) links -->
         <div class="update-notes" v-html="notesHtml" />
       </div>
 
-      <!-- 进度条（apply 期间） -->
+      <!-- Progress bar (during apply) -->
       <div v-if="applying && progress && !restarting" class="update-progress">
         <NProgress
           type="line"
@@ -288,7 +302,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 重启中 -->
+      <!-- Restarting -->
       <div v-if="restarting" class="update-restart">
         <NSpin size="small" />
         <span>{{ $t('update.restarting') }}</span>
@@ -297,17 +311,17 @@ onBeforeUnmount(() => {
         {{ $t('update.restart_timeout') }}
       </p>
 
-      <!-- 上次检查时间：给"检查更新"一个可见的状态变化 -->
+      <!-- Last check time: gives "check for updates" a visible state change -->
       <p v-if="lastCheckedLabel" class="update-checked">
         {{ $t('update.last_checked', { time: lastCheckedLabel }) }}
       </p>
 
-      <!-- 需要 restart: unless-stopped 的说明 -->
+      <!-- Note that restart: unless-stopped is required -->
       <p class="update-note">
         {{ $t('update.restart_note') }}
       </p>
 
-      <!-- 操作按钮 -->
+      <!-- Action buttons -->
       <div class="update-actions">
         <ab-button
           size="sm"
@@ -370,7 +384,7 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
 
-  // 标签是文字，不用等宽
+  // Labels are text; no monospace
   .ab-tag {
     font-family: var(--font-family);
   }
@@ -444,12 +458,12 @@ onBeforeUnmount(() => {
   }
 
   :deep(ul) {
-    padding-left: 18px;
+    padding-inline-start: 18px;
     list-style: disc;
   }
 
   :deep(ol) {
-    padding-left: 18px;
+    padding-inline-start: 18px;
     list-style: decimal;
   }
 

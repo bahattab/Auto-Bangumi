@@ -460,7 +460,7 @@ class TestAutoTagTorrents:
                 "hash": "ghi789",
                 "name": "[TestGroup] Test Anime - 02.mkv",
                 "save_path": "/downloads/Test Anime/Season 1",
-                "tags": "ab:renamed",  # 处理完成标记 ≠ 已关联番剧
+                "tags": "ab:renamed",  # processed marker ≠ linked to a bangumi
             },
         ]
 

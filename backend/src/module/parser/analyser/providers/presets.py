@@ -1,10 +1,12 @@
-"""国产提供商 base_url 预设（纯数据，全部复用 OpenAIAdapter）。
+"""base_url presets for Chinese providers (pure data, all reusing OpenAIAdapter).
 
-这些提供商的订阅（Coding Plan 等）都是"发 API Key + OpenAI 兼容端点"，
-无需 OAuth；预设只是替用户省去手抄 base_url。大陆/海外端点分开列
-（智谱 Coding Plan 的 Key 只在 coding 专用端点有效，与普通 v4 不互通）。
+These providers' subscriptions (Coding Plan etc.) are all "issue an API Key +
+OpenAI-compatible endpoint", with no OAuth; presets only save users from copying
+base_url by hand. Mainland and international endpoints are listed separately
+(Zhipu Coding Plan keys work only on the coding endpoint, not interchangeable
+with regular v4).
 
-端点核实日期：2026-07（来源：各家官方文档 / Claude Code 接入指南）。
+Endpoints verified: 2026-07 (sources: official docs / Claude Code setup guides).
 """
 
 from dataclasses import dataclass
@@ -25,26 +27,26 @@ class ProviderPreset:
 PRESETS: tuple[ProviderPreset, ...] = (
     ProviderPreset(
         id="zai",
-        display_name="智谱 GLM (Z.ai 海外)",
+        display_name="Zhipu GLM (Z.ai International)",
         base_url="https://api.z.ai/api/paas/v4",
         default_model="glm-4.7",
     ),
     ProviderPreset(
         id="zai-cn",
-        display_name="智谱 GLM (大陆 Coding Plan)",
+        display_name="Zhipu GLM (China Coding Plan)",
         base_url="https://open.bigmodel.cn/api/coding/paas/v4",
         default_model="glm-4.7",
     ),
     ProviderPreset(
         id="minimax",
-        display_name="MiniMax (海外)",
+        display_name="MiniMax (International)",
         base_url="https://api.minimax.io/v1",
         default_model="MiniMax-M2.5",
         supports_json_schema=False,
     ),
     ProviderPreset(
         id="minimax-cn",
-        display_name="MiniMax (大陆)",
+        display_name="MiniMax (China)",
         base_url="https://api.minimaxi.com/v1",
         default_model="MiniMax-M2.5",
         supports_json_schema=False,
@@ -58,13 +60,13 @@ PRESETS: tuple[ProviderPreset, ...] = (
     ),
     ProviderPreset(
         id="kimi",
-        display_name="Moonshot Kimi (海外)",
+        display_name="Moonshot Kimi (International)",
         base_url="https://api.moonshot.ai/v1",
         default_model="kimi-k2.5",
     ),
     ProviderPreset(
         id="kimi-cn",
-        display_name="Moonshot Kimi (大陆)",
+        display_name="Moonshot Kimi (China)",
         base_url="https://api.moonshot.cn/v1",
         default_model="kimi-k2.5",
     ),

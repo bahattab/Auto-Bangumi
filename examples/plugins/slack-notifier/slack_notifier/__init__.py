@@ -1,10 +1,13 @@
-"""示例插件：Slack 通知渠道。
+"""Example plugin: Slack notification channel.
 
-向 Incoming Webhook POST ``{"text": "*标题*\\n正文"}``（Slack 的 mrkdwn）。带海报时
-再加 ``blocks``：一段文字加一张图片，``text`` 留作手机通知里的摘要。Slack 成功时
-返回 HTTP 200 与响应体 ``ok``，失败时返回 4xx 与错误码（如 ``invalid_token``）。
-Slack 取不到海报图片时会拒绝整条消息（HTTP 400 ``invalid_blocks``），只有这种情况
-才去掉 ``blocks`` 只发文字再试一次；令牌失效、限流等其它失败不重试，以免重复发送。
+POSTs ``{"text": "*title*\\nbody"}`` (Slack mrkdwn) to an Incoming Webhook. With a
+poster it also adds ``blocks``: a text section and an image, keeping ``text`` as the
+summary in phone notifications. Slack returns HTTP 200 with the body ``ok`` on
+success, and 4xx with an error code (e.g. ``invalid_token``) on failure.
+If Slack cannot fetch the poster image it rejects the whole message (HTTP 400
+``invalid_blocks``); only in that case is it retried once without ``blocks``, as
+text only. Other failures such as an invalid token or rate limiting are not retried,
+to avoid sending duplicates.
 """
 
 from collections.abc import Callable
@@ -19,13 +22,16 @@ from ab_sdk.notify import NotificationMessage, NotifierFactory, NotifierSettings
 
 class Options(BaseModel):
     webhook_url: str = secret_field(
-        title="Webhook 地址",
-        description="Slack App 的 Incoming Webhook 地址，形如 https://hooks.slack.com/services/...",
+        title="Webhook URL",
+        description=(
+            "Incoming Webhook URL of the Slack app, like "
+            "https://hooks.slack.com/services/..."
+        ),
     )
 
 
 def escape(text: str) -> str:
-    """mrkdwn 只要求转义这三个字符（番剧名里常有 &）。"""
+    """mrkdwn only requires escaping these three (& is common in anime names)."""
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
@@ -49,7 +55,10 @@ def _ok(resp: httpx2.Response) -> bool:
 
 
 def _blocks_rejected(resp: httpx2.Response) -> bool:
-    """Slack 因 blocks（如下载不到图片）拒绝消息；``invalid_blocks_format`` 同属此类。"""
+    """Slack rejected the blocks (e.g. image not downloadable).
+
+    ``invalid_blocks_format`` belongs to the same category.
+    """
     return resp.status_code == 400 and "invalid_blocks" in resp.text
 
 
@@ -81,15 +90,17 @@ class Channel:
 
     async def test(self) -> tuple[bool, str]:
         ok = await self.send(
-            NotificationMessage(kind="event", title="AutoBangumi", body="通知测试")
+            NotificationMessage(
+                kind="event", title="AutoBangumi", body="Notification test"
+            )
         )
-        return ok, "ok" if ok else "发送失败"
+        return ok, "ok" if ok else "Send failed"
 
 
 class SlackNotifier(Plugin[Options]):
     config_model = Options
 
-    # 测试可替换为带 MockTransport 的客户端
+    # Tests can replace this with a client that uses MockTransport
     client_factory: Callable[[], httpx2.AsyncClient] = staticmethod(
         lambda: httpx2.AsyncClient(timeout=10)
     )

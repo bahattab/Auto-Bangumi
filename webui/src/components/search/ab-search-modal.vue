@@ -14,6 +14,7 @@ import AbSearchConfirm from './ab-search-confirm.vue';
 import type { BangumiRule } from '#/bangumi';
 import type { GroupedBangumi } from '@/store/search';
 
+const { tr } = useTranslator();
 const emit = defineEmits<{
   (e: 'close'): void;
 }>();
@@ -44,13 +45,15 @@ const {
 
 const subscribing = ref(false);
 
-// 确认框关闭后保留最后一次选择，ab-modal 的离场过渡期间内容不消失
+// Keep the last selection after the confirm box closes, so content doesn't vanish
+// during ab-modal's leave transition
 const confirmTarget = shallowRef<BangumiRule | null>(null);
 watch(selectedResult, (value) => {
   if (value) confirmTarget.value = value;
 });
 
-// 海报加载失败（404 等）时回落到占位，不显示破图图标
+// Fall back to a placeholder when the poster fails to load (404 etc.) instead of
+// showing a broken image icon
 const brokenPosters = ref(new Set<string>());
 
 const showProvider = ref(false);
@@ -93,8 +96,10 @@ onBeforeUnmount(() => {
 // app would toggle the modal open via the `close` -> toggleModal() handler).
 onKeyStroke('Escape', (e) => {
   if (!showModal.value) return;
-  // 确认弹窗是 ab-modal（NModal / NDrawer），它自己处理 Esc。焦点在弹窗里时
-  // 这里不再处理，否则两个监听器的先后顺序会让一次 Esc 关掉整个搜索窗。
+  // The confirm modal is an ab-modal (NModal / NDrawer), which handles Esc itself.
+  // While focus is in it,
+  // don't handle it here again, otherwise the order of the two listeners lets one Esc
+  // close the whole search window.
   if (
     (e.target as Element | null)?.closest?.(
       '.n-modal-container, .n-drawer-container'
@@ -247,6 +252,25 @@ function normalizeSubtitle(raw: string): string {
   }
 
   return raw; // Return original if no match
+}
+
+// The normalized values above stay as filter keys; these are their labels
+const TAG_KEYS: Record<string, string> = {
+  简: 'sc',
+  繁: 'tc',
+  双语: 'dual',
+  日: 'ja',
+  内嵌: 'embedded',
+  外挂: 'external',
+  剧场版: 'movie',
+};
+function tagLabel(value: string): string {
+  return value
+    .split('/')
+    .map((part) =>
+      part in TAG_KEYS ? t(`search.tag.${TAG_KEYS[part]}`) : part
+    )
+    .join(' / ');
 }
 
 // Normalize season to standard format
@@ -728,7 +752,7 @@ function handleFilterClick(
                   :disabled="isFilterDisabled('group', option)"
                   @click="handleFilterClick('group', option)"
                 >
-                  {{ option }}
+                  {{ tagLabel(option) }}
                 </button>
                 <button
                   v-if="hasOverflow(filterOptions.group)"
@@ -767,7 +791,7 @@ function handleFilterClick(
                   :disabled="isFilterDisabled('resolution', option)"
                   @click="handleFilterClick('resolution', option)"
                 >
-                  {{ option }}
+                  {{ tagLabel(option) }}
                 </button>
                 <button
                   v-if="hasOverflow(filterOptions.resolution)"
@@ -806,7 +830,7 @@ function handleFilterClick(
                   :disabled="isFilterDisabled('subtitle', option)"
                   @click="handleFilterClick('subtitle', option)"
                 >
-                  {{ option }}
+                  {{ tagLabel(option) }}
                 </button>
                 <button
                   v-if="hasOverflow(filterOptions.subtitle)"
@@ -842,7 +866,7 @@ function handleFilterClick(
                   :disabled="isFilterDisabled('season', option)"
                   @click="handleFilterClick('season', option)"
                 >
-                  {{ option }}
+                  {{ tagLabel(option) }}
                 </button>
                 <button
                   v-if="hasOverflow(filterOptions.season)"
@@ -870,10 +894,10 @@ function handleFilterClick(
                     :key="`${tag.type}-${tag.value}`"
                     class="selected-chip"
                     :class="`chip-${tag.type}`"
-                    :aria-label="`${$t('search.filter.clear')} ${tag.value}`"
+                    :aria-label="`${$t('search.filter.clear')} ${tagLabel(tag.value)}`"
                     @click="toggleFilter(tag.type, tag.value)"
                   >
-                    {{ tag.value }} &times;
+                    {{ tagLabel(tag.value) }} &times;
                   </button>
                   <button class="clear-all-btn" @click="clearFilters">
                     {{ $t('search.filter.clear') }}
@@ -894,7 +918,8 @@ function handleFilterClick(
 
           <!-- Results List -->
           <div class="results-container">
-            <!-- 加载中且尚无结果：骨架屏，避免结果区塌成窄条 -->
+            <!-- Loading with no results yet: skeleton, so the results area doesn't
+                 collapse into a thin strip -->
             <div
               v-if="loading && groupedResults.length === 0"
               class="bangumi-list"
@@ -943,7 +968,7 @@ function handleFilterClick(
                     />
                     <div v-else class="bangumi-poster-placeholder">
                       <span class="placeholder-title">{{
-                        group.official_title
+                        tr(group.official_title)
                       }}</span>
                     </div>
                   </div>
@@ -964,10 +989,10 @@ function handleFilterClick(
                         {{ getResolution(variant) }}
                       </ab-tag>
                       <ab-tag v-if="getSubtitle(variant)" type="warning">
-                        {{ getSubtitle(variant) }}
+                        {{ tagLabel(getSubtitle(variant)) }}
                       </ab-tag>
                       <ab-tag v-if="getSeason(variant)" type="neutral">
-                        {{ getSeason(variant) }}
+                        {{ tagLabel(getSeason(variant)) }}
                       </ab-tag>
                     </button>
                     <button
@@ -1040,7 +1065,8 @@ function handleFilterClick(
     max-height: calc(100vh - 100px);
   }
 
-  // 触屏：筛选区随结果一起滚动，不再常驻占掉半个结果区；搜索栏吸顶
+  // Touch: the filter area scrolls with the results instead of permanently taking half
+  // the results area; the search bar is sticky
   @include forTouch {
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1111,7 +1137,7 @@ function handleFilterClick(
   align-items: center;
   gap: 8px;
   height: 40px;
-  padding-left: 12px;
+  padding-inline-start: 12px;
   background: var(--color-surface-hover);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -1122,7 +1148,7 @@ function handleFilterClick(
   @include forTablet {
     gap: 10px;
     height: 44px;
-    padding-left: 14px;
+    padding-inline-start: 14px;
   }
 
   &:focus-within {
@@ -1141,7 +1167,8 @@ function handleFilterClick(
   color: var(--color-text-muted);
   transition: color var(--transition-fast);
 
-  // 触屏：命中区撑满输入框高度并向两侧外扩，图标位置不变
+  // Touch: the hit area fills the input height and extends outward on both sides; the
+  // icon position is unchanged
   @include forTouch {
     align-self: stretch;
     justify-content: center;
@@ -1211,7 +1238,7 @@ function handleFilterClick(
 .provider-dropdown {
   position: absolute;
   top: calc(100% + 4px);
-  right: 0;
+  inset-inline-end: 0;
   min-width: 120px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -1230,7 +1257,7 @@ function handleFilterClick(
   background: transparent;
   border: none;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition:
     background-color var(--transition-fast),
     color var(--transition-fast);
@@ -1285,7 +1312,8 @@ function handleFilterClick(
   align-items: center;
 }
 
-// 分类标记色，与 ab-tag 语义一致：组=info、分辨率=success、字幕=warning、季=neutral
+// Category marker colors, same semantics as ab-tag: group=info, resolution=success,
+// subtitle=warning, season=neutral
 .chip-group {
   --mark: var(--color-primary);
 }
@@ -1302,7 +1330,8 @@ function handleFilterClick(
   --mark: var(--color-text-muted);
 }
 
-// Soft Ink 筛选胶囊：发丝边框 + 方形分类标记 + 墨色文字；选中态用主色
+// Soft Ink filter chip: hairline border + square category marker + ink text; primary
+// color when selected
 .filter-chip {
   display: inline-flex;
   align-items: center;
@@ -1383,7 +1412,8 @@ function handleFilterClick(
 
 // Filter Summary
 .filter-summary {
-  // 窄屏：首行放标签和结果数，已选胶囊另起一行占满整宽
+  // Narrow screens: labels and result count on the first row, selected chips on their
+  // own full-width row
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -1481,7 +1511,7 @@ function handleFilterClick(
 
 .results-count {
   grid-area: 1 / 2;
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 12px;
   line-height: 24px;
   color: var(--color-text-muted);
@@ -1550,7 +1580,7 @@ function handleFilterClick(
 }
 
 .bangumi-poster {
-  // 手机上缩小海报，给变体区留出宽度
+  // Shrink the poster on phones to leave width for the variants area
   width: 72px;
   height: 100px;
   flex-shrink: 0;
@@ -1637,7 +1667,7 @@ function handleFilterClick(
     transform: scale(0.97);
   }
 
-  // 胶囊整体换行，组名等标签内部不折行
+  // Chips wrap as a whole; group names and other tags don't break inside
   .ab-tag {
     background: var(--color-surface);
     pointer-events: none;

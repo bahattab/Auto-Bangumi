@@ -33,7 +33,7 @@ onMounted(() => {
 });
 
 function openAddDialog() {
-  // 生成默认设备名称
+  // Generate a default device name
   const platform = navigator.platform || 'Device';
   const userAgent = navigator.userAgent;
 
@@ -82,22 +82,22 @@ function formatDate(dateString: string | null): string {
 <template>
   <ab-fold-panel :title="$t('passkey.title')">
     <div class="space-y-8">
-      <!-- 不支持提示 -->
+      <!-- Unsupported notice -->
       <div v-if="!isSupported" class="text-orange-500 text-14">
         {{ $t('passkey.not_supported') }}
       </div>
 
-      <!-- 加载中 -->
+      <!-- Loading -->
       <div v-else-if="loading" class="passkey-muted text-14">
         {{ $t('passkey.loading') }}
       </div>
 
-      <!-- 无 Passkey -->
+      <!-- No Passkey -->
       <div v-else-if="passkeys.length === 0" class="passkey-muted text-14">
         {{ $t('passkey.no_passkeys') }}
       </div>
 
-      <!-- Passkey 列表 -->
+      <!-- Passkey list -->
       <div v-else class="space-y-8">
         <div v-for="passkey in passkeys" :key="passkey.id" class="passkey-row">
           <div>
@@ -132,7 +132,7 @@ function formatDate(dateString: string | null): string {
 
       <div class="line" />
 
-      <!-- 添加按钮 -->
+      <!-- Add button -->
       <div class="flex justify-end">
         <ab-button
           v-if="isSupported"
@@ -145,7 +145,7 @@ function formatDate(dateString: string | null): string {
       </div>
     </div>
 
-    <!-- 添加对话框 -->
+    <!-- Add dialog -->
     <ab-modal
       v-model:show="showAddDialog"
       size="sm"
@@ -184,7 +184,7 @@ function formatDate(dateString: string | null): string {
 </template>
 
 <style lang="scss" scoped>
-// 主题色令牌：深色模式下行底与说明文字随 .dark 切换
+// Theme color tokens: row background and description text follow .dark in dark mode
 .passkey-row {
   display: flex;
   justify-content: space-between;

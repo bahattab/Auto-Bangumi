@@ -51,19 +51,20 @@ class TorrentDatabase:
     async def check_new(
         self, torrents_list: list[Torrent], rss: RSSItem | None = None
     ) -> list[Torrent]:
-        """返回库中没有记录的种子。
+        """Return torrents that have no record in the database.
 
-        给出 ``rss`` 时只看该订阅已匹配、且所属番剧的 ``rss_link`` 已包含该
-        订阅当前 URL 的记录（与 BangumiDatabase.match_list 的追加判断一致）：
-        未匹配的孤儿每轮仍要重新分析，新番或上次分析失败的种子才能生成规则；
-        订阅改了 URL 时仍要匹配，才能把新 URL 追加到 rss_link（#1053）。
+        With ``rss``, only count records this subscription matched and whose bangumi
+        ``rss_link`` already contains its current URL (consistent with the append check
+        in BangumiDatabase.match_list): unmatched orphans are re-analysed every round so
+        new shows or previously failed torrents can get rules; after a URL change they
+        must still be matched so the new URL gets appended to rss_link (#1053).
         """
         if not torrents_list:
             return []
         urls = [t.url for t in torrents_list]
         statement = select(Torrent.url).where(col(Torrent.url).in_(urls))
         if rss is not None:
-            # instr 区分大小写，与 Python 的 ``in`` 一致（LIKE 不区分）
+            # instr is case-sensitive, matching Python's ``in`` (LIKE is not)
             statement = statement.join(
                 Bangumi,
                 col(Bangumi.id) == Torrent.bangumi_id,
@@ -121,7 +122,8 @@ class TorrentDatabase:
 
         Returns the number of deleted records.
         """
-        # 单条 DELETE：逐行 ORM 删除会拉长写事务，与其他写入争 SQLite 锁（#1113）
+        # Single DELETE: per-row ORM deletes lengthen the write transaction and contend
+        # with other writes for the SQLite lock (#1113)
         result = await self.session.execute(
             delete(Torrent)
             .where(col(Torrent.bangumi_id) == bangumi_id)

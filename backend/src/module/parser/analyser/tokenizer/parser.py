@@ -771,7 +771,8 @@ def _collect_structural_candidates(collector: _CandidateCollector) -> None:
                     match=match,
                     claims=Claims(
                         season=int(match.group(1)),
-                        # 只记季的写法（S03 / Season 2），不带集数（#1138）
+                        # Only the season form (S03 / Season 2), without episode numbers
+                        # (#1138)
                         season_raw=match.string[match.start() : match.end(1)],
                         episode=start,
                         episode_end=end,
@@ -881,7 +882,8 @@ def _collect_structural_candidates(collector: _CandidateCollector) -> None:
                     match=match,
                     claims=Claims(
                         season=int(match.group(1)),
-                        # 只记季的写法（S03 / Season 2），不带集数（#1138）
+                        # Only the season form (S03 / Season 2), without episode numbers
+                        # (#1138)
                         season_raw=match.string[match.start() : match.end(1)],
                         episode=_number(match.group(2)),
                         episode_title=episode_title,

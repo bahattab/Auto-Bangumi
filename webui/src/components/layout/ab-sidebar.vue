@@ -86,12 +86,12 @@ const items = [
   },
 ];
 
-// 子路由（如 /market/:id）也高亮所属入口
+// Child routes (e.g. /market/:id) also highlight their parent entry
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(`${path}/`);
 }
 
-// 插件经 page 挂载点提供的页面，排在设置之前
+// Pages provided by plugins through the page mount point, placed before settings
 const pageSlots = usePluginPages();
 const navItems = computed(() => {
   const pluginItems = pageSlots.value.map((ui, index) => ({
@@ -289,8 +289,11 @@ function Exit() {
   white-space: nowrap;
 }
 
-// 标签始终渲染：收起时先快速淡出，展开时等宽度过半再淡入，避免过渡中露出半截文字。
-// 用 :deep 是因为 Exit 是渲染函数，其子元素不带本组件的 scope 属性。
+// Labels are always rendered: they fade out quickly first on collapse, and fade in only
+// after the width is past half on expand, so no half-cut text shows during the
+// transition.
+// :deep is used because Exit is a render function and its children don't carry this
+// component's scope attribute.
 .sidebar {
   :deep(.sidebar-title),
   :deep(.sidebar-item-label) {
@@ -309,7 +312,7 @@ function Exit() {
 
 .sidebar-toggle-icon {
   position: absolute;
-  left: 20px;
+  inset-inline-start: 20px;
   color: var(--color-text-secondary);
   transition: transform var(--transition-normal);
 
@@ -346,7 +349,7 @@ function Exit() {
     background-color var(--transition-fast);
   white-space: nowrap;
 
-  // 悬停用中性色，紫色只留给当前页
+  // Hover uses a neutral color; purple is reserved for the current page
   &:hover {
     color: var(--color-text);
     background: var(--color-surface-2);
@@ -388,7 +391,7 @@ function Exit() {
 }
 
 .sidebar-item {
-  // 标签收窄时图标不被压缩
+  // Keep the icon from being squeezed while the label narrows
   :deep(svg) {
     flex-shrink: 0;
   }

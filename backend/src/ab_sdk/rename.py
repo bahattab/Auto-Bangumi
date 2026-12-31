@@ -1,18 +1,20 @@
-"""organize 流水线（下载完成 → 分类 → 重命名 → 后处理）的插件契约。
+"""Plugin contract of the organize pipeline (download done → classify → rename →
+post-process).
 
-扩展点一览（常量见 :mod:`ab_sdk.points`）：
+Extension points (constants in :mod:`ab_sdk.points`):
 
-- ``rename_strategy``（Provider）：返回 :class:`RenameStrategy`
-- ``media_files``（Provider）：返回 :class:`MediaFiles`，判断种子内文件的类别
-- ``conflict_policy``（Provider）：返回 :class:`ConflictPolicy`，目标路径已被
-  另一个种子占用时决定保留还是替换
+- ``rename_strategy`` (Provider): returns a :class:`RenameStrategy`
+- ``media_files`` (Provider): returns a :class:`MediaFiles`, classifying torrent files
+- ``conflict_policy`` (Provider): returns a :class:`ConflictPolicy`, deciding keep or
+  replace when the target path is taken by another torrent
 
-三者都按 ``plugins.slots`` 中同名的键选择 Provider id。宿主自带 ``none``
-（重命名）、:data:`CORE_ID`（文件分类）与 ``hold`` / ``replace``（冲突策略）；
-选中的 id 未登记（插件停用或被熔断）时退回宿主实现。
+All three pick the Provider id from the same-named key in ``plugins.slots``. The host
+ships ``none`` (rename), :data:`CORE_ID` (file classification) and ``hold`` /
+``replace`` (conflict policy); an unregistered selected id (plugin disabled or tripped)
+falls back to the host implementation.
 
-整理完成后宿主发布 :class:`ab_sdk.events.FileRenamed` 与
-:class:`ab_sdk.events.TorrentOrganized`，插件用 ``@subscribe`` 接收。
+After organizing, the host publishes :class:`ab_sdk.events.FileRenamed` and
+:class:`ab_sdk.events.TorrentOrganized`, received by plugins with ``@subscribe``.
 """
 
 from dataclasses import dataclass
@@ -22,16 +24,18 @@ FileKind = Literal["media", "subtitle"]
 MediaKind = Literal["media", "subtitle", "ignore"]
 ConflictAction = Literal["hold", "replace"]
 
-# media_files 的宿主实现 id
+# Id of the host's media_files implementation
 CORE_ID = "default"
 
 
 def pad(value: int | float, width: int = 2) -> str:
-    """把季号 / 集数的整数部分补零到 ``width`` 位，小数部分原样保留。
+    """Zero-pad the integer part of a season / episode number to ``width`` digits,
+    keeping the fraction.
 
-    ``pad(5) == "05"``、``pad(12) == "12"``、``pad(9.5) == "09.5"``、
-    ``pad(12.0) == "12"``。总集篇等半集（12.5）必须保留小数，否则会覆盖同季的
-    整数集 (#667)。内置 pn / advance 与模板的 ``pad`` 过滤器都用它。
+    ``pad(5) == "05"``, ``pad(12) == "12"``, ``pad(9.5) == "09.5"``,
+    ``pad(12.0) == "12"``. Half episodes such as recaps (12.5) must keep the fraction
+    or they would overwrite the integer episode of the season (#667). Used by builtin
+    pn / advance and the template ``pad`` filter.
     """
     if isinstance(value, float) and value.is_integer():
         value = int(value)
@@ -41,52 +45,58 @@ def pad(value: int | float, width: int = 2) -> str:
 
 @dataclass(frozen=True, slots=True)
 class RenameInput:
-    """一个待重命名文件。
+    """A file awaiting rename.
 
-    ``episode`` 已应用番剧的集数偏移；``season`` 来自保存目录（已含季度偏移）。
-    ``title`` 解析自文件名，``bangumi_name`` 是保存目录的番剧文件夹名（电影为
-    ``Title (Year)``）。两者都是单个路径分量，宿主不做保留字符清洗。
+    ``episode`` already has the bangumi's episode offset applied; ``season`` comes from
+    the save directory (season offset included). ``title`` is parsed from the filename,
+    ``bangumi_name`` is the bangumi folder name of the save directory (``Title (Year)``
+    for movies). Both are single path components; the host does not sanitize reserved
+    characters.
     """
 
     kind: FileKind
-    media_path: str  # 种子内的原相对路径
+    media_path: str  # original relative path inside the torrent
     title: str
     bangumi_name: str
     season: int
     episode: int | float
-    suffix: str  # 含点，如 ".mkv"
+    suffix: str  # includes the dot, e.g. ".mkv"
     episode_type: str = "episode"  # episode | movie | special
-    language: str = ""  # 字幕语言（kind == "subtitle"），如 "zh"、"zh-tw"
+    language: str = ""  # subtitle language (kind == "subtitle"), e.g. "zh", "zh-tw"
     group: str | None = None
 
 
 class RenameSkipped(Exception):
-    """策略无法为该文件给出名字时抛出：宿主保留原文件名，并为该种子发一条通知。
+    """Raised when a strategy cannot name the file: the host keeps the original name and
+    sends one notification for the torrent.
 
-    与其它异常不同，它表示「输入或用户配置有问题」，不计入插件熔断。
+    Unlike other exceptions it means "bad input or user config" and does not count
+    towards the breaker.
     """
 
 
 class RenameStrategy(Protocol):
     def target_name(self, f: RenameInput) -> str:
-        """返回种子内的新相对路径（通常只是文件名，即把文件移到种子根目录）。
+        """Return the new relative path inside the torrent (usually just a filename,
+        moving the file to the torrent root).
 
-        返回原路径 ``f.media_path`` 表示不改名。须为非空字符串，否则按插件
-        失败处理（计入熔断）并保留原文件名。
+        Returning ``f.media_path`` means no rename. Must be a non-empty string, else it
+        counts as a plugin failure (breaker) and the original name is kept.
         """
         ...
 
 
 class MediaFiles(Protocol):
     def classify(self, path: str) -> MediaKind:
-        """种子内文件的类别：``media`` 重命名为正片，``subtitle`` 随正片重命名，
-        ``ignore`` 不处理。"""
+        """Category of a torrent file: ``media`` is renamed as video, ``subtitle`` with
+        the video, ``ignore`` untouched."""
         ...
 
 
 @dataclass(frozen=True, slots=True)
 class Revision:
-    """严格解析出的发布身份；只有同一身份、版本号更高时才算版本升级。"""
+    """Strictly parsed release identity; only a higher version of the same identity is a
+    version upgrade."""
 
     bangumi_id: int
     media_type: str
@@ -99,33 +109,35 @@ class Revision:
 
 @dataclass(frozen=True, slots=True)
 class RevisionTask:
-    """下载器中的一个种子任务。"""
+    """A torrent task in the downloader."""
 
     hash: str
     name: str
     file_count: int
-    revision: Revision | None  # 标题解析不完整时为 None
+    revision: Revision | None  # None if the title did not parse completely
 
 
 @dataclass(frozen=True, slots=True)
 class ConflictRequest:
-    """新种子（``incoming``）的规范目标路径已被其它任务（``owners``）占用。"""
+    """The canonical target path of a new torrent (``incoming``) is taken by other
+    tasks (``owners``)."""
 
     target_path: str
     incoming: RevisionTask
     owners: tuple[RevisionTask, ...]
-    # 唯一占用者与新种子是同一发布、且新种子版本号更高
+    # The sole owner is the same release as the new torrent with a lower version
     strict_upgrade: bool
 
 
 @dataclass(frozen=True, slots=True)
 class ConflictDecision:
     action: ConflictAction
-    reason: str = ""  # hold 时展示给用户的原因
+    reason: str = ""  # reason shown to the user on hold
 
 
 class ConflictPolicy(Protocol):
     def decide(self, request: ConflictRequest) -> ConflictDecision:
-        """``replace`` 会删除旧任务及其文件。宿主只在「唯一占用者、双方都是
-        单文件种子、双方身份完整」时执行替换，否则一律按 ``hold`` 处理。"""
+        """``replace`` deletes the old task and its files. The host only replaces when
+        there is a sole owner, both are single-file torrents and both identities are
+        complete; otherwise it treats it as ``hold``."""
         ...

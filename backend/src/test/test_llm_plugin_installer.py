@@ -1,7 +1,9 @@
-"""LLM 插件安装管线：签名下载 → 校验 → 解包 → 加载 → 解析（克隆 updater 模式）。
+"""LLM plugin install pipeline: signed download → verify → unpack → load → parse (cloned
+from the updater pattern).
 
-用测试 ed25519 密钥对 + 内存构造的假插件 zip + httpx2.MockTransport + tmp_path，
-覆盖安全路径：sha 不符、无签名、坏签名、zip-slip、版本不兼容、id 不匹配全部拒绝。
+Uses a test ed25519 key pair + an in-memory fake plugin zip + httpx2.MockTransport +
+tmp_path to cover the security paths: sha mismatch, missing signature, bad signature,
+zip-slip, incompatible version and id mismatch are all rejected.
 """
 
 import base64
@@ -146,7 +148,7 @@ class TestInstallHappyPath:
         assert adapter_cls.info.id == PLUGIN_ID
         assert adapter_cls.info.auth_kind == "device_code"
 
-        # 装好的插件出现在列举里
+        # the installed plugin appears in the listing
         assert PLUGIN_ID in {i.id for i in registry.list_infos()}
 
         await installer.uninstall(PLUGIN_ID)
@@ -213,7 +215,8 @@ class TestUninstallScope:
     ):
         installer = _installer(tmp_path, keypair, _make_plugin_zip())
         root = tmp_path / "plugins"
-        # 本地插件源码、经通用安装器装入的插件，以及插件根之外的配置
+        # local plugin source, a plugin installed via the generic installer, and config
+        # outside the plugin root
         (root / "local" / "mine").mkdir(parents=True)
         generic = root / "generic-plugin"
         (generic / "0.1.0").mkdir(parents=True)

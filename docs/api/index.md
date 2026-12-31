@@ -1,221 +1,221 @@
-# REST API 参考
+# REST API Reference
 
-AutoBangumi 在 `/api/v1` 下提供 REST API。WebUI 使用的也是这套接口。
+AutoBangumi provides a REST API under `/api/v1`. The WebUI uses the same API.
 
-**基础 URL：** `http://your-host:7892/api/v1`
+**Base URL:** `http://your-host:7892/api/v1`
 
-**交互式文档：** 本页只列出端点和用途。请求与响应的字段以运行中实例的 `http://your-host:7892/docs`（Swagger UI，由 FastAPI 根据代码生成）为准。插件路由不出现在 `/docs` 中。
+**Interactive docs:** This page lists only the endpoints and their purpose. For the request and response fields, use `http://your-host:7892/docs` on a running instance. FastAPI makes this Swagger UI from the code. Plugin routes are not in `/docs`.
 
-## 认证
+## Authentication
 
-AB 接受两种凭据：
+AB accepts two types of credential:
 
-- **浏览器会话**：`POST /auth/login` 以表单字段 `username`、`password` 登录，成功后 AB 设置 HttpOnly Cookie `token`。WebUI 使用这种方式。
-- **API 令牌**：在 设置 → 用户与访问控制 → API 令牌 中创建 `scope=api` 的令牌（或调用 `POST /tokens`），明文只显示一次。请求时带上 `Authorization: Bearer <令牌>`。
+- **Browser session**: send the form fields `username` and `password` to `POST /auth/login`. If the login is correct, AB sets the HttpOnly cookie `token`. The WebUI uses this method.
+- **API token**: create a token with `scope=api` in Settings → Users & Access → API tokens (or call `POST /tokens`). AB shows the plain token one time only. Send it in the header `Authorization: Bearer <token>`.
 
 ```bash
 curl -H "Authorization: Bearer $AB_TOKEN" http://your-host:7892/api/v1/status
 ```
 
-- 请求带 `Authorization` 头时，AB 只校验该令牌，不再看 Cookie。
-- 未认证或凭据无效返回 `401`。
-- 账户管理端点（`/auth/update`、`/users`、`/tokens`、Passkey 的注册与管理）只接受浏览器会话，用 API 令牌访问返回 `403`。
-- 以下端点不需要认证：`/auth/login`、`/passkey/auth/*`、设置向导 `/setup/*`（`GET /setup/status` 始终可用，其它端点在设置完成后返回 `403`）和根路径的 `/health`。
-- `/auth/refresh_token` 与 `/auth/logout` 不看 `Authorization` 头，只使用会话 Cookie。`refresh_token` 没有有效 Cookie 时返回 `401`。登录与 Passkey 登录受 `security.login_whitelist` 限制。
-- 本地开发时，设置环境变量 `AB_DEV_NO_AUTH=1` 可跳过全部认证。不要在生产环境中设置它。
+- If a request has an `Authorization` header, AB checks only that token. It ignores the cookie.
+- A request with no credential or a bad credential gets `401`.
+- The account endpoints (`/auth/update`, `/users`, `/tokens`, and Passkey registration and management) accept only a browser session. An API token gets `403`.
+- These endpoints need no authentication: `/auth/login`, `/passkey/auth/*`, the setup wizard `/setup/*` (`GET /setup/status` is always available; the other endpoints return `403` after setup is complete) and `/health` at the root path.
+- `/auth/refresh_token` and `/auth/logout` ignore the `Authorization` header. They use only the session cookie. `refresh_token` returns `401` if there is no valid cookie. `security.login_whitelist` limits login and Passkey login.
+- For local development, set the environment variable `AB_DEV_NO_AUTH=1` to skip all authentication. Do not set it in production.
 
-## 认证与账户
+## Authentication and accounts
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/auth/login` | 用户名和密码登录，设置会话 Cookie |
-| `POST` | `/auth/refresh_token` | 延长当前会话 |
-| `POST` | `/auth/logout` | 注销当前会话并清除 Cookie |
-| `GET` | `/auth/me` | 当前用户 |
-| `POST` | `/auth/update` | 修改当前账户，并轮换它的全部会话 |
-| `GET` / `POST` | `/users` | 列出 / 创建用户 |
-| `PATCH` / `DELETE` | `/users/{user_id}` | 修改 / 删除用户 |
-| `GET` / `POST` | `/tokens` | 列出 / 创建 API 令牌（`scope` 为 `api` 或 `mcp`，可设 `expires_at`） |
-| `DELETE` | `/tokens/{token_id}` | 吊销令牌 |
-| `POST` | `/passkey/register/options`、`/passkey/register/verify` | 注册 Passkey |
-| `POST` | `/passkey/auth/options`、`/passkey/auth/verify` | 用 Passkey 登录 |
-| `GET` | `/passkey/list` | 列出当前用户的 Passkey |
-| `POST` | `/passkey/delete` | 删除 Passkey |
+| `POST` | `/auth/login` | Log in with user name and password. Sets the session cookie |
+| `POST` | `/auth/refresh_token` | Extend the current session |
+| `POST` | `/auth/logout` | End the current session and clear the cookie |
+| `GET` | `/auth/me` | The current user |
+| `POST` | `/auth/update` | Change the current account and rotate all of its sessions |
+| `GET` / `POST` | `/users` | List / create users |
+| `PATCH` / `DELETE` | `/users/{user_id}` | Change / delete a user |
+| `GET` / `POST` | `/tokens` | List / create API tokens (`scope` is `api` or `mcp`; `expires_at` is optional) |
+| `DELETE` | `/tokens/{token_id}` | Revoke a token |
+| `POST` | `/passkey/register/options`, `/passkey/register/verify` | Register a Passkey |
+| `POST` | `/passkey/auth/options`, `/passkey/auth/verify` | Log in with a Passkey |
+| `GET` | `/passkey/list` | List the Passkeys of the current user |
+| `POST` | `/passkey/delete` | Delete a Passkey |
 
-## 程序
+## Program
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/status` | 版本、运行状态、是否首次运行 |
-| `POST` | `/start`、`/stop`、`/restart` | 启动 / 停止 / 重启后台任务 |
-| `POST` | `/shutdown` | 关闭程序 |
-| `GET` | `/check/downloader` | 检查默认下载器是否可用 |
-| `GET` | `/log` | 读取日志 |
-| `POST` | `/log/clear` | 清空日志 |
-| `GET` | `/update/check` | 查询最新版本与在线更新状态 |
-| `POST` | `/update/apply` | 下载并应用最新更新，成功后重启 |
-| `POST` | `/update/rollback` | 回滚到上一个更新版本，没有备份时回到镜像自带版本 |
-| `GET` | `/health`（根路径，不在 `/api/v1` 下） | 存活探针，总是返回 `200`：`{"status", "version", "db_ok"}` |
+| `GET` | `/status` | Version, run state and first-run flag |
+| `POST` | `/start`, `/stop`, `/restart` | Start / stop / restart the background tasks |
+| `POST` | `/shutdown` | Stop the program |
+| `GET` | `/check/downloader` | Check that the default downloader is available |
+| `GET` | `/log` | Read the log |
+| `POST` | `/log/clear` | Clear the log |
+| `GET` | `/update/check` | Get the latest version and the online update state |
+| `POST` | `/update/apply` | Download and apply the latest update, then restart |
+| `POST` | `/update/rollback` | Go back to the previous update. If there is no backup, go back to the version in the image |
+| `GET` | `/health` (root path, not under `/api/v1`) | Liveness probe. Always returns `200`: `{"status", "version", "db_ok"}` |
 
-## 配置
+## Configuration
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/config/get` | 当前配置，秘密字段已掩码 |
-| `PATCH` | `/config/update` | 保存并重新加载配置；收到掩码的秘密字段保留原值 |
-| `POST` | `/config/llm/models` | 列出所选 LLM 提供商的可用模型 |
-| `GET` | `/config/llm/providers` | LLM 提供商列表 |
-| `POST` | `/config/llm/providers/{provider_id}/install` | 安装 LLM 提供商插件 |
-| `DELETE` | `/config/llm/providers/{provider_id}` | 卸载 LLM 提供商插件 |
-| `POST` | `/config/llm/providers/{provider_id}/auth/begin`、`/auth/complete` | 订阅类提供商的授权流程 |
-| `GET` | `/config/llm/providers/{provider_id}/auth/status` | 授权状态 |
-| `DELETE` | `/config/llm/providers/{provider_id}/auth` | 断开授权 |
+| `GET` | `/config/get` | The current configuration. Secret fields are masked |
+| `PATCH` | `/config/update` | Save and reload the configuration. A masked secret field keeps its old value |
+| `POST` | `/config/llm/models` | List the models of the selected LLM provider |
+| `GET` | `/config/llm/providers` | List the LLM providers |
+| `POST` | `/config/llm/providers/{provider_id}/install` | Install an LLM provider plugin |
+| `DELETE` | `/config/llm/providers/{provider_id}` | Remove an LLM provider plugin |
+| `POST` | `/config/llm/providers/{provider_id}/auth/begin`, `/auth/complete` | Authorization flow for subscription providers |
+| `GET` | `/config/llm/providers/{provider_id}/auth/status` | Authorization state |
+| `DELETE` | `/config/llm/providers/{provider_id}/auth` | Disconnect the authorization |
 
-## 番剧
+## Bangumi
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/bangumi/get/all` | 全部番剧规则 |
-| `GET` | `/bangumi/get/{bangumi_id}` | 单个规则 |
-| `PATCH` | `/bangumi/update/{bangumi_id}` | 修改规则 |
-| `DELETE` | `/bangumi/delete/{bangumi_id}` | 删除规则 |
-| `POST` | `/bangumi/delete/many` | 批量删除 |
-| `POST` | `/bangumi/disable/{bangumi_id}`、`/bangumi/enable/{bangumi_id}` | 停用 / 启用规则 |
-| `POST` | `/bangumi/disable/many` | 批量停用 |
-| `PATCH` | `/bangumi/archive/{bangumi_id}`、`/bangumi/unarchive/{bangumi_id}` | 归档 / 取消归档 |
-| `PATCH` | `/bangumi/{bangumi_id}/weekday` | 手动设置放送星期 |
-| `GET` | `/bangumi/refresh/poster/all`、`/bangumi/refresh/poster/{bangumi_id}` | 刷新海报 |
-| `GET` | `/bangumi/refresh/calendar` | 刷新放送日历 |
-| `GET` | `/bangumi/refresh/metadata` | 刷新 TMDB 元数据，并自动归档已完结的番剧 |
-| `POST` | `/bangumi/reset/all` | 删除全部规则 |
-| `GET` | `/bangumi/needs-review` | 需要确认集数偏移的番剧 |
-| `GET` | `/bangumi/suggest-offset/{bangumi_id}` | 根据 TMDB 集数建议偏移 |
-| `POST` | `/bangumi/detect-offset` | 检测季度 / 集数与 TMDB 不一致 |
-| `POST` | `/bangumi/apply-offset/{bangumi_id}`、`/bangumi/apply-offset/many` | 应用建议的偏移并触发一次重命名 |
-| `POST` | `/bangumi/dismiss-review/{bangumi_id}` | 清除「待确认」标记 |
-| `GET` / `DELETE` | `/bangumi/{bangumi_id}/torrents` | 列出 / 删除该番剧的种子记录 |
-| `DELETE` | `/bangumi/{bangumi_id}/torrents/{torrent_id}` | 删除一条种子记录 |
-| `GET` / `DELETE` | `/bangumi/torrents/orphans` | 列出 / 删除不属于任何番剧的种子记录 |
-| `GET` | `/bangumi/torrents/orphans/count` | 孤立种子记录的数量 |
-| `DELETE` | `/bangumi/torrents/orphans/{torrent_id}` | 删除一条孤立种子记录 |
+| `GET` | `/bangumi/get/all` | All bangumi rules |
+| `GET` | `/bangumi/get/{bangumi_id}` | One rule |
+| `PATCH` | `/bangumi/update/{bangumi_id}` | Change a rule |
+| `DELETE` | `/bangumi/delete/{bangumi_id}` | Delete a rule |
+| `POST` | `/bangumi/delete/many` | Delete many rules |
+| `POST` | `/bangumi/disable/{bangumi_id}`, `/bangumi/enable/{bangumi_id}` | Disable / enable a rule |
+| `POST` | `/bangumi/disable/many` | Disable many rules |
+| `PATCH` | `/bangumi/archive/{bangumi_id}`, `/bangumi/unarchive/{bangumi_id}` | Archive / unarchive |
+| `PATCH` | `/bangumi/{bangumi_id}/weekday` | Set the broadcast weekday manually |
+| `GET` | `/bangumi/refresh/poster/all`, `/bangumi/refresh/poster/{bangumi_id}` | Refresh posters |
+| `GET` | `/bangumi/refresh/calendar` | Refresh the broadcast calendar |
+| `GET` | `/bangumi/refresh/metadata` | Refresh TMDB metadata and archive series that have ended |
+| `POST` | `/bangumi/reset/all` | Delete all rules |
+| `GET` | `/bangumi/needs-review` | Bangumi whose episode offset needs a check |
+| `GET` | `/bangumi/suggest-offset/{bangumi_id}` | Suggest an offset from the TMDB episode counts |
+| `POST` | `/bangumi/detect-offset` | Find a season or episode mismatch with TMDB |
+| `POST` | `/bangumi/apply-offset/{bangumi_id}`, `/bangumi/apply-offset/many` | Apply the suggested offset and start a rename pass |
+| `POST` | `/bangumi/dismiss-review/{bangumi_id}` | Clear the "needs review" flag |
+| `GET` / `DELETE` | `/bangumi/{bangumi_id}/torrents` | List / delete the torrent records of the bangumi |
+| `DELETE` | `/bangumi/{bangumi_id}/torrents/{torrent_id}` | Delete one torrent record |
+| `GET` / `DELETE` | `/bangumi/torrents/orphans` | List / delete torrent records that belong to no bangumi |
+| `GET` | `/bangumi/torrents/orphans/count` | Number of orphan torrent records |
+| `DELETE` | `/bangumi/torrents/orphans/{torrent_id}` | Delete one orphan torrent record |
 
-## 电影
+## Movies
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/movie/get/all`、`/movie/get/{movie_id}` | 全部 / 单个电影规则 |
-| `PATCH` | `/movie/update/{movie_id}` | 修改 |
-| `DELETE` | `/movie/delete/{movie_id}` | 删除 |
-| `DELETE` | `/movie/disable/{movie_id}` | 停用 |
-| `GET` | `/movie/enable/{movie_id}` | 启用 |
+| `GET` | `/movie/get/all`, `/movie/get/{movie_id}` | All movie rules / one movie rule |
+| `PATCH` | `/movie/update/{movie_id}` | Change |
+| `DELETE` | `/movie/delete/{movie_id}` | Delete |
+| `DELETE` | `/movie/disable/{movie_id}` | Disable |
+| `GET` | `/movie/enable/{movie_id}` | Enable |
 
-## RSS 订阅
+## RSS feeds
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/rss` | 全部订阅 |
-| `POST` | `/rss/add` | 添加订阅 |
-| `PATCH` | `/rss/update/{rss_id}` | 修改订阅 |
-| `DELETE` | `/rss/delete/{rss_id}` | 删除订阅 |
-| `POST` | `/rss/delete/many` | 批量删除 |
-| `PATCH` | `/rss/disable/{rss_id}` | 停用 |
-| `POST` | `/rss/disable/many`、`/rss/enable/many` | 批量停用 / 启用 |
-| `POST` | `/rss/refresh/all`、`/rss/refresh/{rss_id}` | 立即刷新 |
-| `GET` | `/rss/torrent/{rss_id}` | 该订阅的种子 |
-| `POST` | `/rss/analysis` | 解析一个 RSS 链接，返回识别出的番剧 |
-| `POST` | `/rss/collect` | 下载整季（收集） |
-| `POST` | `/rss/subscribe` | 订阅 |
+| `GET` | `/rss` | All feeds |
+| `POST` | `/rss/add` | Add a feed |
+| `PATCH` | `/rss/update/{rss_id}` | Change a feed |
+| `DELETE` | `/rss/delete/{rss_id}` | Delete a feed |
+| `POST` | `/rss/delete/many` | Delete many feeds |
+| `PATCH` | `/rss/disable/{rss_id}` | Disable |
+| `POST` | `/rss/disable/many`, `/rss/enable/many` | Disable / enable many feeds |
+| `POST` | `/rss/refresh/all`, `/rss/refresh/{rss_id}` | Refresh now |
+| `GET` | `/rss/torrent/{rss_id}` | Torrents of the feed |
+| `POST` | `/rss/analysis` | Analyze an RSS link and return the bangumi that AB finds |
+| `POST` | `/rss/collect` | Download a full season (collect) |
+| `POST` | `/rss/subscribe` | Subscribe |
 
-## 搜索
+## Search
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/search/bangumi?site=<站点>&keywords=<关键词>` | Server-Sent Events，逐条推送搜索结果；多个关键词以空格分隔 |
-| `GET` | `/search/provider` | 可用的搜索站点（含插件提供的站点） |
-| `GET` / `PUT` | `/search/provider/config` | 读取 / 保存用户配置的搜索站点 |
+| `GET` | `/search/bangumi?site=<site>&keywords=<keywords>` | Server-Sent Events. Sends the results one by one. Separate keywords with spaces |
+| `GET` | `/search/provider` | Available search sites, including sites from plugins |
+| `GET` / `PUT` | `/search/provider/config` | Read / save the search sites that the user configured |
 
-## 下载器
+## Downloader
 
-AB 4.0 可以配置多个下载器实例（`plugins.instances`）。种子列表合并所有实例，每条带 `downloader_id`。
+AB 4.0 can have more than one downloader instance (`plugins.instances`). The torrent list includes all instances. Each item has a `downloader_id`.
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/downloader/instances` | 下载器实例：`{"default": <默认实例 id>, "instances": [{"id", "provider"}]}` |
-| `GET` | `/downloader/torrents` | 所有实例的种子；不可用的实例跳过 |
-| `POST` | `/downloader/torrents/pause`、`/resume`、`/delete` | 暂停 / 恢复 / 删除种子 |
-| `POST` | `/downloader/torrents/tag` | 给种子打番剧 id 标签 |
-| `POST` | `/downloader/torrents/tag/auto` | 按名称与路径为未打标签的种子自动打标签 |
-| `GET` | `/downloader/rename-conflicts` | 等待用户处理的重命名冲突 |
-| `POST` | `/downloader/rename-conflicts/{operation_id}/retry` | 清除一条冲突，下一轮重命名时重新检查 |
+| `GET` | `/downloader/instances` | Downloader instances: `{"default": <default instance id>, "instances": [{"id", "provider"}]}` |
+| `GET` | `/downloader/torrents` | Torrents of all instances. AB skips an instance that is not available |
+| `POST` | `/downloader/torrents/pause`, `/resume`, `/delete` | Pause / resume / delete torrents |
+| `POST` | `/downloader/torrents/tag` | Tag a torrent with a bangumi id |
+| `POST` | `/downloader/torrents/tag/auto` | Tag all untagged torrents from their name and path |
+| `GET` | `/downloader/rename-conflicts` | Rename conflicts that wait for the user |
+| `POST` | `/downloader/rename-conflicts/{operation_id}/retry` | Clear one conflict. The next rename pass checks it again |
 
-## 通知中心
+## Notification center
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` / `DELETE` | `/notification/messages` | 列出 / 清空站内通知 |
-| `GET` | `/notification/messages/unread-count` | 未读数量 |
-| `POST` | `/notification/messages/read-all` | 全部标为已读 |
-| `POST` | `/notification/messages/{message_id}/read` | 标为已读 |
-| `DELETE` | `/notification/messages/{message_id}` | 删除一条 |
-| `POST` | `/notification/test` | 按序号测试已保存的通知渠道 |
-| `POST` | `/notification/test-config` | 测试未保存的通知渠道配置 |
+| `GET` / `DELETE` | `/notification/messages` | List / clear the in-app notifications |
+| `GET` | `/notification/messages/unread-count` | Number of unread notifications |
+| `POST` | `/notification/messages/read-all` | Mark all as read |
+| `POST` | `/notification/messages/{message_id}/read` | Mark one as read |
+| `DELETE` | `/notification/messages/{message_id}` | Delete one |
+| `POST` | `/notification/test` | Test a saved notification channel by its index |
+| `POST` | `/notification/test-config` | Test a channel configuration that is not saved |
 
-## 事件流
+## Event stream
 
-`GET /events/stream` 是一条 Server-Sent Events 连接，WebUI 用它代替轮询。
+`GET /events/stream` is one Server-Sent Events connection. The WebUI uses it instead of polling.
 
-| `event` | 何时推送 | `data` |
+| `event` | When AB sends it | `data` |
 | --- | --- | --- |
-| `status` | 每 3 秒 | 与 `GET /status` 相同的结构 |
-| `downloader` | 每 5 秒 | 所有实例的种子；下载器不可用时为 `null` |
-| `log` | 每 10 秒 | 日志尾部 |
-| `update` | 在线更新进行中且进度变化时 | 更新进度 |
-| `notification` | 连接建立时，以及通知中心变化时 | 通知中心状态，含未读数 `unread_count` |
-| `bus` | 事件总线上有事件时 | `{"kind": <事件名>, "payload": {...}}`，包括宿主事件和插件事件 |
+| `status` | Each 3 seconds | The same structure as `GET /status` |
+| `downloader` | Each 5 seconds | Torrents of all instances. `null` when the downloader is not available |
+| `log` | Each 10 seconds | The end of the log |
+| `update` | When an online update runs and its progress changes | Update progress |
+| `notification` | When the connection opens, and when the notification center changes | Notification center state, with the unread count `unread_count` |
+| `bus` | When an event goes on the event bus | `{"kind": <event name>, "payload": {...}}`, for host events and plugin events |
 
 ```bash
 curl -N -H "Authorization: Bearer $AB_TOKEN" http://your-host:7892/api/v1/events/stream
 ```
 
-`bus` 帧中的事件名与字段见 [插件开发 → 事件](/dev/plugins/events)。前端插件组件用 `host.events.on(kind, callback)` 订阅同样的帧。
+For the event names and fields in `bus` frames, refer to [Plugin development → Events](/dev/plugins/events). Frontend plugin components use `host.events.on(kind, callback)` to get the same frames.
 
-## 插件
+## Plugins
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/plugins` | 已发现的插件、状态、配置表单 schema 与当前配置（已掩码） |
-| `PUT` | `/plugins/settings` | 修改 `allow_unsigned`（允许未签名插件） |
-| `PUT` | `/plugins/{plugin_id}` | 启用 / 停用插件或修改配置，保存后立即生效；配置不合法返回 `422` |
-| `GET` | `/plugins/providers` | 插件提供的 Provider id，按扩展点分组 |
-| `GET` | `/plugins/ui` | 已启用插件声明的前端挂载点 |
-| `GET` | `/plugins/catalog` | 签名目录中可安装的插件；目录不可达返回 `502` |
-| `POST` | `/plugins/{plugin_id}/install` | 从签名目录安装或升级插件，并启用 |
-| `DELETE` | `/plugins/{plugin_id}` | 卸载经签名目录安装的插件 |
-| `GET` | `/plugins/{plugin_id}/web/{path}` | 插件 `web/` 目录下的前端静态文件 |
-| 任意 | `/plugins/{plugin_id}/{path}` | 插件自己的路由，见 [REST 路由](/dev/plugins/points/api-router) |
+| `GET` | `/plugins` | Plugins that AB found, their state, the config form schema and the current config (masked) |
+| `PUT` | `/plugins/settings` | Change `allow_unsigned` (allow unsigned plugins) |
+| `PUT` | `/plugins/{plugin_id}` | Enable / disable a plugin or change its config. The change applies at once. A bad config gets `422` |
+| `GET` | `/plugins/providers` | Provider ids from plugins, grouped by extension point |
+| `GET` | `/plugins/ui` | Frontend slots that enabled plugins declare |
+| `GET` | `/plugins/catalog` | Plugins in the signed catalog. `502` if AB cannot get the catalog |
+| `POST` | `/plugins/{plugin_id}/install` | Install or upgrade a plugin from the signed catalog, then enable it |
+| `DELETE` | `/plugins/{plugin_id}` | Remove a plugin that came from the signed catalog |
+| `GET` | `/plugins/{plugin_id}/web/{path}` | Static frontend files in the `web/` directory of the plugin |
+| Any | `/plugins/{plugin_id}/{path}` | Routes of the plugin. Refer to [REST routes](/dev/plugins/points/api-router) |
 
-## 设置向导
+## Setup wizard
 
-这些端点不需要认证。`GET /setup/status` 始终可用，返回 `need_setup`（设置完成后为 `false`）。其它端点只在首次设置完成前可用，完成后返回 `403`。`/setup/complete` 还要求浏览器会话，或 `admin` 账户仍为出厂密码 `adminadmin`；否则返回 `403`。
+These endpoints need no authentication. `GET /setup/status` is always available and returns `need_setup` (`false` after setup). The other endpoints are available only before the first setup is complete. After that, they return `403`. `/setup/complete` also needs a browser session, or an `admin` account that still has the factory password `adminadmin`. Otherwise it returns `403`.
 
-| 方法 | 路径 | 说明 |
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/setup/status` | 是否需要设置向导 |
-| `POST` | `/setup/test-downloader` | 测试下载器连接 |
-| `POST` | `/setup/test-rss` | 测试 RSS 链接 |
-| `POST` | `/setup/test-notification` | 发送测试通知 |
-| `POST` | `/setup/complete` | 保存向导中的全部配置，并标记设置完成 |
+| `GET` | `/setup/status` | Tells if the setup wizard is necessary |
+| `POST` | `/setup/test-downloader` | Test the downloader connection |
+| `POST` | `/setup/test-rss` | Test an RSS link |
+| `POST` | `/setup/test-notification` | Send a test notification |
+| `POST` | `/setup/complete` | Save all wizard settings and mark the setup as complete |
 
 ## MCP
 
-AB 在根路径的 `/mcp` 提供 MCP 服务（Streamable HTTP 传输）：在 MCP 客户端中把服务地址设为 `http://<AB 地址>:7892/mcp`。3.x 与 4.0.0-beta.2 及更早版本的 SSE 端点 `/mcp/sse` 已删除。
+AB provides an MCP server at `/mcp` at the root path (Streamable HTTP transport). In the MCP client, set the server URL to `http://<AB address>:7892/mcp`. The SSE endpoint `/mcp/sse` of 3.x and 4.0.0-beta.2 and earlier is removed.
 
-- 访问控制与 REST API 分开：客户端 IP 在 `security.mcp_whitelist` 内，或请求带 `scope=mcp` 的令牌（`Authorization: Bearer <令牌>`）。`mcp_whitelist` 为空时拒绝所有基于 IP 的访问，令牌仍然有效。
-- 内置工具：`list_anime`、`get_anime`、`search_anime`、`subscribe_anime`、`unsubscribe_anime`、`list_downloads`、`list_rss_feeds`、`get_program_status`、`refresh_feeds`、`update_anime`。
-- 内置资源：`autobangumi://anime/list`、`autobangumi://anime/{id}`、`autobangumi://status`、`autobangumi://rss/feeds`。
-- 已启用插件提供的工具名为 `<插件 id>__<id>`，资源 URI 为 `autobangumi://plugins/<插件 id>/<id>`，见 [MCP 工具与资源](/dev/plugins/points/mcp)。
+- Access control is different from the REST API. The client IP must be in `security.mcp_whitelist`, or the request must have a token with `scope=mcp` (`Authorization: Bearer <token>`). If `mcp_whitelist` is empty, AB refuses all IP-based access. Tokens still work.
+- Built-in tools: `list_anime`, `get_anime`, `search_anime`, `subscribe_anime`, `unsubscribe_anime`, `list_downloads`, `list_rss_feeds`, `get_program_status`, `refresh_feeds`, `update_anime`.
+- Built-in resources: `autobangumi://anime/list`, `autobangumi://anime/{id}`, `autobangumi://status`, `autobangumi://rss/feeds`.
+- A tool from an enabled plugin has the name `<plugin id>__<id>`. A resource from a plugin has the URI `autobangumi://plugins/<plugin id>/<id>`. Refer to [MCP tools and resources](/dev/plugins/points/mcp).
 
-## 响应与错误
+## Responses and errors
 
-- 许多操作类端点返回 `{"status": true, "msg_en": "...", "msg_zh": "..."}`。查询类端点直接返回数据。具体结构见 `/docs`。
-- 错误使用标准 HTTP 状态码：`401` 未认证，`403` 无权限，`404` 不存在，`422` 参数校验失败，`500` 服务器错误。
+- Many action endpoints return `{"status": true, "msg_en": "...", "msg_zh": "..."}`. Query endpoints return the data directly. For the exact structure, refer to `/docs`.
+- Errors use standard HTTP status codes: `401` not authenticated, `403` not permitted, `404` not found, `422` validation failed, `500` server error.

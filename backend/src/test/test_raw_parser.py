@@ -519,7 +519,9 @@ class TestIssue1025NoGroupPrefix:
 
 
 class TestIssue1108RomanNumeralSeason:
-    """Issue #1108: Unicode 罗马数字（Ⅱ）标记季度，全角破折号包裹中文标题。"""
+    """Issue #1108: a Unicode Roman numeral (Ⅱ) marks the season and full-width dashes
+    wrap the Chinese title.
+    """
 
     CONTENT = (
         "[ANi] Clevatess Ⅱ－魔獸之王與虛假的勇者傳承－ - 05 "

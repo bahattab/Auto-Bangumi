@@ -10,7 +10,7 @@ import {
 } from '@lucide/vue';
 import { ruleTemplate } from '#/bangumi';
 
-const { t, changeLocale } = useMyI18n();
+const { t } = useMyI18n();
 const { running, onUpdate, offUpdate } = useAppInfo();
 const { showAddRss: showAddRSS, closeAddRss } = useAddRss();
 const { toggleModal: openSearch } = useSearchStore();
@@ -137,7 +137,6 @@ onUnmounted(() => {
         :items="items"
         :running="running"
         @click-add="() => (showAddRSS = true)"
-        @change-lang="changeLocale"
       />
     </div>
 
@@ -264,7 +263,7 @@ onUnmounted(() => {
 
 .topbar-right {
   flex-shrink: 0;
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   align-items: center;
   gap: 2px;

@@ -37,7 +37,7 @@ const formatLog = computed(() => parseLogLines(log.value, MAX_LOG_LINES));
 
 const levelCounts = computed(() => countLogLevels(formatLog.value));
 
-// 健康摘要：错误/警告计数，回答“是否在正常工作”
+// Health summary: error/warning counts, answering "is it working properly"
 const errorCount = computed(() => levelCounts.value.ERROR);
 const warningCount = computed(() => levelCounts.value.WARNING);
 const hasProblems = computed(() => errorCount.value + warningCount.value > 0);
@@ -110,7 +110,7 @@ onActivated(() => {
   if (log.value) {
     backToBottom();
   } else {
-    // SSE 只在日志变化时推送：新会话首次进入时主动拉一次全量日志
+    // SSE only pushes when the log changes: fetch the full log once on a new session's first entry
     getLog(true);
     watch(
       () => log.value,
@@ -304,7 +304,7 @@ onDeactivated(() => {
   gap: 10px;
 }
 
-// 健康摘要只有一行引导词：与右侧按钮垂直居中
+// The health summary has a single lead line: vertically centered with the buttons on the right
 .log-main > :deep(.ab-alert) {
   align-items: center;
 }
@@ -325,9 +325,9 @@ onDeactivated(() => {
   border-bottom: 1px solid var(--color-border);
 }
 
-// 筛选项不换行：放不下时整组单独占一行并横向滚动，
-// 搜索框与操作按钮落到下一行，不出现 3+1 的零散换行；
-// 手机上 4 个筛选项排成 2×2，全部可见，不靠横向滚动
+// Filters do not wrap: when they do not fit, the group takes its own row and scrolls horizontally,
+// with search box and action buttons on the next row, avoiding a ragged 3+1 wrap;
+// on phones the 4 filters form a 2×2 grid, all visible without horizontal scrolling
 .filter-chips {
   display: flex;
   gap: 6px;
@@ -349,13 +349,13 @@ onDeactivated(() => {
 }
 
 .chip-count {
-  margin-left: 5px;
+  margin-inline-start: 5px;
   font-size: 11px;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
 
-// 与同行 sm 按钮等高（ab-input 默认 34px）；窄屏时与操作按钮共用一行并占满剩余宽度
+// Same height as the sm buttons in the row (ab-input defaults to 34px); on narrow screens shares a row with the action buttons and fills the rest
 .log-toolbar .log-search {
   flex: 1 1 100px;
   min-width: 0;
@@ -373,7 +373,7 @@ onDeactivated(() => {
 .log-actions {
   display: flex;
   gap: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .log-viewer {
@@ -395,13 +395,13 @@ onDeactivated(() => {
 
 .log-entry {
   display: grid;
-  // 固定列宽：auto 轨道会随每行徽标/时间戳宽度变化，导致跨行错位
+  // Fixed column widths: auto tracks vary with each row's badge/timestamp width and misalign across rows
   grid-template-columns: 64px 21ch 1fr;
   align-items: baseline;
   gap: 10px;
   padding: 4px 12px;
   line-height: 1.5;
-  // 行内统一等宽字体与字号；时间戳 21ch 轨道按此字体解析
+  // One monospace font and size per row; the 21ch timestamp track resolves against this font
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 12.5px;
 
@@ -422,7 +422,7 @@ onDeactivated(() => {
   }
 }
 
-// 级别：方块语义标记 + 墨色文字（与 ab-tag 一致），不用着色填充
+// Level: square semantic marker + ink text (as in ab-tag), no tinted fill
 .log-level {
   display: inline-flex;
   align-items: center;
@@ -469,11 +469,11 @@ onDeactivated(() => {
 
 .log-module {
   color: var(--color-text-secondary);
-  margin-right: 4px;
+  margin-inline-end: 4px;
 
   &::after {
     content: '—';
-    margin-left: 4px;
+    margin-inline-start: 4px;
   }
 }
 

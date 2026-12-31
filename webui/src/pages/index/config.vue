@@ -11,6 +11,7 @@ import ConfigManage from '@/components/setting/config-manage.vue';
 import ConfigNotification from '@/components/setting/config-notification.vue';
 import ConfigProxy from '@/components/setting/config-proxy.vue';
 import ConfigNetwork from '@/components/setting/config-network.vue';
+import ConfigTranslator from '@/components/setting/config-translator.vue';
 import ConfigSearchProvider from '@/components/setting/config-search-provider.vue';
 import ConfigPlayer from '@/components/setting/config-player.vue';
 import ConfigLlm from '@/components/setting/config-llm.vue';
@@ -56,12 +57,12 @@ interface ConfigSection {
   id: string;
   titleKey: string;
   component: Component;
-  /** 参与全局保存/脏值比对的配置段；空数组 = 该卡片即时自存 */
+  /** Config sections in the global save/dirty comparison; empty array = the card saves itself immediately */
   groups: Array<keyof Config>;
   keywords: string[];
-  /** 当前 locale 下也应参与搜索的可见字段/选项文案。 */
+  /** Visible field/option text that should also be searchable in the current locale. */
   keywordKeys?: string[];
-  /** 传给 component 的 props（插件分区用） */
+  /** Props passed to the component (used by plugin sections) */
   props?: Record<string, unknown>;
 }
 
@@ -156,6 +157,13 @@ const baseSections: ConfigSection[] = [
     keywords: ['network', 'tmdb', 'bangumi', 'bgm', 'mirror', 'api', 'key'],
   },
   {
+    id: 'translator',
+    titleKey: 'config.translator_set.title',
+    component: ConfigTranslator,
+    groups: ['translator'],
+    keywords: ['translate', 'language', 'arabic', 'google', 'libretranslate'],
+  },
+  {
     id: 'search-provider',
     titleKey: 'config.search_provider_set.title',
     component: ConfigSearchProvider,
@@ -200,7 +208,7 @@ const baseSections: ConfigSection[] = [
   {
     id: 'plugins',
     titleKey: 'config.plugins_set.title',
-    // 插件卡片经 /plugins 接口自行保存，不参与全局保存
+    // Plugin cards save themselves via the /plugins API, outside the global save
     component: ConfigPlugins,
     groups: [],
     keywords: ['plugin', 'extension', 'sdk', 'unsigned', '插件'],
@@ -208,15 +216,15 @@ const baseSections: ConfigSection[] = [
   {
     id: 'update',
     titleKey: 'update.title',
-    // 更新卡片自持久化（渠道/自动检查直接写回配置，apply/rollback 独立），
-    // 不参与全局保存，故 groups 为空
+    // The update card persists itself (channel/auto-check write straight to config, apply/rollback are separate),
+    // outside the global save, so groups is empty
     component: UpdateCard,
     groups: [],
     keywords: ['update', 'version', 'upgrade', 'release', 'rollback'],
   },
 ];
 
-// 插件经 settings.section 挂载点追加的分区；自行保存，不参与全局保存
+// Sections appended by plugins via the settings.section mount point; they save themselves, outside the global save
 const settingSlots = useUiSlots('settings.section');
 const pluginTitles = computed(
   () =>
@@ -243,7 +251,7 @@ function sectionTitle(section: ConfigSection): string {
   return pluginTitles.value.get(section.titleKey) ?? t(section.titleKey);
 }
 
-// --- 搜索 ---
+// --- Search ---
 const searchQuery = ref('');
 
 function sectionMatches(section: ConfigSection): boolean {
@@ -254,7 +262,7 @@ function sectionMatches(section: ConfigSection): boolean {
 
 const visibleSections = computed(() => sections.value.filter(sectionMatches));
 
-// --- 脏值 ---
+// --- Dirty state ---
 function sectionDirty(section: ConfigSection): boolean {
   return section.groups.some((g) => dirtyGroups.value.includes(g));
 }
@@ -263,7 +271,7 @@ const dirtySectionTitles = computed(() =>
   sections.value.filter(sectionDirty).map(sectionTitle)
 );
 
-// --- 分区定位 ---
+// --- Section navigation ---
 const scrollEl = useTemplateRef<HTMLElement>('scrollEl');
 const activeSection = ref(baseSections[0].id);
 const sectionEls = new Map<string, HTMLElement>();
@@ -273,7 +281,7 @@ function setSectionEl(id: string, el: unknown) {
   else sectionEls.delete(id);
 }
 
-// 程序化平滑滚动期间暂停 scroll-spy，避免高亮在途经的分区间跳动
+// Pause scroll-spy during programmatic smooth scrolling so the highlight does not jump across passed sections
 let isProgrammaticScroll = false;
 let scrollTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -283,7 +291,7 @@ function endProgrammaticScroll() {
   scrollTimer = null;
 }
 
-// 程序化滚动静止 150ms 后才恢复 scroll-spy（平滑滚动时长不固定，长距离可超过 600ms）
+// Resume scroll-spy only after programmatic scrolling is still for 150ms (smooth scroll duration varies, long distances can exceed 600ms)
 function armScrollTimer() {
   if (scrollTimer) clearTimeout(scrollTimer);
   scrollTimer = setTimeout(endProgrammaticScroll, 150);
@@ -314,7 +322,7 @@ function jumpTo(id: string) {
   if (!el) return;
   activeSection.value = id;
   isProgrammaticScroll = true;
-  // scrollend 不可用（Safari）或根本没有滚动时，由静止定时器兜底解除
+  // When scrollend is unavailable (Safari) or nothing scrolled, the idle timer releases it
   armScrollTimer();
   scrollEl.value?.addEventListener('scrollend', endProgrammaticScroll, {
     once: true,
@@ -328,7 +336,7 @@ function jumpTo(id: string) {
   });
 }
 
-// --- 保存 / 放弃 ---
+// --- Save / discard ---
 const isSaving = ref(false);
 const isResetting = ref(false);
 const saveFailed = ref(false);
@@ -354,7 +362,7 @@ async function handleDiscard() {
 }
 
 onActivated(() => {
-  // 有未保存修改时不重新拉取，避免静默覆盖用户输入
+  // Do not re-fetch while there are unsaved changes, to avoid silently overwriting user input
   if (!isDirty.value) {
     getConfig();
   }
@@ -469,7 +477,7 @@ onBeforeRouteLeave(() => {
   flex-direction: column;
   gap: 10px;
 
-  // 保存栏与内容列同宽：rail 190 + gap 16 + 内容 860
+  // Save bar as wide as the content column: rail 190 + gap 16 + content 860
   @include forDesktop {
     max-width: calc(190px + 16px + 860px);
   }
@@ -489,7 +497,7 @@ onBeforeRouteLeave(() => {
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-inline-end: 2px;
 }
 
 .rail-search {
@@ -508,7 +516,7 @@ onBeforeRouteLeave(() => {
   background: transparent;
   color: var(--color-text-secondary);
   font-size: 13px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition:
     background-color var(--transition-fast),
@@ -549,7 +557,7 @@ onBeforeRouteLeave(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  // 让 scrollIntoView 停在分区上缘略下，避免贴边
+  // Make scrollIntoView stop slightly below the section's top edge, so it is not flush
   scroll-padding-top: 4px;
 
   @include forDesktop {
@@ -590,7 +598,7 @@ onBeforeRouteLeave(() => {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  margin-right: auto;
+  margin-inline-end: auto;
   font-size: 13px;
   color: var(--color-text-secondary);
 

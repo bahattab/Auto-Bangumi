@@ -23,7 +23,7 @@ describe('ab-list', () => {
       props: { items, selectable: true, selected: [] },
     });
     const boxes = wrapper.findAll('input[type="checkbox"]');
-    // 第一个是全选，其后每行一个
+    // The first one is select-all, then one per row
     await boxes[1].setValue(true);
     expect(wrapper.emitted('update:selected')?.at(-1)).toEqual([[1]]);
   });

@@ -30,7 +30,7 @@ describe('usePluginUi', () => {
     expect(loaded.value).toBe(true);
   });
 
-  // 同一插件的多个页面共用 /plugins/<id> 路由，导航里只出现一项（取第一个页面）
+  // Pages of one plugin share the /plugins/<id> route; only one nav item appears (the first page)
   it('should list one page entry per plugin', async () => {
     const page = (plugin_id: string, element: string) => ({
       plugin_id,

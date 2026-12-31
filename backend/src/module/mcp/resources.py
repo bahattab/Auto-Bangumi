@@ -1,7 +1,8 @@
-"""内置 MCP 资源：静态资源与 ``autobangumi://anime/{id}`` 模板，内容均为 JSON 文本。
+"""Built-in MCP resources: static resources and the ``autobangumi://anime/{id}``
+template, all with JSON text content.
 
-插件提供的资源（``autobangumi://plugins/<plugin-id>/<id>``）由
-``AutoBangumiMCP.read_resource`` 分发。
+Plugin resources (``autobangumi://plugins/<plugin-id>/<id>``) are dispatched by
+``AutoBangumiMCP.read_resource``.
 """
 
 import json

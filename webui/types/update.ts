@@ -1,7 +1,7 @@
-/** 更新渠道：stable 仅稳定版；beta 含预发布版本 */
+/** Update channel: stable = releases only; beta includes pre-releases */
 export type UpdateChannel = 'stable' | 'beta';
 
-/** `GET /api/v1/update/check` 返回体 */
+/** `GET /api/v1/update/check` response body */
 export interface UpdateInfo {
   current: string;
   latest: string | null;
@@ -12,14 +12,14 @@ export interface UpdateInfo {
   is_prerelease: boolean;
   bundle_url: string | null;
   sha256_url: string | null;
-  /** 当前已应用的覆盖层版本（无则为 null） */
+  /** Currently applied overlay version (null if none) */
   applied_version: string | null;
-  /** 是否存在可回滚的备份 */
+  /** Whether there is a backup to roll back to */
   can_rollback: boolean;
   error: string | null;
 }
 
-/** `POST /api/v1/update/apply` 与 `/rollback` 返回体 */
+/** `POST /api/v1/update/apply` and `/rollback` response body */
 export interface UpdateApplyResult {
   success: boolean;
   message: string;
@@ -27,7 +27,7 @@ export interface UpdateApplyResult {
   restart_required: boolean;
 }
 
-/** SSE `update` 事件推送的进度负载 */
+/** Progress payload pushed by the SSE `update` event */
 export interface UpdateProgress {
   phase:
     | 'idle'

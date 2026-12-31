@@ -1,8 +1,9 @@
 /*
- * 插件组件的主题变量：在 Shadow DOM 内引入（见 template/src/index.ts）。
- * --ab-* 是对插件稳定的名字，取宿主当前的设计令牌（webui/src/style/var.scss），
- * CSS 变量会穿过 Shadow DOM 继承，深浅色切换自动生效。括号中的浅色值只在
- * 宿主之外单独预览组件时使用。
+ * Theme variables for plugin components: include them inside the Shadow DOM (see
+ * template/src/index.ts). --ab-* are the stable names for plugins and take the
+ * host's current design tokens (webui/src/style/var.scss). CSS variables inherit
+ * through the Shadow DOM, so light/dark switching applies automatically. The light
+ * values in the fallbacks are only used when previewing a component outside the host.
  */
 :host {
   --ab-color-primary: var(--color-primary, #6c4ab6);
@@ -60,7 +61,8 @@
     monospace
   );
 
-  /* 基础样式：字体与颜色本会从宿主继承，这里写明是为了单独预览时一致 */
+  /* Base styles: font and color would inherit from the host anyway; they are
+     spelled out so a standalone preview looks the same */
   display: block;
   font-family: var(--ab-font-family);
   color: var(--ab-color-text);

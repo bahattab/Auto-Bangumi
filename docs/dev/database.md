@@ -1,27 +1,27 @@
-# 数据库开发指南
+# Database Developer Guide
 
-本文说明 AutoBangumi 后端的数据层：引擎、`Database` 门面、仓储、会话约定和 schema 迁移。代码在 `backend/src/module/database/`。
+This page describes the data layer of the AutoBangumi backend: the engine, the `Database` facade, the repositories, the session rules and the schema migrations. The code is in `backend/src/module/database/`.
 
-## 概述
+## Overview
 
-- 数据库是 SQLite 文件 `data/data.db`，ORM 是 SQLModel（Pydantic + SQLAlchemy）。
-- 整个应用只用异步引擎 `sqlite+aiosqlite`。每个连接设置 `PRAGMA journal_mode=WAL`、`busy_timeout=5000` 和 `foreign_keys=ON`：多个连接可以并发写，冲突的写入会等待而不是立刻报 `database is locked`。
-- 外键约束是生效的。删除被引用的行之前，要先处理引用它的行（例如 `BangumiDatabase.delete_all` 先删种子记录）。
+- The database is the SQLite file `data/data.db`. The ORM is SQLModel (Pydantic + SQLAlchemy).
+- The whole application uses only the async engine `sqlite+aiosqlite`. Each connection sets `PRAGMA journal_mode=WAL`, `busy_timeout=5000` and `foreign_keys=ON`. Thus, more than one connection can write at the same time, and a write that collides waits instead of failing at once with `database is locked`.
+- Foreign key constraints apply. Before you delete a row that other rows refer to, handle those rows first. For example, `BangumiDatabase.delete_all` deletes the torrent records first.
 
 ```
 module/database/
-├── __init__.py          # Database、get_db（FastAPI 依赖）
-├── engine.py            # async_engine、async_session_factory、连接 PRAGMA
-├── combine.py           # Database：一个会话加全部仓储
-├── migrations.py        # MIGRATIONS 表与迁移执行
-├── bangumi.py、rss.py、torrent.py、movie.py、user.py、auth.py、
-├── inbox.py、llm_credential.py、rename_operation.py、aria2.py、
-└── plugin_kv.py、passkey.py   # 各表的仓储
+├── __init__.py          # Database, get_db (FastAPI dependency)
+├── engine.py            # async_engine, async_session_factory, connection PRAGMAs
+├── combine.py           # Database: one session plus all repositories
+├── migrations.py        # the MIGRATIONS table and the migration runner
+├── bangumi.py, rss.py, torrent.py, movie.py, user.py, auth.py,
+├── inbox.py, llm_credential.py, rename_operation.py, aria2.py,
+└── plugin_kv.py, passkey.py   # one repository for each table
 ```
 
-## Database 与会话
+## Database and sessions
 
-`Database` 是异步上下文管理器。它创建一个 `AsyncSession`，并把仓储挂在自己身上；退出 `async with` 块时关闭会话。
+`Database` is an async context manager. It creates one `AsyncSession` and attaches the repositories to itself. When the `async with` block ends, it closes the session.
 
 ```python
 from module.database import Database
@@ -31,29 +31,29 @@ async with Database() as db:
     feeds = await db.rss.search_all()
 ```
 
-| 属性 | 仓储 | 表 |
+| Attribute | Repository | Table |
 | --- | --- | --- |
 | `db.bangumi` | `BangumiDatabase` | `bangumi` |
 | `db.rss` | `RSSDatabase` | `rssitem` |
 | `db.torrent` | `TorrentDatabase` | `torrent` |
 | `db.movie` | `MovieDatabase` | `movie` |
 | `db.user` | `UserDatabase` | `user` |
-| `db.auth` | `AuthDatabase` | `auth_session`、`api_token` |
-| `db.inbox` | `InboxDatabase` | 通知中心 |
-| `db.llm_credential` | `LLMCredentialDatabase` | LLM 订阅凭据 |
-| `db.rename_operation` | `RenameOperationDatabase` | `rename_operation`（重命名冲突与进度） |
+| `db.auth` | `AuthDatabase` | `auth_session`, `api_token` |
+| `db.inbox` | `InboxDatabase` | notification center |
+| `db.llm_credential` | `LLMCredentialDatabase` | LLM subscription credentials |
+| `db.rename_operation` | `RenameOperationDatabase` | `rename_operation` (rename conflicts and progress) |
 | `db.aria2` | `Aria2GidDatabase` | `aria2_gid` |
-| `db.plugin_kv` | `PluginKVDatabase` | `plugin_kv`（插件的 `ctx.kv`） |
+| `db.plugin_kv` | `PluginKVDatabase` | `plugin_kv` (the `ctx.kv` of plugins) |
 
-`PasskeyDatabase` 不挂在 `Database` 上，需要时用 `PasskeyDatabase(db.session)` 构造。
+`PasskeyDatabase` is not attached to `Database`. When you need it, make it with `PasskeyDatabase(db.session)`.
 
-`Database` 还转发几个会话方法：`add`（同步，只是入队）、`commit`、`rollback`、`refresh`、`close`。`begin_write()` 在 SQLite 上执行 `BEGIN IMMEDIATE`，用于「先读后写且须保持不变量」的场景，必须在本会话的第一次访问之前调用。
+`Database` also forwards some session methods: `add` (synchronous, it only queues the object), `commit`, `rollback`, `refresh` and `close`. On SQLite, `begin_write()` runs `BEGIN IMMEDIATE`. Use it when you read and then write and an invariant must stay true. Call it before the first access in the session.
 
-### 会话约定
+### Session rules
 
-**每次操作一个会话。** 不要把会话或 `Database` 存到比一次请求或一轮循环活得更久的对象上。`AppContext` 不持有会话。
+**Use one session for each operation.** Do not keep a session or a `Database` on an object that lives longer than one request or one loop pass. `AppContext` holds no session.
 
-- 路由用依赖注入：
+- Routes use dependency injection:
 
   ```python
   from fastapi import Depends
@@ -64,52 +64,52 @@ async with Database() as db:
       return await db.bangumi.search_all()
   ```
 
-- 定时循环与服务在每次执行时自己开：`async with Database() as db:`。
-- 服务在构造函数里接收依赖：`RSSEngine(db)`、`TorrentManager(db)`。服务内部用 `self.db.<仓储>`；只需要一个仓储的调用方直接用 `db.<仓储>`。
-- 引擎设置了 `expire_on_commit=False`，提交后对象的属性仍可读，但对象不再与新会话关联。需要修改时，在新的会话里重新查询。
+- Scheduled loops and services open their own session for each run: `async with Database() as db:`.
+- Services get their dependencies in the constructor: `RSSEngine(db)`, `TorrentManager(db)`. A service uses `self.db.<repository>`. A caller that needs only one repository uses `db.<repository>` directly.
+- The session factory sets `expire_on_commit=False`. After a commit, you can still read the attributes of an object, but the object is not attached to a new session. To change it, query it again in the new session.
 
-## 仓储
+## Repositories
 
-仓储接收一个 `AsyncSession`，方法都是 `async def`，大多在方法内部提交。新增查询时：
+A repository takes an `AsyncSession`. All of its methods are `async def`, and most of them commit inside the method. When you add a query:
 
-- 放进对应表的仓储，不要在路由或服务里直接写 SQL。
-- 批量查询用 `in_` 一次取回，不要在循环里逐条查。
-- 软删除：`bangumi` 和 `movie` 有 `deleted` 字段。「停用」规则（`disable_rule`）只把 `deleted` 置为 `True`；`delete_one` 才真正删除行。查询活动规则时要过滤 `deleted`。
+- Put it in the repository of its table. Do not write SQL in a route or a service.
+- For many rows, get them in one query with `in_`. Do not query row by row in a loop.
+- Soft delete: `bangumi` and `movie` have a `deleted` field. To "disable" a rule, `disable_rule` sets `deleted` to `True`. Only `delete_one` removes the row. When you query active rules, filter on `deleted`.
 
-### 多下载器
+### More than one downloader
 
-4.0 支持多个下载器实例（配置 `plugins.instances`）。`bangumi`、`movie`、`rssitem` 和 `torrent` 都有 `downloader_id` 列：
+4.0 supports more than one downloader instance (the `plugins.instances` config). `bangumi`, `movie`, `rssitem` and `torrent` all have a `downloader_id` column:
 
-- 规则与订阅上为空表示「使用默认实例」（`plugins.slots.downloader`）。
-- 种子记录上是种子实际所在的实例。从 3.3 升级的存量种子为 `default`。
+- On rules and feeds, an empty value means "use the default instance" (`plugins.slots.downloader`).
+- On a torrent record, it is the instance that has the torrent. Torrents that came from 3.3 have `default`.
 
-## Schema 迁移
+## Schema migrations
 
-迁移在 `migrations.py` 的 `MIGRATIONS` 元组中，以表驱动的方式执行。数据库里的 `schema_version` 表记录已应用的版本。
+The migrations are in the `MIGRATIONS` tuple in `migrations.py`. The runner works from this table. The `schema_version` table in the database records the applied version.
 
 ```python
 Migration(
     26,
     "add downloader_id to bangumi, movie, rssitem and torrent",
-    (...SQL 语句...),
-    already_applied=...,          # 守卫：该迁移是否已生效
-    guarded_statements=(...),     # 可选：逐条语句的守卫
+    (...SQL statements...),
+    already_applied=...,          # guard: is this migration already in effect?
+    guarded_statements=(...),     # optional: one guard for each statement
 )
 ```
 
-启动时 AB 先执行 `SQLModel.metadata.create_all`，再执行 `run_migrations()`：
+At startup, AB first runs `SQLModel.metadata.create_all`, then `run_migrations()`:
 
-1. 读取 `schema_version`，跳过版本号不大于它的迁移。
-2. 对每个待应用的迁移，重新检查数据库结构，再调用守卫：已生效（例如新库已由 `create_all` 按模型建表）时只记录版本号。
-3. 否则在一个 SAVEPOINT 中执行它的语句。任何一条失败，该迁移回滚，异常向上抛出，整个迁移事务回滚，AB 启动失败。AB 不会在只迁移了一半的 schema 上继续运行。
-4. 有迁移被执行时，最后按模型的默认值填充存量行中的 `NULL`（`fill_null_with_defaults_conn`）：跳过主键、`default_factory` 字段和默认值为 `None` 的可选字段。
+1. It reads `schema_version` and skips each migration whose version is not larger.
+2. For each pending migration, it inspects the database again and calls the guard. If the migration is already in effect (for example, `create_all` made a new database from the models), it only records the version.
+3. Otherwise, it runs the statements in one SAVEPOINT. If a statement fails, the migration rolls back and the error goes up. The whole migration transaction rolls back and AB does not start. AB never runs on a schema that is only half migrated.
+4. If a migration ran, at the end it fills `NULL` values in existing rows with the model defaults (`fill_null_with_defaults_conn`). It skips primary keys, `default_factory` fields and optional fields whose default is `None`.
 
-### 添加迁移
+### Add a migration
 
-1. 先修改 `module/models/` 中的模型。新库由 `create_all` 直接得到新结构。
-2. 在 `MIGRATIONS` 末尾追加一个 `Migration`，版本号为上一个加 1。`CURRENT_SCHEMA_VERSION` 由列表推出，不要手动修改。
-3. 提供 `already_applied` 守卫：`column_exists(表, 列)`、`table_exists(表)`、`index_exists(表, 索引)`，多个条件用 `all_checks(...)` 组合。一个迁移改多张表、每张表可能处于不同状态时，用 `guarded_statements` 给每条语句单独的守卫。
-4. 在 `backend/src/test/` 中为迁移加测试：从旧 schema 开始，执行迁移，检查结果。
+1. Change the model in `module/models/` first. A new database gets the new structure from `create_all`.
+2. Append a `Migration` to the end of `MIGRATIONS`. Its version is the previous version plus 1. `CURRENT_SCHEMA_VERSION` comes from the list. Do not edit it manually.
+3. Give an `already_applied` guard: `column_exists(table, column)`, `table_exists(table)` or `index_exists(table, index)`. To combine conditions, use `all_checks(...)`. If one migration changes many tables and each table can be in a different state, use `guarded_statements` to give each statement its own guard.
+4. Add a test for the migration in `backend/src/test/`: start from the old schema, run the migration and check the result.
 
 ```python
 Migration(
@@ -120,14 +120,14 @@ Migration(
 )
 ```
 
-## 测试
+## Tests
 
-`backend/src/test/conftest.py` 提供内存数据库：
+`backend/src/test/conftest.py` provides an in-memory database:
 
-- `db_engine`：`sqlite+aiosqlite://` 加 `StaticPool`，每个测试新建并按模型建表。
-- `db_session`：绑定 `db_engine` 的 `AsyncSession`。
+- `db_engine`: `sqlite+aiosqlite://` with `StaticPool`. Each test gets a new one, with tables made from the models.
+- `db_session`: an `AsyncSession` bound to `db_engine`.
 
-直接测试仓储时，用 `Database(engine=db_engine)`，或用 `db_session` 构造单个仓储：
+To test a repository directly, use `Database(engine=db_engine)`, or make one repository from `db_session`:
 
 ```python
 from module.database import Database
@@ -143,4 +143,4 @@ async def test_search(db_session):
     assert await repo.search_all() == []
 ```
 
-后端的 pytest 已开启 `asyncio_mode = "auto"`，异步测试函数不需要额外的装饰器。运行：`cd backend && uv run pytest src/test/test_xxx.py -v`。
+The backend pytest config sets `asyncio_mode = "auto"`, so async test functions need no extra decorator. To run: `cd backend && uv run pytest src/test/test_xxx.py -v`.

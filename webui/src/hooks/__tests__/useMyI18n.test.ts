@@ -10,7 +10,7 @@ const gate = vi.hoisted(() => {
   const promise = new Promise<void>((r) => (release = r));
   return { promise, release };
 });
-// setup.ts 把 createI18n 置空，这里换成带 locale ref 的最小实现
+// setup.ts stubs out createI18n; replace it with a minimal implementation that has a locale ref
 vi.mock('vue-i18n', () => ({
   createI18n: () => ({
     global: { locale: ref('en'), setLocaleMessage: vi.fn(), t: vi.fn() },
@@ -34,5 +34,29 @@ describe('useMyI18n', () => {
     gate.release();
     await new Promise((r) => setTimeout(r, 50));
     expect(locale.value).toBe('en');
+  });
+});
+
+describe('Arabic messages', () => {
+  it('should have the same keys and placeholders as English', async () => {
+    const { default: en } = await import('@/i18n/en.json');
+    const { default: ar } = await import('@/i18n/ar.json');
+    // "key {a} {b}" for every message, whatever the order of the placeholders
+    const shape = (node: object, prefix = ''): string[] =>
+      Object.entries(node).flatMap(([key, value]) =>
+        typeof value === 'string'
+          ? [`${prefix}${key} ${value.match(/\{\w+\}|%s/g)?.sort() ?? ''}`]
+          : shape(value, `${prefix}${key}.`)
+      );
+    expect(shape(ar)).toEqual(shape(en));
+  });
+
+  it('should switch the page to right-to-left', async () => {
+    const { useMyI18n } = await import('@/hooks/useMyI18n');
+    const { lang } = useMyI18n();
+    lang.value = 'ar';
+    await vi.waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
+    lang.value = 'en';
+    await vi.waitFor(() => expect(document.documentElement.dir).toBe('ltr'));
   });
 });

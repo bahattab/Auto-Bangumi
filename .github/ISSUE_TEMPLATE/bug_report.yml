@@ -1,58 +1,58 @@
-name: 问题反馈
+name: Bug report
 description: File a bug report
-title: "[错误报告]请在此处简单描述你的问题"
+title: "[Bug] Briefly describe your problem here"
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        描述问题前，请先更新到最新版本。
-        请确认以下信息，如果你没有完成以下检查，那么你的 issue 将会被直接关闭。
-        解析器问题请转到[专用模板](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=parser_bug.yml&title=%5B解析器错误%5D)，
-        重命名问题请到[专用模板](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=rename_bug.yml&title=%5B重命名错误%5D)
+        Before describing the problem, please update to the latest version.
+        Please confirm the items below. If you have not completed these checks, your issue will be closed.
+        For parser problems use the [dedicated template](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=parser_bug.yml&title=%5BParser+Bug%5D),
+        and for rename problems the [dedicated template](https://github.com/EstrellaXD/Auto_Bangumi/issues/new?assignees=&labels=bug&template=rename_bug.yml&title=%5BRename+Bug%5D)
   - type: checkboxes
     id: ensure
     attributes:
-      label: 确认
-      description: 在提交 issue 之前，请确认你已经阅读并确认以下内容
+      label: Checklist
+      description: Before submitting an issue, please confirm that you have read and agree with the following
       options:
-        - label: 我的版本是最新版本，我的版本号与 [version](https://github.com/EstrellaXD/Auto_Bangumi/releases/latest) 相同。
+        - label: I am on the latest version; my version number matches [version](https://github.com/EstrellaXD/Auto_Bangumi/releases/latest).
           required: true
-        - label: 我已经查阅了[已知问题](https://autobangumi.org/faq/)，并确认我的问题不在其中。
+        - label: I have checked the [known issues](https://autobangumi.org/faq/) and my problem is not among them.
           required: true
-        - label: 我已经 [issue](https://github.com/EstrellaXD/Auto_Bangumi/issues) 中搜索过，确认我的问题没有被提出过。
+        - label: I have searched the [issues](https://github.com/EstrellaXD/Auto_Bangumi/issues) and my problem has not been reported.
           required: true
-        - label: 我已经修改标题，将标题中的 **描述** 替换为我遇到的问题。
+        - label: I have changed the title, replacing the **description** placeholder with my problem.
           required: true
   - type: input
     id: version
     attributes:
-      label: 当前程序版本
-      description: 遇到问题时程序所在的版本号
+      label: Current program version
+      description: The version running when the problem occurred
     validations:
       required: true
   - type: dropdown
     id: type
     attributes:
-      label: 问题类型
-      description: 你在以下哪个部分碰到了问题
+      label: Problem type
+      description: Which part did you run into the problem with
       options:
         - WebUI
-        - 程序运行问题
-        - 其他问题
+        - Program runtime problem
+        - Other
     validations:
       required: true
   - type: textarea
     id: what-happened
     attributes:
-      label: 问题描述
-      description: 请详细描述你碰到的问题
-      placeholder: "问题描述"
+      label: Problem description
+      description: Please describe the problem in detail
+      placeholder: "Problem description"
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: 发生问题时系统日志
-      description: 问题出现时，程序运行日志请复制到这里。
+      label: System log when the problem occurred
+      description: Copy the program log from when the problem appeared here.
       render: bash

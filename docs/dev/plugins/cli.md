@@ -1,13 +1,13 @@
-# 命令行 ab-plugin
+# The ab-plugin Command
 
-`ab-plugin` 随 `autobangumi-sdk` 轮子安装，只依赖 `ab_sdk`，不需要安装 AutoBangumi。
+`ab-plugin` is installed with the `autobangumi-sdk` wheel. It depends only on `ab_sdk`. You do not need to install AutoBangumi.
 
 ```bash
 uv tool install ./autobangumi_sdk-0.6.0-py3-none-any.whl
-# 或在项目里：uv add ./autobangumi_sdk-0.6.0-py3-none-any.whl
+# or in a project: uv add ./autobangumi_sdk-0.6.0-py3-none-any.whl
 ```
 
-轮子在 4.0 beta / 正式版的 GitHub Release 附件中，不发布到 PyPI，见 [获取 SDK](/dev/plugins/sdk)。契约测试需要 pytest：`new` 生成的 `pyproject.toml` 已在 `dev` 依赖组里带上 pytest；自己建的项目用 `uv add --dev pytest`（或安装 `autobangumi-sdk[test]`）。
+The wheel is an attachment of the 4.0 beta and stable GitHub releases. It is not on PyPI. Refer to [Get the SDK](/dev/plugins/sdk). The contract tests need pytest. The `pyproject.toml` that `new` creates already has pytest in its `dev` dependency group. For a project that you make yourself, use `uv add --dev pytest` (or install `autobangumi-sdk[test]`).
 
 ## new
 
@@ -15,20 +15,20 @@ uv tool install ./autobangumi_sdk-0.6.0-py3-none-any.whl
 ab-plugin new <id> [--kind rename|notifier|search] [--dir .]
 ```
 
-生成 `<id>/` 目录：
+Creates the directory `<id>/`:
 
 ```
 <id>/
 ├── plugin.toml
-├── <id 的下划线形式>/__init__.py   # 插件代码
-├── tests/test_contract.py         # 继承 ab_sdk.testing 的契约套件
-├── pyproject.toml                 # 仅用于开发，不会被打包
+├── <id with underscores>/__init__.py   # plugin code
+├── tests/test_contract.py              # inherits a suite from ab_sdk.testing
+├── pyproject.toml                      # for development only; not packed
 └── README.md
 ```
 
-`id` 只能由小写字母、数字和连字符组成。目录已存在时拒绝执行。没有下载器骨架：下载器要连接真实后端，一个能直接通过契约的骨架没有意义。
+The `id` can contain only lowercase letters, digits and hyphens. The command refuses if the directory exists. There is no downloader skeleton. A downloader needs a real backend, so a skeleton that passes the contract has no value.
 
-生成的 `pyproject.toml` 依赖 `autobangumi-sdk`。这个包不在 PyPI 上，运行 `uv run pytest` 前先在插件目录里执行一次 `uv add <轮子路径>`，uv 会把依赖指向本地轮子。
+The `pyproject.toml` that `new` creates needs `autobangumi-sdk`. This package is not on PyPI. Before you run `uv run pytest`, run `uv add <path to the wheel>` one time in the plugin directory. Then uv uses the local wheel for this dependency.
 
 ## validate
 
@@ -36,7 +36,7 @@ ab-plugin new <id> [--kind rename|notifier|search] [--dir .]
 ab-plugin validate [path]
 ```
 
-校验清单字段、`sdk` 版本范围是否包含当前 SDK、入口模块是否存在、前端入口文件是否存在，并拒绝含原生扩展（`.so` / `.pyd` / `.dylib` / `.dll`）的目录。有问题时退出码为 1。
+Checks the manifest fields, that the `sdk` range includes the current SDK, that the entry module exists and that the frontend entry files exist. It refuses a directory that has native extensions (`.so` / `.pyd` / `.dylib` / `.dll`). The exit code is 1 if there are problems.
 
 ## pack
 
@@ -44,7 +44,7 @@ ab-plugin validate [path]
 ab-plugin pack [path] [-o dist]
 ```
 
-先校验，再打成 `dist/<id>-<版本>.zip`。zip 内容在 zip 根（与签名目录的包布局一致）。排除 `tests/`、`pyproject.toml`、`uv.lock`、`dist/`、`.venv`、`.git`、`node_modules`、各类缓存和 `.pyc`。文件顺序与时间戳固定：同样的内容得到同样的 sha256。
+Validates, then creates `dist/<id>-<version>.zip`. The content is at the root of the zip, the same layout as a signed-catalog package. `tests/`, `pyproject.toml`, `uv.lock`, `dist/`, `.venv`, `.git`, `node_modules`, caches and `.pyc` files are excluded. File order and timestamps are fixed, so the same content gives the same sha256.
 
 ## dev
 
@@ -52,22 +52,22 @@ ab-plugin pack [path] [-o dist]
 ab-plugin dev [path] [--config-dir config]
 ```
 
-- 先校验，再把插件目录软链到 `<config-dir>/plugins/local/<id>`。
-- `--config-dir` 默认是当前目录下的 `config`。在插件目录里运行时，请指向 AB 的配置目录（源码运行时为 `backend/src/config`）。
-- 软链接指向插件目录的绝对路径，AB 必须能用同一路径访问它（例如源码运行的 AB）。AB 在 Docker 中运行时，请把插件目录复制或挂载到容器的 `config/plugins/local/<id>/`，再在 设置 → 插件 中开启「允许未签名插件」并启用它。
-- 在宿主配置文件（先找 `config_dev.json`，再找 `config.json`）里写入 `plugins.dev_mode`、`plugins.allow_unsigned` 和 `plugins.enabled.<id>`。
-- 配置文件不存在时拒绝执行：请先启动一次 AutoBangumi。
-- 运行中的 AB 不会重读配置文件，需要重启一次。之后，`dev_mode` 每秒检查一次本地插件目录，文件变化后自动重载该插件。上次加载失败的插件也被监听，修好源码后自动恢复。
-- `dev_mode` 只监听本地目录，不监听 pip 包，也不会发现新出现的插件目录（等下一次配置变更或重启）。
+- Validates, then links the plugin directory to `<config-dir>/plugins/local/<id>` with a symlink.
+- The default `--config-dir` is `config` in the current directory. When you run the command in the plugin directory, set it to the config directory of AB (`backend/src/config` when you run AB from source).
+- The symlink points to the absolute path of the plugin directory. AB must be able to open that same path, for example when you run AB from source. When AB runs in Docker, copy or mount the plugin directory to `config/plugins/local/<id>/` in the container. Then turn on "Allow unsigned plugins" in Settings → Plugins and enable the plugin.
+- Writes `plugins.dev_mode`, `plugins.allow_unsigned` and `plugins.enabled.<id>` in the host config file (`config_dev.json` first, then `config.json`).
+- Refuses if no config file exists. Start AutoBangumi one time first.
+- A running AB does not re-read the config file. Restart it one time. After that, `dev_mode` checks the local plugin directories each second. When a file changes, AB reloads that plugin. AB also watches a plugin that failed to load, so it recovers after you fix the source.
+- `dev_mode` watches local directories only. It does not watch pip packages. It does not find new plugin directories until the next config change or restart.
 
-## 开发循环
+## Development loop
 
 ```bash
 ab-plugin new my-notify --kind notifier
 cd my-notify
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # 只需一次
-uv run pytest            # 契约测试
-ab-plugin dev . --config-dir /path/to/autobangumi/config   # 链接并开启热重载，重启 AB 一次
-# 改代码 → AB 自动重载 → 在 WebUI 里验证
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # one time only
+uv run pytest            # contract tests
+ab-plugin dev . --config-dir /path/to/autobangumi/config   # link and enable hot reload; restart AB one time
+# change code -> AB reloads -> check in the WebUI
 ab-plugin pack .
 ```

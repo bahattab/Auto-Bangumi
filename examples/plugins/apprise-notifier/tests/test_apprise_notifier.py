@@ -59,12 +59,13 @@ def test_missing_urls_and_config_key_fails_without_request():
     seen: list[httpx2.Request] = []
     ch = channel(200, {}, seen)
     assert asyncio.run(ch.send(MESSAGE)) is False
-    assert asyncio.run(ch.test()) == (False, "需填写 Apprise URL 或配置键")
+    assert asyncio.run(ch.test()) == (False, "Enter an Apprise URL or a config key")
     assert seen == []
 
 
 def test_urls_is_secret_in_config_schema():
-    # URL 里带着令牌：宿主的读配置接口按 schema 中的 secret 标记掩码
+    # The URLs contain tokens: the host's config read API masks them according to
+    # the secret flag in the schema
     urls = Options.model_json_schema()["properties"]["urls"]
     assert urls["secret"] is True
     assert urls["type"] == "string"

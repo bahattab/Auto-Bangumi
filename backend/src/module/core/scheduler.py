@@ -1,7 +1,8 @@
-"""通用周期任务调度器。
+"""Generic periodic task scheduler.
 
-``PeriodicTask`` 把「运行一次 tick，然后等待一个间隔」的循环抽象出来，替代
-原先四个手写的 Thread 混入类。``Scheduler`` 负责批量启停这些任务。
+``PeriodicTask`` abstracts the "run one tick, then wait one interval" loop, replacing
+the four former hand-written Thread mixin classes. ``Scheduler`` starts and stops
+these tasks in bulk.
 """
 
 import asyncio
@@ -76,13 +77,15 @@ class PeriodicTask:
             pass
 
     def _next_interval(self) -> float:
-        """读取下一轮间隔。读取失败时退回 60 秒，避免循环因此永久停止。"""
+        """Read the next interval. Fall back to 60 seconds if reading fails, so the
+        loop does not stop forever because of it."""
         try:
             interval = self._interval()
         except Exception as e:
             logger.error("%s interval read failed, retrying in 60s: %s", self._name, e)
             return 60.0
-        # 间隔 <= 0（配置为 0）会让循环空转、日志暴涨（#1117），退回 1 秒
+        # An interval <= 0 (configured as 0) would busy-loop and flood the log
+        # (#1117); fall back to 1 second
         return interval if interval > 0 else 1
 
     async def _wait(self, timeout: float) -> bool:

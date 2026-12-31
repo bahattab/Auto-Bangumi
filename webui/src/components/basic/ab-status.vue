@@ -1,6 +1,7 @@
 <script lang="ts" setup>
-// Soft Ink 状态标记：方形色块 + 墨色文字。页面上唯一的语义色载体，
-// 回答“是否在正常工作”。四种状态取代旧的 running 布尔值。
+// Soft Ink status marker: square color block + ink text. The only carrier of semantic
+// color on the page,
+// answering “is it working properly”. Four states replace the old running boolean.
 const {
   label = '',
   detail = '',
@@ -8,9 +9,10 @@ const {
   state,
 } = defineProps<{
   state: 'running' | 'stopped' | 'paused' | 'degraded';
-  /** 状态文字（省略则只渲染色块，需自带 aria 上下文） */
+  /** Status text (if omitted only the block is rendered, which then needs its own
+      aria context) */
   label?: string;
-  /** 次要说明，如 “next poll 3 min” */
+  /** Secondary note, e.g. “next poll 3 min” */
   detail?: string;
   size?: 'sm' | 'md';
 }>();
@@ -25,7 +27,7 @@ const ariaText = computed(() => label || state);
     role="status"
     :aria-label="detail ? `${ariaText} — ${detail}` : ariaText"
   >
-    <!-- 状态灯：外圈细线，内里是灯 -->
+    <!-- Status light: thin outer ring with the light inside -->
     <span class="ab-status-ring" aria-hidden="true">
       <span class="ab-status-mark" />
     </span>

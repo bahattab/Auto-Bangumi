@@ -58,6 +58,14 @@ vi.mock('vue-i18n', () => ({
   createI18n: vi.fn(),
 }));
 
+// Show external text as it is; useTranslator.test.ts uses the real one
+vi.mock('@/hooks/useTranslator', () => ({
+  useTranslator: () => ({
+    tr: (text?: string | null) => text ?? '',
+    trMarkdown: (source: string) => source,
+  }),
+}));
+
 // Setup Pinia before each test
 beforeEach(() => {
   const pinia = createPinia();

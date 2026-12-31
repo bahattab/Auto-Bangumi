@@ -1,10 +1,12 @@
-"""示例插件：事件 Webhook。
+"""Example plugin: event webhook.
 
-订阅全部事件（``@subscribe("*")``），只把配置里列出的 ``kind`` POST 到 ``url``。
-请求体为 ``{"kind": ..., "data": {...}}``；配置了 ``secret`` 时，请求头
-``X-AB-Signature`` 带请求体的 HMAC-SHA256（十六进制）。
+Subscribes to all events (``@subscribe("*")``) and POSTs only the ``kind`` values
+listed in the config to ``url``. The body is ``{"kind": ..., "data": {...}}``; when
+``secret`` is configured, the header ``X-AB-Signature`` carries the HMAC-SHA256 (hex)
+of the body.
 
-接收方不可达只记日志：webhook 是外部服务，它的故障不应让插件被熔断。
+An unreachable receiver is only logged: a webhook is an external service, and its
+failure should not trip the plugin's circuit breaker.
 """
 
 import hashlib
@@ -20,19 +22,22 @@ from ab_sdk import Event, Plugin, secret_field, subscribe
 
 
 class Options(BaseModel):
-    url: str = Field("", title="Webhook 地址", description="留空则什么也不发")
+    url: str = Field("", title="Webhook URL", description="Nothing is sent if empty")
     events: list[str] = Field(
         default_factory=lambda: ["torrent.organized"],
-        title="事件",
-        description="要发送的事件 kind，如 torrent.organized、rss_failure；* 表示全部",
+        title="Events",
+        description=(
+            "Event kinds to send, e.g. torrent.organized, rss_failure; * means all"
+        ),
     )
     secret: str = secret_field(
-        title="签名密钥", description="非空时在 X-AB-Signature 带请求体的 HMAC-SHA256"
+        title="Signing secret",
+        description="If set, X-AB-Signature carries the HMAC-SHA256 of the body",
     )
 
 
 def encode(event: Event) -> bytes:
-    """事件是冻结 dataclass；``default=str`` 兜住 Path 等非 JSON 类型。"""
+    """Events are frozen dataclasses; ``default=str`` covers non-JSON types (Path)."""
     body = {"kind": event.kind, "data": asdict(event)}  # type: ignore[call-overload]
     return json.dumps(body, ensure_ascii=False, default=str).encode()
 
@@ -40,7 +45,7 @@ def encode(event: Event) -> bytes:
 class WebhookOnEvent(Plugin[Options]):
     config_model = Options
 
-    # 测试可替换为带 MockTransport 的客户端
+    # Tests can replace this with a client that uses MockTransport
     client_factory: Callable[[], httpx2.AsyncClient] = staticmethod(
         lambda: httpx2.AsyncClient(timeout=10)
     )
@@ -62,7 +67,7 @@ class WebhookOnEvent(Plugin[Options]):
             async with self.client_factory() as client:
                 resp = await client.post(self.config.url, content=body, headers=headers)
         except httpx2.HTTPError as e:
-            self.ctx.log.warning("Webhook 请求失败：%s", e)
+            self.ctx.log.warning("Webhook request failed: %s", e)
             return
         if not resp.is_success:
-            self.ctx.log.warning("Webhook 返回 HTTP %s", resp.status_code)
+            self.ctx.log.warning("Webhook returned HTTP %s", resp.status_code)

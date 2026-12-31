@@ -30,6 +30,7 @@ declare global {
   const apiSearch: typeof import('../../src/api/search').apiSearch
   const apiSetup: typeof import('../../src/api/setup').apiSetup
   const apiTokens: typeof import('../../src/api/access').apiTokens
+  const apiTranslate: typeof import('../../src/api/translate').apiTranslate
   const apiUpdate: typeof import('../../src/api/update').apiUpdate
   const apiUsers: typeof import('../../src/api/access').apiUsers
   const axios: typeof import('../../src/utils/axios').axios
@@ -80,6 +81,7 @@ declare global {
   const mapStores: typeof import('pinia').mapStores
   const mapWritableState: typeof import('pinia').mapWritableState
   const markRaw: typeof import('vue').markRaw
+  const needsTranslation: typeof import('../../src/hooks/useTranslator').needsTranslation
   const nextTick: typeof import('vue').nextTick
   const onActivated: typeof import('vue').onActivated
   const onBeforeMount: typeof import('vue').onBeforeMount
@@ -181,6 +183,7 @@ declare global {
   const useSlots: typeof import('vue').useSlots
   const useTemplateRef: typeof import('vue').useTemplateRef
   const useTorrentList: typeof import('../../src/hooks/useTorrentList').useTorrentList
+  const useTranslator: typeof import('../../src/hooks/useTranslator').useTranslator
   const useUiSlots: typeof import('../../src/hooks/usePluginUi').useUiSlots
   const watch: typeof import('vue').watch
   const watchEffect: typeof import('vue').watchEffect
@@ -214,6 +217,9 @@ declare global {
   // @ts-ignore
   export type { StatusPayload, NotificationStreamPayload, BusEvent } from '../../src/hooks/useEventStream'
   import('../../src/hooks/useEventStream')
+  // @ts-ignore
+  export type { Languages } from '../../src/hooks/useMyI18n'
+  import('../../src/hooks/useMyI18n')
   // @ts-ignore
   export type { AxiosRequestConfig } from '../../src/utils/axios'
   import('../../src/utils/axios')

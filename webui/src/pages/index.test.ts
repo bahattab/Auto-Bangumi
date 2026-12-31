@@ -55,7 +55,7 @@ describe('index page title', () => {
     expect(w.find('h1').text()).toBe('Demo page');
   });
 
-  // 插件已停用/不存在或清单加载失败时没有匹配的页面，标题回退为插件 id
+  // Plugin disabled/missing or manifest failed to load: no matching page, the title falls back to the plugin id
   it.each([
     [true, false],
     [false, true],

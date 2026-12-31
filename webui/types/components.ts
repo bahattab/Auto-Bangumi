@@ -11,9 +11,9 @@ export interface AbSettingProps {
   css?: string;
   prop?: any;
   bottomLine?: boolean;
-  /** 字段说明文字（显示在标签下方） */
+  /** Field help text (shown under the label) */
   description?: string;
-  /** 校验错误文案（显示为错误态） */
+  /** Validation error text (shows the error state) */
   error?: string;
   required?: boolean;
 }

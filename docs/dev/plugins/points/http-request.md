@@ -1,6 +1,6 @@
-# 请求头（http.request）
+# HTTP Request (http.request)
 
-transform 钩子。AB 发出的 GET 请求（RSS、种子文件、站点页面）都会经过它。适合给私有站点加 Cookie 或换 User-Agent。只能修改请求头：`url` 与 `method` 的改动会被忽略。
+A transform hook. Every GET request that AB sends (RSS, torrent files, site pages) passes through it. Use it to add a Cookie or to change the User-Agent for a private site. You can change only the headers. AB ignores changes to `url` and `method`.
 
 ```python
 from dataclasses import replace
@@ -11,7 +11,7 @@ from ab_sdk import Plugin, hook, points, secret_field
 
 
 class Options(BaseModel):
-    cookie: str = secret_field(description="站点 Cookie")
+    cookie: str = secret_field(description="Site Cookie")
 
 
 class PrivateSite(Plugin[Options]):
@@ -24,8 +24,8 @@ class PrivateSite(Plugin[Options]):
         return replace(request, headers={**request.headers, "Cookie": self.config.cookie})
 ```
 
-- 参数 `HttpRequest` 有 `method`、`url`、`headers`。返回修改后的副本，或 `None` 表示不修改。
-- 这个钩子在每个请求上都会调用。保持轻量，不要在里面发起网络请求。
-- 用 `secret_field` 保存 Cookie，WebUI 只显示掩码。
+- The parameter `HttpRequest` has `method`, `url` and `headers`. Return a changed copy, or `None` for no change.
+- AB calls this hook for each request. Keep it light. Do not make network requests in it.
+- Store the Cookie with `secret_field`. The WebUI shows only a mask.
 
-示例：`examples/plugins/custom-rss-site`。
+Example: `examples/plugins/custom-rss-site`.

@@ -1,5 +1,7 @@
-"""多下载器实例（P2.5）：按实例缓存客户端、按规则 / 订阅路由新种子、
-重命名逐实例运行、不可用实例跳过并通知一次。两个实例都用 mock 下载器。"""
+"""Multiple downloader instances (P2.5): clients cached per instance, new torrents
+routed by rule / subscription, rename runs per instance, unavailable instances are
+skipped and notified once. Both instances use the mock downloader.
+"""
 
 from unittest.mock import AsyncMock, patch
 
@@ -34,7 +36,7 @@ def _instance(instance_id: str, path: str) -> PluginInstance:
 
 @pytest.fixture
 def two_instances(monkeypatch):
-    """实例 a（默认）与 b，各自的下载目录不同。"""
+    """Instances a (default) and b, with different download directories."""
     plugins = Plugins(
         instances=[_instance("a", "/a/Bangumi"), _instance("b", "/b/Bangumi")],
         slots=Slots(downloader="a"),
@@ -64,7 +66,9 @@ def _completed(name: str, torrent_hash: str, save_path: str) -> dict:
 
 
 def test_download_client_qb_and_aria2_side_by_side(monkeypatch):
-    """qB 与 aria2 实例并存：各自的后端、地址与版本替换事务命名空间。"""
+    """qB and aria2 instances coexist: each has its own backend, address and
+    version-replacement transaction namespace.
+    """
     from module.downloader.client.aria2_downloader import Aria2Downloader
     from module.downloader.client.qb_downloader import QbDownloader
 
@@ -113,7 +117,7 @@ class TestClientCache:
         with pytest.raises(ConnectionError):
             async with DownloadClient("b"):
                 pass
-        assert b.auth.await_count == 1  # 闩锁命中，不再登录
+        assert b.auth.await_count == 1  # latch hit, no more logins
         async with DownloadClient("a") as client:
             assert client.authed
 
@@ -169,7 +173,8 @@ class TestRssRouting:
         other = "a" if expected == "b" else "b"
         assert len(_mock(expected)._torrents) == 1
         assert _mock(other)._torrents == {}
-        # 新规则的保存目录取目标实例的下载目录
+        # a new rule's save directory comes from the target instance's download
+        # directory
         (added,) = _mock(expected)._torrents.values()
         assert added["save_path"].startswith(f"/{expected}/Bangumi/")
 
@@ -186,8 +191,10 @@ class TestRssRouting:
         bangumi_instance,
         rss_instance,
     ):
-        """默认实例切换、规则的实例被删除、订阅指向另一实例：已存的保存目录
-        属于实例 a，新种子进实例 b 时必须换成 b 的下载目录。"""
+        """Default instance switched, the rule's instance deleted, or the subscription
+        points to another instance: the stored save directory belongs to instance a, so
+        a new torrent entering instance b must switch to b's download directory.
+        """
         monkeypatch.setattr(two_instances.slots, "downloader", default)
         engine = RSSEngine(Database(engine=db_engine))
         await engine.db.rss.add(make_rss_item(enabled=True, downloader_id=rss_instance))
@@ -234,7 +241,7 @@ class TestRssRouting:
                 events = await engine.refresh_rss(pool)
 
         assert events == []
-        assert await engine.db.torrent.search_all() == []  # 下一轮重试
+        assert await engine.db.torrent.search_all() == []  # retried next round
 
 
 class TestRenameAll:
@@ -293,7 +300,8 @@ class TestRenameAll:
     ):
         counts = []
         for reachable in (False, True, False):
-            # 登录失败后缓存的客户端被丢弃，每轮给新取到的客户端打桩
+            # the cached client is dropped after a failed login, so stub the freshly
+            # fetched client each round
             _mock("b").auth = AsyncMock(return_value=reachable)
             counts.append(len((await rename_all())[1]))
         assert counts == [1, 0, 1]
@@ -301,7 +309,9 @@ class TestRenameAll:
     async def test_rename_replacement_of_other_instance_not_recovered(
         self, two_instances
     ):
-        """实例 a 的版本替换事务不能被实例 b 的重命名当成「新种子已消失」去恢复。"""
+        """Instance a's version-replacement transaction must not be recovered by
+        instance b's rename as "the new torrent disappeared".
+        """
         from module.models.rename_operation import RenameOperation
 
         async with DownloadClient("a") as client_a:
@@ -331,7 +341,9 @@ class TestRenameAll:
 async def test_rename_single_instance_replacement_after_host_change_recovered(
     monkeypatch,
 ):
-    """只有一个实例时，改了主机地址（同一个 qB）后仍要恢复进行中的版本替换。"""
+    """With only one instance, an in-progress version replacement must still recover
+    after the host address changes (same qB).
+    """
     from module.models.rename_operation import RenameOperation
 
     monkeypatch.setattr(
@@ -367,7 +379,9 @@ async def test_list_torrents_one_instance_down_lists_the_other(two_instances):
 
 
 async def test_list_torrents_drops_unlisted_fields(two_instances):
-    """magnet_uri 等前端用不到的大字段不随列表（SSE / API）下发。"""
+    """Large fields the frontend does not use, such as magnet_uri, are not sent with the
+    list (SSE / API).
+    """
     torrent = _completed("A", "ha", "/a/Bangumi/A/Season 1")
     torrent["magnet_uri"] = "magnet:?xt=urn:btih:ha" + "&tr=udp://t" * 1000
     _mock("a")._torrents["ha"] = torrent
@@ -387,7 +401,9 @@ async def test_list_torrents_drops_unlisted_fields(two_instances):
 
 
 class TestRuleOnAnotherInstance:
-    """规则换到另一个实例后，旧种子留在原实例；删除规则时两边的种子都删。"""
+    """After a rule moves to another instance, old torrents stay on the original one;
+    deleting the rule deletes torrents on both.
+    """
 
     async def _rule_with_torrent_on_a(self) -> int:
         _mock("a")._torrents["old"] = _completed(
@@ -405,7 +421,9 @@ class TestRuleOnAnotherInstance:
     async def test_update_rule_without_downloader_field_keeps_rule_instance(
         self, two_instances
     ):
-        """只改其它字段的部分更新（未带 downloader_id）不能把规则改回默认实例。"""
+        """A partial update of other fields (without downloader_id) must not move the
+        rule back to the default instance.
+        """
         from module.manager import TorrentManager
         from module.models import BangumiUpdate
 
@@ -463,7 +481,9 @@ class TestRuleOnAnotherInstance:
     async def test_update_rule_moves_torrents_on_instance_of_torrent_rows(
         self, two_instances
     ):
-        """规则未指定实例，种子经订阅进了实例 b：改季度要移动 b 上的种子。"""
+        """The rule names no instance but the torrent entered instance b via a
+        subscription: a season change must move the torrent on b.
+        """
         from module.manager import TorrentManager
         from module.models import BangumiUpdate
 
@@ -489,7 +509,9 @@ class TestRuleOnAnotherInstance:
     async def test_update_rule_unavailable_instance_changes_nothing_for_retry(
         self, two_instances
     ):
-        """实例 b 不可用：a 上的种子不移动、规则不改，b 恢复后重试两边一起移动。"""
+        """Instance b unavailable: torrents on a are not moved and the rule is
+        unchanged; once b recovers, a retry moves both.
+        """
         from module.manager import TorrentManager
         from module.models import BangumiUpdate
 
@@ -511,7 +533,8 @@ class TestRuleOnAnotherInstance:
             kept = await db.bangumi.search_id(bangumi_id)
             assert kept is not None and kept.save_path == old.save_path
 
-            # 登录失败会丢弃缓存的客户端，恢复后是新的客户端实例
+            # a failed login drops the cached client; after recovery it is a new client
+            # instance
             _mock("b")._torrents["hb"] = hb
             update = BangumiUpdate(**old.model_dump(exclude={"id"}))
             update.season = 2
@@ -527,7 +550,9 @@ class TestRuleOnAnotherInstance:
     async def test_delete_rule_unavailable_instance_keeps_rule_for_retry(
         self, two_instances
     ):
-        """实例 a 不可用：b 上的种子照常删除，规则与种子行保留，a 恢复后重试删净。"""
+        """Instance a unavailable: torrents on b are deleted as usual, the rule and
+        torrent rows are kept, and a retry after a recovers finishes the deletion.
+        """
         from module.manager import TorrentManager
 
         bangumi_id = await self._rule_with_torrent_on_a()

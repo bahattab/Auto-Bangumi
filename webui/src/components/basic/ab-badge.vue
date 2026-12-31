@@ -1,12 +1,13 @@
 <script lang="ts" setup>
-// 计数/圆点徽标（通知中心等）：溢出显示 max+，count 为 0 时隐藏。
+// Count/dot badge (notification center etc.): shows max+ on overflow, hidden when count
+// is 0.
 const {
   count = 0,
   dot = false,
   max = 99,
 } = defineProps<{
   count?: number;
-  /** 只显示小圆点（不显示数字） */
+  /** Show only a small dot (no number) */
   dot?: boolean;
   max?: number;
 }>();

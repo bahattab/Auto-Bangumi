@@ -52,7 +52,8 @@ def test_on_organized_mirrors_media_path_into_strm(tmp_path, url_prefix, content
 
 
 def test_on_organized_media_root_slash_maps_whole_path(tmp_path):
-    # 根目录 "/" 去掉尾部斜杠后是空串，曾把所有绝对路径都判为不在根目录下
+    # The root "/" is empty once the trailing slash is stripped; every absolute
+    # path used to be judged as outside the root
     run(tmp_path, "/mnt/", OrganizedFile("/dl/A/B.mkv", "media"), media_root="/")
     strm = tmp_path / "STRM" / "dl" / "A" / "B.strm"
     assert strm.read_text(encoding="utf-8") == "/mnt/dl/A/B.mkv"
@@ -70,7 +71,8 @@ def test_on_organized_prefix_change_rewrites_strm(tmp_path):
     [
         "/other/A S01E01.mkv",
         "/downloads/Bangumi/../../etc/x.mkv",
-        # 规范化后是媒体根目录本身，曾写出 STRM 目录之外的 STRM.strm
+        # Normalizes to the media root itself; used to write STRM.strm outside the
+        # STRM directory
         "/downloads/Bangumi/x/..",
         "/downloads/Bangumi/",
     ],
@@ -79,4 +81,4 @@ def test_on_organized_path_outside_media_root_is_skipped(tmp_path, caplog, path)
     with caplog.at_level(logging.WARNING):
         run(tmp_path, "http://nas/", OrganizedFile(path, "media"))
     assert list(tmp_path.iterdir()) == []
-    assert "不在媒体根目录" in caplog.text
+    assert "not under the media root" in caplog.text

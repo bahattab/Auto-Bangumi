@@ -15,6 +15,8 @@ def test_first_run_setup_requires_an_explicit_login(backend_factory):
     assert setup_status.json() == {
         "need_setup": True,
         "version": "DEV_VERSION",
+        "downloader_host": "",
+        "download_path": "",
     }
     assert backend.client.get("/api/v1/status").status_code == 401
 

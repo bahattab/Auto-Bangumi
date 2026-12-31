@@ -1,4 +1,4 @@
-"""ab_sdk 的公开契约：边界约束与测试辅助。"""
+"""The public contract of ab_sdk: boundary constraints and test helpers."""
 
 import ast
 from pathlib import Path
@@ -15,7 +15,9 @@ SDK_ROOT = Path(ab_sdk.__file__).parent
 
 
 def test_sdk_does_not_import_host_internals():
-    """ab_sdk 是对插件的稳定契约，不能依赖随时会重构的宿主模块。"""
+    """ab_sdk is a stable contract with plugins and must not depend on host modules that
+    may be refactored at any time.
+    """
     offenders = []
     for path in SDK_ROOT.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))

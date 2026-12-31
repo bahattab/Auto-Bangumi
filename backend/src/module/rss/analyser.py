@@ -20,7 +20,7 @@ class RSSAnalyser:
         torrent: Torrent,
         fetch_poster: bool = True,
     ):
-        # 元数据源由 rss.parser 选择（metadata_provider 扩展点）
+        # Metadata source is chosen by rss.parser (metadata_provider extension point)
         if fetch_poster:
             await enrich_movie(movie, rss, torrent)
         if movie.official_title:
@@ -118,16 +118,18 @@ class RSSAnalyser:
         engine: RSSEngine,
         bangumi_list: list[Bangumi],
     ) -> list[Bangumi]:
-        """用本轮已拉取的 ``torrents`` 为聚合订阅生成新规则。
+        """Generate new rules for an aggregate feed from this round's fetched
+        ``torrents``.
 
-        ``bangumi_list`` 是本轮已加载的番剧列表，避免每个订阅各查一次。
+        ``bangumi_list`` is the list loaded this round, avoiding one query per feed.
         """
         # One RSS workflow can cross several await boundaries and parse the
         # same resource during Movie match, Bangumi match, and persistence.
         # Keep those stages on the engine selected when the workflow started.
         with parser_engine_snapshot():
-            # 只跳过追加 rss_link 已是空操作的种子：其他订阅已知、或本订阅
-            # 改过 URL 的种子仍要匹配，才能把当前 URL 追加到 rss_link（#1053）
+            # Only skip torrents for which appending rss_link is already a no-op: those
+            # known to other feeds, or to this feed before its URL changed, must still
+            # be matched so the current URL gets appended to rss_link (#1053)
             torrents = await engine.db.torrent.check_new(torrents, rss=rss)
             if not torrents:
                 return []

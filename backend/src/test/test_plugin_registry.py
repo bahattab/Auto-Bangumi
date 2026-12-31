@@ -1,4 +1,6 @@
-"""插件市场索引工具 scripts/plugin_registry.py：条目解析、上架规则、测试门槛与增量构建。"""
+"""Plugin marketplace index tool scripts/plugin_registry.py: entry parsing, listing
+rules, test gate and incremental build.
+"""
 
 import base64
 import hashlib
@@ -47,14 +49,14 @@ class TestEntryParse:
     @pytest.mark.parametrize(
         ("plugin_id", "text", "reason"),
         [
-            (PLUGIN_ID, entry_text(commit="abc1234"), "40 位"),
+            (PLUGIN_ID, entry_text(commit="abc1234"), "40-character"),
             (PLUGIN_ID, entry_text(repo="https://github.com/a/b"), "owner/name"),
-            (PLUGIN_ID, entry_text(path="../other"), "相对路径"),
-            (PLUGIN_ID, entry_text(sha256="ABC"), "64 位"),
-            (PLUGIN_ID, entry_text(tag="v1"), "未知字段"),
-            (PLUGIN_ID, 'repo = "alice/ab-demo"\n', "缺少字段"),
-            ("Bad_Id", entry_text(), "不是合法的插件 id"),
-            ("local", entry_text(), "不是合法的插件 id"),
+            (PLUGIN_ID, entry_text(path="../other"), "relative path"),
+            (PLUGIN_ID, entry_text(sha256="ABC"), "64 lowercase"),
+            (PLUGIN_ID, entry_text(tag="v1"), "Unknown fields"),
+            (PLUGIN_ID, 'repo = "alice/ab-demo"\n', "Missing fields"),
+            ("Bad_Id", entry_text(), "not a valid plugin id"),
+            ("local", entry_text(), "not a valid plugin id"),
         ],
     )
     def test_invalid_entry_is_rejected(self, reg, plugin_id, text, reason):
@@ -71,14 +73,14 @@ class TestVerify:
     def test_file_name_must_match_manifest_id(self, reg, tmp_path):
         src = scaffold(tmp_path)
         entry = reg.Entry.parse("other-id", entry_text())
-        with pytest.raises(reg.Reject, match="不一致"):
+        with pytest.raises(reg.Reject, match="does not match"):
             reg.verify(entry, src, None, None)
 
     def test_builtin_id_is_rejected(self, reg, tmp_path):
         builtin = next(p.name for p in reg.BUILTIN_ROOT.iterdir() if p.is_dir())
         src = scaffold(tmp_path, builtin)
         entry = reg.Entry.parse(builtin, entry_text())
-        with pytest.raises(reg.Reject, match="内置插件"):
+        with pytest.raises(reg.Reject, match="built-in plugin"):
             reg.verify(entry, src, None, None)
 
     def test_repo_cannot_change_on_update(self, reg, tmp_path):
@@ -90,9 +92,9 @@ class TestVerify:
 
     @pytest.mark.parametrize("old_version", ["0.1.0", "0.2.0"])
     def test_update_must_raise_version(self, reg, tmp_path, old_version):
-        src = scaffold(tmp_path)  # 脚手架版本为 0.1.0
+        src = scaffold(tmp_path)  # the scaffold's version is 0.1.0
         entry = reg.Entry.parse(PLUGIN_ID, entry_text())
-        with pytest.raises(reg.Reject, match="version 必须高于"):
+        with pytest.raises(reg.Reject, match="version must be higher"):
             reg.verify(entry, src, entry, old_version)
 
 
@@ -104,13 +106,13 @@ class TestRunTests:
         src = scaffold(tmp_path)
         for test in (src / "tests").glob("test_*.py"):
             test.unlink()
-        with pytest.raises(reg.Reject, match="没有收集到测试"):
+        with pytest.raises(reg.Reject, match="No tests collected"):
             reg.run_tests(src)
 
     def test_failing_test_is_rejected(self, reg, tmp_path):
         src = scaffold(tmp_path)
         (src / "tests" / "test_fail.py").write_text("def test_x():\n    assert False\n")
-        with pytest.raises(reg.Reject, match="测试失败"):
+        with pytest.raises(reg.Reject, match="Tests failed"):
             reg.run_tests(src)
 
 
@@ -126,12 +128,12 @@ def test_symlink_in_packed_files_is_rejected(reg, tmp_path):
     src = scaffold(tmp_path)
     (src / "leak").symlink_to("/etc/hosts")
     entry = reg.Entry.parse(PLUGIN_ID, entry_text())
-    with pytest.raises(reg.Reject, match="符号链接"):
+    with pytest.raises(reg.Reject, match="ymlinks"):
         reg.verify(entry, src, None, None)
 
 
 def test_summary_escapes_author_output(reg):
-    result = reg.Result(PLUGIN_ID, False, [("拒绝", "x |\n| tests | ✓ fake |")])
+    result = reg.Result(PLUGIN_ID, False, [("Rejected", "x |\n| tests | ✓ fake |")])
     text = reg.summary([result], [], [])
     assert "| tests | ✓ fake |" not in text
     assert "&#124;" in text
@@ -156,15 +158,15 @@ def test_check_tells_author_the_reviewed_sha256(reg, tmp_path, monkeypatch, give
     expected = hashlib.sha256(next((tmp_path / "out").glob("*.zip")).read_bytes())
     assert not result.ok
     assert result.lines[-1] == (
-        "拒绝",
-        f'在条目中写入 sha256 = "{expected.hexdigest()}"（当前为 {given or "空"}）',
+        "Rejected",
+        f'Set sha256 = "{expected.hexdigest()}" in the entry (now {given or "empty"})',
     )
 
 
 def test_unexpected_error_is_reported_per_entry(reg, tmp_path, monkeypatch):
     monkeypatch.setattr(reg, "_git", lambda *a: (_ for _ in ()).throw(OSError("boom")))
     result = reg.check_entry(PLUGIN_ID, "base", "head", {}, tmp_path, tmp_path)
-    assert not result.ok and result.lines == [("错误", "OSError: boom")]
+    assert not result.ok and result.lines == [("Error", "OSError: boom")]
 
 
 DIGEST = "d" * 64
@@ -197,7 +199,9 @@ class TestPublish:
 
     @pytest.fixture
     def built(self, reg, registry, tmp_path, monkeypatch):
-        """脚手架插件经 build-one 打包；条目写入它审查过的 sha256。"""
+        """The scaffolded plugin is packaged with build-one; the entry records its
+        reviewed sha256.
+        """
         src = scaffold(tmp_path / "src")
         (src / "README.md").write_text("# demo\n")
         monkeypatch.setattr(reg, "fetch", lambda entry, workdir: src)
@@ -262,7 +266,7 @@ class TestPublish:
         self, reg, built, registry, tmp_path
     ):
         registry("e" * 64)
-        with pytest.raises(reg.Reject, match="不一致"):
+        with pytest.raises(reg.Reject, match="does not match"):
             reg.build_one(PLUGIN_ID, tmp_path / "again")
 
     @pytest.mark.parametrize("tamper", ["extra_zip", "wrong_source", "other_bytes"])
@@ -308,7 +312,7 @@ def test_symlinked_registry_entry_is_rejected(reg, tmp_path, monkeypatch):
     root.mkdir()
     (root / f"{PLUGIN_ID}.toml").symlink_to(tmp_path / "elsewhere.toml")
     monkeypatch.setattr(reg, "REGISTRY", root)
-    with pytest.raises(reg.Reject, match="符号链接"):
+    with pytest.raises(reg.Reject, match="ymlinks"):
         reg.registry_entries()
 
 
@@ -339,5 +343,5 @@ class TestLoadCatalog:
             catalog.write_text(json.dumps({"schema": 2, "plugins": []}))
         else:
             sig.unlink()
-        with pytest.raises(SystemExit, match="签名"):
+        with pytest.raises(SystemExit, match="Signature"):
             reg.load_catalog(catalog)

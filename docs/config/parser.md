@@ -1,27 +1,25 @@
-# 解析器设置
+# Parser Settings
 
-AB 的解析器用于分析 RSS 条目标题，并生成番剧、季度、集数、字幕组等结构化信息。
+The parser extracts structured metadata such as title, season, episode and subgroup from RSS item titles.
 
 ::: tip
-从 v3.1 开始，单个 RSS 的来源解析器在添加或编辑 RSS 时设置。这里的 **解析设置** 控制全局开关、标题解析器、语言与过滤规则。
+Since v3.1, the source parser for each RSS feed is configured when adding or editing that feed. This page controls the global switch, title parser, language and filters.
 :::
 
-## WebUI 配置
+## WebUI
 
-- **启用**：是否启用 RSS 解析器。关闭后不会自动解析新 RSS 条目。
-- **标题解析器**：`经典解析器（稳定）` 保持原有行为；`通用解析器（Preview）` 支持剧集范围、OVA、剧场版与混合合集。两种模式不会自动互相回退。
-- **语言**：解析器偏好的标题语言，目前支持 `zh`、`jp` 和 `en`。
-- **排除**：全局过滤规则。可以输入普通字符串或正则表达式，匹配到的 RSS 条目会在解析阶段被过滤。
+- **Enable**: enables RSS parsing.
+- **Title parser**: `Classic parser (Stable)` preserves the existing behavior. `Universal parser (Preview)` adds episode ranges, OVAs, movies and mixed collections. The engines never silently fall back to each other.
+- **Language**: preferred parser language. Supported values are `zh`, `jp` and `en`.
+- **Exclude**: global filter rules. Plain strings and regular expressions are supported.
 
-## `config.json` 配置选项
+## `config.json`
 
-配置节：`rss_parser`
+Section: `rss_parser`
 
-| 参数 | 说明 | 类型 | WebUI 选项 | 默认值 |
+| Key | Description | Type | WebUI field | Default |
 | --- | --- | --- | --- | --- |
-| `enable` | 启用 RSS 解析器 | 布尔值 | 启用 | `true` |
-| `engine` | 标题解析器：`classic` 或 `tokenizer` | 字符串 | 标题解析器 | `classic` |
-| `filter` | 全局过滤规则 | 字符串数组 | 排除 | `["720", "\\d+-\\d+"]` |
-| `language` | 解析语言 | 字符串 | 语言 | `zh` |
-
-[add_rss]: /feature/rss#parser-settings
+| `enable` | Enable RSS parser | boolean | Enable | `true` |
+| `engine` | Title parser: `classic` or `tokenizer` | string | Title parser | `classic` |
+| `filter` | Global filters | string array | Exclude | `["720", "\\d+-\\d+"]` |
+| `language` | Parser language | string | Language | `zh` |

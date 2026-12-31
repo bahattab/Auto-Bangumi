@@ -2,6 +2,7 @@
 import { ImageOff } from '@lucide/vue';
 import type { GroupedBangumi } from '@/store/search';
 
+const { tr } = useTranslator();
 const props = defineProps<{
   group: GroupedBangumi;
 }>();
@@ -44,7 +45,7 @@ const variantCount = computed(() => props.group.variants.length);
     <!-- Info -->
     <div class="card-info">
       <h3 class="card-title">
-        {{ group.official_title }}
+        {{ tr(group.official_title) }}
       </h3>
     </div>
   </div>
@@ -114,7 +115,7 @@ const variantCount = computed(() => props.group.variants.length);
 .variant-badge {
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   min-width: 24px;
   height: 24px;
   padding: 0 8px;

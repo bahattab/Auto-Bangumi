@@ -8,7 +8,7 @@ export interface RSS {
   connection_status: string | null;
   last_checked_at: string | null;
   last_error: string | null;
-  /** 由此订阅新建的规则继承；null 为默认实例 */
+  /** Inherited by rules created from this subscription; null is the default instance */
   downloader_id: string | null;
 }
 

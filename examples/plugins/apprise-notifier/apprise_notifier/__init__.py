@@ -1,11 +1,14 @@
-"""Apprise 通知渠道。
+"""Apprise notification channel.
 
-不依赖 apprise 库，而是调用用户自建的 Apprise API 服务器（caronc/apprise 镜像）：
+Does not depend on the apprise library. It calls a self-hosted Apprise API server
+(the caronc/apprise image):
 
-- 填了 ``urls``：无状态调用 ``POST {server}/notify/``，请求体带上 Apprise URL；
-- 否则用 ``config_key``：``POST {server}/notify/{config_key}``，URL 存在服务器上。
+- With ``urls`` set: a stateless ``POST {server}/notify/`` whose body carries the
+  Apprise URLs;
+- Otherwise ``config_key``: ``POST {server}/notify/{config_key}``, with the URLs
+  stored on the server.
 
-HTTP 2xx 即成功。接口文档：https://github.com/caronc/apprise-api
+Any HTTP 2xx is success. API docs: https://github.com/caronc/apprise-api
 """
 
 from collections.abc import Callable
@@ -20,17 +23,19 @@ from ab_sdk.notify import NotificationMessage, NotifierFactory, NotifierSettings
 
 class Options(BaseModel):
     server: str = Field(
-        "http://apprise:8000", title="服务器", description="Apprise API 服务器地址"
+        "http://apprise:8000",
+        title="Server",
+        description="Apprise API server address",
     )
-    # URL 里带着令牌，按秘密字段掩码
+    # The URLs contain tokens, so they are masked as a secret field
     urls: str = secret_field(
         title="Apprise URL",
-        description="多个 Apprise URL 用逗号或换行分隔",
+        description="Separate multiple Apprise URLs with commas or newlines",
     )
     config_key: str = Field(
         "",
-        title="配置键",
-        description="未填 Apprise URL 时，使用服务器上保存的这份配置",
+        title="Config key",
+        description="Server-side config to use when no Apprise URL is set",
     )
 
 
@@ -53,20 +58,20 @@ class Channel:
         urls = [u for u in urls if u]
         if urls:
             url = f"{server}/notify/"
-            # Apprise 接受逗号分隔的 URL 字符串
+            # Apprise accepts a comma-separated URL string
             payload["urls"] = ",".join(urls)
         elif opts.config_key:
             url = f"{server}/notify/{opts.config_key}"
         else:
-            return False, "需填写 Apprise URL 或配置键"
+            return False, "Enter an Apprise URL or a config key"
         try:
             async with self.client_factory() as client:
                 resp = await client.post(url, json=payload)
         except httpx2.HTTPError as e:
-            return False, f"请求失败：{e}"
+            return False, f"Request failed: {e}"
         if resp.is_success:
             return True, "ok"
-        return False, f"Apprise 返回 HTTP {resp.status_code}：{resp.text[:200]}"
+        return False, f"Apprise returned HTTP {resp.status_code}: {resp.text[:200]}"
 
     async def send(self, message: NotificationMessage) -> bool:
         ok, _ = await self._post(message)
@@ -75,7 +80,9 @@ class Channel:
     async def test(self) -> tuple[bool, str]:
         return await self._post(
             NotificationMessage(
-                kind="event", title="AutoBangumi 通知测试", body="通知测试成功！"
+                kind="event",
+                title="AutoBangumi notification test",
+                body="Test successful!",
             )
         )
 
@@ -83,7 +90,7 @@ class Channel:
 class AppriseNotifier(Plugin[Options]):
     config_model = Options
 
-    # 测试可替换为带 MockTransport 的客户端
+    # Tests can replace this with a client that uses MockTransport
     client_factory: Callable[[], httpx2.AsyncClient] = staticmethod(
         lambda: httpx2.AsyncClient(timeout=10)
     )

@@ -12,12 +12,13 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Server酱³ 的 sendkey 形如 sctp<uid>t<key>，推送端点与 Turbo 版不同 (#904)
+# ServerChan³ sendkeys look like sctp<uid>t<key>; the push endpoint differs from
+# Turbo (#904)
 _SC3_KEY_RE = re.compile(r"^sctp(\d+)t")
 
 
 class ServerChanProvider(NotificationProvider):
-    """Server Chan (Server酱) notification provider for WeChat."""
+    """Server Chan notification provider for WeChat."""
 
     def __init__(self, config: ProviderConfig):
         super().__init__(config)
@@ -45,8 +46,8 @@ class ServerChanProvider(NotificationProvider):
     async def test(self) -> tuple[bool, str]:
         """Test Server Chan configuration by sending a test message."""
         data = {
-            "title": "AutoBangumi 通知测试",
-            "desp": "通知测试成功！\nNotification test successful!",
+            "title": "AutoBangumi notification test",
+            "desp": "Notification test successful!",
         }
         try:
             resp = await self.post_data(self.notification_url, data)

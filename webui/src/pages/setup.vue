@@ -14,8 +14,8 @@ const { steps } = setupStore;
       :current-step="currentStepIndex"
       :total-steps="steps.length"
     >
-      <!-- 过渡挂在不带 transition 的包裹层上：步骤根节点 .container-card 的
-           scoped transition 会覆盖全局 .page-* 规则 -->
+      <!-- The transition is on a wrapper without scoped transition: the step root .container-card's
+           scoped transition would override the global .page-* rules -->
       <Transition name="page" mode="out-in">
         <div :key="currentStep">
           <wizard-step-welcome v-if="currentStep === 'welcome'" />
@@ -34,7 +34,7 @@ const { steps } = setupStore;
 
 <style lang="scss" scoped>
 .page-setup {
-  // 顶部对齐：步骤高度不同，居中会让进度条随步骤跳动；内容高于视口时可滚动
+  // Top-aligned: steps differ in height, so centering would make the progress bar jump per step; scrollable when taller than the viewport
   min-height: 100dvh;
   display: flex;
   align-items: flex-start;

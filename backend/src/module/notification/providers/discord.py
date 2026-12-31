@@ -27,8 +27,8 @@ class DiscordProvider(NotificationProvider):
             self._format_message(notification)
             if self.template
             else (
-                f"**季度:** 第{notification.season}季\n"
-                f"**集数:** 第{notification.episode}集"
+                f"**Season:** {notification.season}\n"
+                f"**Episode:** {notification.episode}"
             )
         )
         embed = {
@@ -53,8 +53,8 @@ class DiscordProvider(NotificationProvider):
     async def test(self) -> tuple[bool, str]:
         """Test Discord webhook by sending a test message."""
         embed = {
-            "title": "AutoBangumi 通知测试",
-            "description": "通知测试成功！\nNotification test successful!",
+            "title": "AutoBangumi notification test",
+            "description": "Notification test successful!",
             "color": 0x00FF00,  # Green
         }
         data = {"embeds": [embed]}

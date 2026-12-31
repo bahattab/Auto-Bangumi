@@ -1,4 +1,4 @@
-"""插件可见的宿主能力。插件只通过 ``self.ctx`` 访问宿主。"""
+"""Host capabilities visible to plugins, only through ``self.ctx``."""
 
 import logging
 from collections.abc import Awaitable, Callable
@@ -11,7 +11,7 @@ from .events import Event
 
 
 class KeyValueStore(Protocol):
-    """插件私有的持久化键值存储，值须可 JSON 序列化。"""
+    """Plugin-private persistent key-value store; values must be JSON serializable."""
 
     async def get(self, key: str, default: Any = None) -> Any: ...
 
@@ -29,14 +29,14 @@ class EventPublisher(Protocol):
 
 
 class PluginContext(Protocol):
-    """只读视图：插件不应替换宿主注入的能力对象。"""
+    """Read-only view: plugins should not replace host-injected capability objects."""
 
     @property
     def plugin_id(self) -> str: ...
 
     @property
     def config(self) -> BaseModel | None:
-        """已按插件的 config_model 校验；未声明 config_model 时为 None。"""
+        """Validated by the plugin's config_model; None if none is declared."""
         ...
 
     @property
@@ -50,5 +50,5 @@ class PluginContext(Protocol):
 
     @property
     def data_dir(self) -> Path:
-        """config/plugin-data/<id>/，首次访问时创建。"""
+        """config/plugin-data/<id>/, created on first access."""
         ...

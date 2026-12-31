@@ -1,47 +1,47 @@
-# Apprise 通知
+# Apprise Notifications
 
-通过 [Apprise API](https://github.com/caronc/apprise-api) 服务器把通知转发到 Telegram、Discord、邮件等上百种服务。插件不依赖 `apprise` 库，只调用 HTTP 接口。
+Forwards notifications to over a hundred services such as Telegram, Discord and email through an [Apprise API](https://github.com/caronc/apprise-api) server. The plugin does not depend on the `apprise` library; it only calls the HTTP API.
 
-- `@provider(points.NOTIFIER, id="apprise")`：返回 `NotifierFactory`
-- 填写了 Apprise URL：`POST {server}/notify/`，请求体 `{"urls", "title", "body"}`，多个 URL 以逗号拼接成一个字符串
-- 否则使用配置键：`POST {server}/notify/{config_key}`，请求体 `{"title", "body"}`，URL 保存在服务器上
-- 两者都没填时 `send` 返回 `False`，「测试」提示需要填写其中之一
-- HTTP 2xx 即成功
+- `@provider(points.NOTIFIER, id="apprise")`: returns a `NotifierFactory`
+- With Apprise URLs set: `POST {server}/notify/` with the body `{"urls", "title", "body"}`; multiple URLs are joined with commas into one string
+- Otherwise the config key is used: `POST {server}/notify/{config_key}` with the body `{"title", "body"}`; the URLs are stored on the server
+- When neither is set, `send` returns `False` and "Test" says that one of them is required
+- Any HTTP 2xx is success
 
-## 准备 Apprise API 服务器
+## Set up an Apprise API server
 
-自行运行 `caronc/apprise` 容器，例如：
+Run a `caronc/apprise` container yourself, for example:
 
 ```bash
 docker run -d --name apprise -p 8000:8000 caronc/apprise:latest
 ```
 
-与 AutoBangumi 在同一 Docker 网络时，服务器地址可填 `http://apprise:8000`。使用配置键时，先在 Apprise 的网页界面（`http://<服务器>:8000/cfg/<配置键>`）保存通知 URL。
+When it is on the same Docker network as AutoBangumi, the server address can be `http://apprise:8000`. To use a config key, first save the notification URLs in the Apprise web interface (`http://<server>:8000/cfg/<config-key>`).
 
-## 配置
+## Configuration
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `server` | Apprise API 服务器地址，默认 `http://apprise:8000` |
-| `urls` | 可选：Apprise URL，如 `tgram://bottoken/ChatID`；多个 URL 用逗号或换行分隔；填写后忽略配置键。URL 含令牌，按秘密字段处理，读取配置时只返回掩码 |
-| `config_key` | 可选：服务器上保存的配置键 |
+| `server` | Apprise API server address, default `http://apprise:8000` |
+| `urls` | Optional: Apprise URLs, such as `tgram://bottoken/ChatID`; separate multiple URLs with commas or newlines; when set, the config key is ignored. The URLs contain tokens, so this is a secret field and only a mask is returned when the config is read |
+| `config_key` | Optional: config key saved on the server |
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/apprise-notifier config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，启用并填写服务器与 URL（或配置键）；再到「设置 → 通知 → 添加渠道」选择类型 `apprise`。
+In Settings → Plugins, turn on "Allow unsigned plugins", enable the plugin and fill in the server and the URLs (or config key). Then, in Settings → Notification → Add Provider, select the type `apprise`.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/apprise-notifier
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```
 
 ---
 
-基于 @LTSlw 在 [#942](https://github.com/EstrellaXD/Auto_Bangumi/pull/942) 中的实现
+Based on the implementation by @LTSlw in [#942](https://github.com/EstrellaXD/Auto_Bangumi/pull/942)

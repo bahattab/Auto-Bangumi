@@ -4,6 +4,7 @@ import type { BangumiRule } from '#/bangumi';
 import PluginSlot from '@/components/plugin-slot.vue';
 import { useUiSlots } from '@/hooks/usePluginUi';
 
+const { tr } = useTranslator();
 definePage({
   name: 'Bangumi List',
 });
@@ -20,7 +21,7 @@ const {
 const { getAll, openEditPopup } = useBangumiStore();
 const { openAddRss } = useAddRss();
 
-// 插件经 dashboard.widget 挂载点追加的小组件
+// Widgets appended by plugins via the dashboard.widget mount point
 const widgets = useUiSlots('dashboard.widget');
 
 // Show skeleton when initially loading (not yet loaded and loading)
@@ -119,14 +120,14 @@ function groupNeedsReview(group: BangumiGroup): boolean {
   return group.rules.some((r) => r.needs_review);
 }
 
-// 展开后归档内容在视口外：高度过渡结束（可滚动范围已够）后把折叠栏滚到顶部
+// After expanding, archived content is below the viewport: once the height transition ends (enough scroll range), scroll the fold bar to the top
 const archivedHeader = useTemplateRef<HTMLButtonElement>('archivedHeader');
 function onArchivedExpanded(e: TransitionEvent) {
   if (e.target !== e.currentTarget || !showArchived.value) return;
   archivedHeader.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-// 离场卡片绝对定位脱离文档流（其余卡片才能 FLIP 移位），先钉住原来的盒子
+// Leaving cards are absolutely positioned out of flow (so the rest can FLIP-move); pin their original box first
 function pinLeaving(el: Element) {
   const node = el as HTMLElement;
   node.style.width = `${node.offsetWidth}px`;
@@ -213,7 +214,7 @@ function pinLeaving(el: Element) {
               type="primary"
               @click="() => onCardClick(group)"
             />
-            <!-- Combined notification badge：待审核 = 方块标记，多规则 = 墨色计数 -->
+            <!-- Combined notification badge: needs review = square marker, multiple rules = ink-colored count -->
             <div
               v-if="groupNeedsReview(group) || group.rules.length > 1"
               class="group-badge"
@@ -271,14 +272,14 @@ function pinLeaving(el: Element) {
             />
           </button>
 
-          <!-- grid-template-rows 0fr↔1fr 做高度过渡；收起时 inert，卡片不可聚焦 -->
+          <!-- Height transition via grid-template-rows 0fr↔1fr; inert when collapsed so cards cannot be focused -->
           <div
             class="archived-body"
             :class="{ 'archived-body--open': showArchived }"
             :inert="!showArchived"
             @transitionend="onArchivedExpanded"
           >
-            <!-- 裁剪层不带 padding：网格的 12px padding 不会在收起时撑出 24px 高度 -->
+            <!-- The clipping layer has no padding, so the grid's 12px padding does not add 24px of height when collapsed -->
             <div class="archived-clip">
               <transition-group
                 name="bangumi"
@@ -318,7 +319,7 @@ function pinLeaving(el: Element) {
       <!-- Rule list popup for grouped items -->
       <ab-modal
         v-model:show="ruleListPopup.show"
-        :title="ruleListPopup.group?.primary.official_title || ''"
+        :title="tr(ruleListPopup.group?.primary.official_title)"
       >
         <div v-if="ruleListPopup.group" class="rule-list">
           <div class="rule-list-hint">
@@ -370,7 +371,7 @@ function pinLeaving(el: Element) {
                 }}</span>
               </div>
               <div v-if="rule.title_raw" class="rule-list-item-raw">
-                {{ rule.title_raw }}
+                {{ tr(rule.title_raw, true) }}
               </div>
             </div>
             <div class="rule-list-item-arrow">›</div>
@@ -399,7 +400,7 @@ function pinLeaving(el: Element) {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 12px;
   padding: 12px;
-  // 离场卡片绝对定位时以网格为参照（见 pinLeaving）
+  // Leaving absolutely positioned cards use the grid as reference (see pinLeaving)
   position: relative;
 
   @include forTablet {
@@ -506,7 +507,7 @@ function pinLeaving(el: Element) {
 .others-count {
   position: absolute;
   top: -8px;
-  right: -8px;
+  inset-inline-end: -8px;
   z-index: 10;
 }
 
@@ -530,16 +531,16 @@ function pinLeaving(el: Element) {
   width: 100%;
 }
 
-// 离场卡片脱离文档流，其余卡片才会触发 .bangumi-move 位移（盒子由 pinLeaving 钉住）
+// Leaving cards are out of flow so the rest trigger the .bangumi-move shift (box pinned by pinLeaving)
 .bangumi-grid > .bangumi-leave-active {
   position: absolute;
 }
 
-// Soft Ink：surface 底 + 墨色计数，待审核用语义色方块标记，不用彩色填充/光晕
+// Soft Ink: surface background + ink count; needs-review uses a semantic-color square, no colored fill/glow
 .group-badge {
   position: absolute;
   top: -8px;
-  right: -8px;
+  inset-inline-end: -8px;
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
@@ -571,7 +572,7 @@ function pinLeaving(el: Element) {
   margin-top: 24px;
 }
 
-// 左右 padding 与 .bangumi-grid 的 12px 一致，标题文字与海报共用左边线
+// Left/right padding matches .bangumi-grid's 12px so title text and posters share the left edge
 .archived-header {
   display: flex;
   align-items: center;
@@ -636,8 +637,8 @@ function pinLeaving(el: Element) {
 
 .archived-badge {
   position: absolute;
-  top: 6px; // 海报左上角，不随标题高度移动
-  left: 4px;
+  top: 6px; // Top-left of the poster, does not move with the title height
+  inset-inline-start: 4px;
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--color-overlay);
@@ -688,7 +689,7 @@ function pinLeaving(el: Element) {
     opacity: 0.5;
   }
 
-  // 待审核：内阴影画左侧标记，不改变盒宽（与通知中心未读项同一写法）
+  // Needs review: inset shadow draws a left marker without changing box width (same as unread items in the notification center)
   &--warning {
     box-shadow: inset 3px 0 0 var(--color-warning);
   }
@@ -702,7 +703,7 @@ function pinLeaving(el: Element) {
 .rule-list-item-info {
   flex: 1;
   min-width: 0;
-  text-align: left;
+  text-align: start;
 }
 
 .rule-list-item-title {

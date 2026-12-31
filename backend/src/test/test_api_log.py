@@ -109,8 +109,9 @@ class TestGetLog:
         assert "Third entry" in response.text
 
     def test_get_log_stitches_rotated_backup(self, authed_client, temp_log_file):
-        """轮转刚发生后 log.txt 很小：把 log.txt.1 的尾部拼在前面，
-        UI 不出现"日志突然清空"的断崖。"""
+        """log.txt is tiny right after rotation: prepend the tail of log.txt.1 so the UI
+        does not show the log suddenly emptying.
+        """
         backup = temp_log_file.with_name(temp_log_file.name + ".1")
         backup.write_text("2024-01-01 11:59:59 INFO Rotated entry\n")
         temp_log_file.write_text("2024-01-01 12:00:00 INFO Current entry\n")
@@ -126,10 +127,12 @@ class TestGetLog:
     def test_get_log_truncated_current_file_skips_backup(
         self, authed_client, temp_log_file
     ):
-        """当前文件本身超出预算（被截断读取）时绝不拼接备份：中间内容
-        已经缺失，再把更旧的备份贴在上面会造成时间倒跳的假象。"""
+        """Never prepend the backup when the current file alone exceeds the budget
+        (truncated read): the middle is already missing, and stacking older backup
+        content on top would look like time going backwards.
+        """
         backup = temp_log_file.with_name(temp_log_file.name + ".1")
-        # 故意不带结尾换行：拼接判断若有误，备份内容必然泄漏进响应
+        # No trailing newline on purpose: a wrong prepend decision would leak the backup
         backup.write_text("OLD backup line without newline")
         temp_log_file.write_text("padding line\n" * 10 + "CURRENT tail line\n")
 
@@ -144,8 +147,9 @@ class TestGetLog:
         assert "OLD backup" not in response.text
 
     def test_read_file_tail_missing_file_is_empty(self, temp_log_file):
-        """轮转竞态：exists() 之后文件被改名——按空文件处理而非抛异常
-        （异常会炸掉 GET /log 和整条 SSE 流）。"""
+        """Rotation race: the file is renamed after exists() — treat it as empty instead
+        of raising (an exception would break GET /log and the whole SSE stream).
+        """
         from module.api.log import _read_file_tail
 
         missing = temp_log_file.with_name("gone.txt")
@@ -173,7 +177,9 @@ class TestClearLog:
         assert temp_log_file.read_text() == ""
 
     def test_clear_log_removes_rotated_backups(self, authed_client, temp_log_file):
-        """清空日志时同时删除轮转备份，否则拼接读取会把旧内容带回来。"""
+        """Clearing the log also deletes the rotated backup, or the concatenated read
+        would bring old content back.
+        """
         backup1 = temp_log_file.with_name(temp_log_file.name + ".1")
         backup2 = temp_log_file.with_name(temp_log_file.name + ".2")
         backup1.write_text("old 1")

@@ -13,6 +13,7 @@ import type { QbTorrentInfo, TorrentGroup } from '#/downloader';
 import { useDownloaderInstances } from '@/hooks/useDownloaderInstances';
 import { hasConfiguredDownloader, torrentKey } from '@/store/downloader';
 
+const { tr } = useTranslator();
 definePage({
   name: 'Downloader',
 });
@@ -49,7 +50,7 @@ const { connected: sseConnected } = useEventStream();
 const isActive = ref(false);
 const { pause, resume } = useIntervalFn(
   () => {
-    // SSE 已接管种子列表推送，或页面不可见时，跳过本次轮询请求。
+    // Skip this poll when SSE has taken over torrent list pushes or the page is hidden.
     if (sseConnected.value || document.hidden) return;
     getAll();
   },
@@ -88,7 +89,7 @@ function formatEta(seconds: number): string {
   if (seconds <= 0 || seconds === 8640000) return '-';
   if (seconds < 60) return `${seconds}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  // 不能叫 h：unimport 按名字判断，模块里出现 `const h` 就不再自动导入 vue 的 h()
+  // Must not be named h: unimport goes by name, and a `const h` in the module stops the auto-import of vue's h()
   const hours = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   return `${hours}h${m}m`;
@@ -100,7 +101,7 @@ function stateLabel(state: string): string {
     uploading: t('downloader.state.seeding'),
     pausedDL: t('downloader.state.paused'),
     pausedUP: t('downloader.state.paused'),
-    // qBittorrent 5.0+ 把 paused* 状态改名为 stopped*
+    // qBittorrent 5.0+ renamed the paused* states to stopped*
     stoppedDL: t('downloader.state.paused'),
     stoppedUP: t('downloader.state.paused'),
     stalledDL: t('downloader.state.stalled'),
@@ -124,7 +125,7 @@ function stateType(state: string): 'neutral' | 'success' | 'info' | 'danger' {
   return 'info';
 }
 
-/** 分组头行：同一个虚拟表里以树形父行显示，children 为该组的种子 */
+/** Group header row: shown as a tree parent in the same virtual table; children are the group's torrents */
 interface GroupRow {
   key: string;
   group: TorrentGroup;
@@ -144,7 +145,7 @@ function rowClassName(row: Row): string {
   return isGroupRow(row) ? 'group-row' : '';
 }
 
-/** 分组头行的名称格跨满其余列，种子列的渲染只处理种子行 */
+/** The group header's name cell spans the other columns; torrent column renderers handle torrent rows only */
 function torrentCell(render: (row: QbTorrentInfo) => VNodeChild) {
   return (row: Row) => (isGroupRow(row) ? null : render(row));
 }
@@ -157,7 +158,7 @@ const rows = computed<GroupRow[]>(() =>
   }))
 );
 
-// 记录折叠的分组，新出现的分组默认展开
+// Track collapsed groups; newly appearing groups are expanded by default
 const collapsed = shallowRef(new Set<string>());
 const expandedKeys = computed(() =>
   rows.value.filter((r) => !collapsed.value.has(r.key)).map((r) => r.key)
@@ -172,7 +173,7 @@ function onExpandedChange(keys: DataTableRowKey[]) {
 
 const checkedKeys = computed(() => [...selectedKeys.value]);
 
-// 级联勾选会带上分组头的键，只保留种子键
+// Cascading selection includes group header keys; keep torrent keys only
 function onCheckedChange(keys: DataTableRowKey[]) {
   const groupKeys = new Set(rows.value.map((r) => r.key));
   selectedKeys.value = new Set(
@@ -180,11 +181,11 @@ function onCheckedChange(keys: DataTableRowKey[]) {
   );
 }
 
-// 多个下载器实例时标出每个种子所在的实例
+// With several downloader instances, show which instance each torrent is on
 const downloaders = useDownloaderInstances();
 
 const { isMobile, isTablet } = useBreakpointQuery();
-// 平板窄档（640–767px）放不下下载速度列
+// Narrow tablet (640–767px) has no room for the download speed column
 const isNarrowTablet = useMediaQuery('(max-width: 767px)');
 
 function progressCell(row: QbTorrentInfo) {
@@ -202,13 +203,13 @@ function stateCell(row: QbTorrentInfo) {
   return h(AbTag, { type: stateType(row.state), title: stateLabel(row.state) });
 }
 
-// 数据列：等宽数字右对齐，小数点与单位上下对齐
+// Data columns: tabular numbers right-aligned so decimal points and units line up
 const numCol = { align: 'right', className: 'num-col' } as const;
 
-// 手机只留勾选与名称列，进度/状态/大小收进名称下方一行
+// Phones keep only checkbox and name columns; progress/status/size move to a line under the name
 function mobileNameCell(row: QbTorrentInfo) {
   return h('div', { class: 'torrent-cell' }, [
-    h('div', { class: 'torrent-name' }, row.name),
+    h('div', { class: 'torrent-name' }, tr(row.name, true)),
     h('div', { class: 'torrent-meta' }, [
       progressCell(row),
       stateCell(row),
@@ -220,7 +221,7 @@ function mobileNameCell(row: QbTorrentInfo) {
   ]);
 }
 
-// 各列定宽 + 名称列下限
+// Fixed column widths + minimum name column width
 function columnsWidth(cols: DataTableColumns<Row>) {
   return cols.reduce((sum, col) => {
     if (col.type === 'selection') return sum + 40;
@@ -229,8 +230,8 @@ function columnsWidth(cols: DataTableColumns<Row>) {
   }, 0);
 }
 
-// 桌面窄档（1024–1279px，或侧栏展开）放不下全部列：按可用宽度依次去掉
-// 做种/下载、ETA、上传速度，不出现没有提示的横向滚动
+// Narrow desktop (1024–1279px, or sidebar expanded) cannot fit all columns: by available width drop, in order,
+// seeds/peers, ETA and upload speed, with no unhinted horizontal scroll
 const contentRef = ref<HTMLElement | null>(null);
 const { width: contentWidth } = useElementSize(contentRef);
 
@@ -238,10 +239,10 @@ const tableColumnsValue = computed<DataTableColumns<Row>>(() => {
   const nameCol: DataTableColumns<Row>[number] = {
     title: t('downloader.torrent.name'),
     key: 'name',
-    // CSS 省略号 + title：不用逐行测量宽度的 tooltip
+    // CSS ellipsis + title: a tooltip with no per-row width measurement
     ellipsis: !isMobile.value,
     className: 'name-col',
-    // 平板收紧名称与进度列，各列总宽不超过内容区（768px 时 672px）
+    // Tablet: tighten name and progress columns; total width stays within the content area (672px at 768px)
     minWidth: isTablet.value ? 150 : 200,
     colSpan: (row: Row): number =>
       isGroupRow(row) ? tableColumnsValue.value.length - 1 : 1,
@@ -250,9 +251,9 @@ const tableColumnsValue = computed<DataTableColumns<Row>>(() => {
     }),
     render: (row) => {
       if (!isGroupRow(row))
-        return isMobile.value ? mobileNameCell(row) : row.name;
-      const label = `${row.group.name} (${row.group.count})`;
-      // 手机关掉了列省略号，分组名自己截断
+        return isMobile.value ? mobileNameCell(row) : tr(row.name, true);
+      const label = `${tr(row.group.name)} (${row.group.count})`;
+      // Column ellipsis is off on phones; the group name truncates itself
       return isMobile.value
         ? h(
             'span',
@@ -297,7 +298,7 @@ const tableColumnsValue = computed<DataTableColumns<Row>>(() => {
             render: torrentCell((row) => formatSpeed(row.dlspeed)),
           },
         ]),
-    // 平板宽度不够：去掉上传速度、ETA、做种/下载
+    // Not enough width on tablet: drop upload speed, ETA, seeds/peers
     ...(isTablet.value
       ? []
       : [
@@ -325,7 +326,7 @@ const tableColumnsValue = computed<DataTableColumns<Row>>(() => {
             ),
           },
         ]),
-    // 多个下载器实例时放在最后；定宽，名称列是唯一的弹性列
+    // With several downloader instances it goes last; fixed width, the name column is the only flexible one
     ...(downloaders.multiple.value
       ? [
           {
@@ -347,8 +348,8 @@ const tableColumnsValue = computed<DataTableColumns<Row>>(() => {
   return cols;
 });
 
-// 表格最小宽度：WebKit 在 table-layout: fixed 下忽略 <col> 的 min-width，
-// 不设 scroll-x 时名称列会被算成 0
+// Table minimum width: WebKit ignores <col> min-width under table-layout: fixed,
+// and without scroll-x the name column is computed as 0
 const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
 </script>
 
@@ -380,8 +381,8 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
         {{ $t('downloader.empty_torrents') }}
       </div>
 
-      <!-- 单个虚拟滚动表：只渲染可见行；不放进 NCollapseItem，SSE 数据才能刷新行 -->
-      <!-- 量到内容宽度后再渲染：列按宽度取舍，首帧不先显示全部列再收起 -->
+      <!-- A single virtual-scroll table renders only visible rows; kept out of NCollapseItem so SSE data can refresh rows -->
+      <!-- Render after measuring content width: columns depend on width, so the first frame does not show all then collapse -->
       <NDataTable
         v-else-if="contentWidth"
         class="downloader-table"
@@ -401,8 +402,8 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
         @update:expanded-row-keys="onExpandedChange"
       />
 
-      <!-- 操作栏在内容列底部占位（不 fixed）：不遮表格、不压底栏，无需预留 padding；
-           外层 grid 行高 0fr↔1fr 过渡，表格高度随之平滑变化 -->
+      <!-- The action bar occupies space at the bottom of the content column (not fixed): covers neither table nor bottom bar, no reserved padding needed;
+           the outer grid row height transitions 0fr↔1fr and the table height changes smoothly with it -->
       <Transition name="action-bar">
         <div v-if="selectedKeys.size > 0" class="action-bar-wrap">
           <div class="action-bar-clip">
@@ -445,7 +446,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
   min-height: 0;
 }
 
-// flex-height：表格填满页面剩余高度，虚拟滚动在表体内进行
+// flex-height: the table fills the remaining page height and virtual scrolling happens in the table body
 .downloader-table {
   flex: 1;
   min-height: 0;
@@ -454,7 +455,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     font-weight: 600;
   }
 
-  // 树形缩进与展开按钮占 40px，名称不换行到下一行
+  // Tree indent and expand button take 40px; the name must not wrap to the next line
   :deep(.name-col) {
     white-space: nowrap;
   }
@@ -467,7 +468,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     white-space: nowrap;
   }
 
-  // 列 className 同时加在 th 上：只给单元格用等宽字体，表头与其他列一致
+  // The column className also applies to th: monospace only on cells, so headers match other columns
   :deep(td.num-col),
   :deep(.torrent-meta .num-col) {
     font-family: var(--font-mono);
@@ -475,7 +476,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     font-variant-numeric: tabular-nums;
   }
 
-  // 手机名称格：名称一行省略，下方一行进度/状态/大小
+  // Phone name cell: name on one ellipsized line, progress/status/size on the line below
   :deep(.torrent-cell) {
     display: inline-flex;
     flex-direction: column;
@@ -489,7 +490,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     text-overflow: ellipsis;
   }
 
-  // 进度条定宽：各行轨道等长、状态标签起点对齐；大小靠右，格子太窄时换到下一行
+  // Fixed-width progress bar: equal track length and aligned status labels across rows; size right-aligned, wraps when the cell is too narrow
   :deep(.torrent-meta) {
     display: flex;
     flex-wrap: wrap;
@@ -503,14 +504,14 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     }
 
     > .num-col {
-      margin-left: auto;
+      margin-inline-start: auto;
     }
 
-    // 多实例时实例 id 独占一行，过长省略
+    // With several instances the instance id takes its own line, ellipsized if long
     > .torrent-instance {
       flex-basis: 100%;
       min-width: 0;
-      margin-left: 0;
+      margin-inline-start: 0;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -540,7 +541,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
 
 .action-bar {
   align-self: center;
-  // 与表格的间距用 margin 放进可收起的格子里，出现/收起时一并过渡
+  // Spacing from the table is a margin inside the collapsible cell, so it transitions when shown/hidden
   margin-top: 12px;
   display: flex;
   align-items: center;
@@ -585,7 +586,7 @@ const tableMinWidth = computed(() => columnsWidth(tableColumnsValue.value));
     grid-template-rows var(--transition-normal),
     opacity var(--transition-normal);
 
-  // 只在过渡中裁切，静止时不裁掉操作栏阴影
+  // Clip only during the transition; at rest do not clip the action bar shadow
   .action-bar-clip {
     overflow: hidden;
   }

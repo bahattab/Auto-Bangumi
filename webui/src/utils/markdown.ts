@@ -1,7 +1,7 @@
 /**
- * 插件 README 用的安全 Markdown 子集：先转义全部 HTML，再识别标题、段落、
- * 列表、代码块、行内代码、粗体/斜体与链接。链接只接受 http(s)，图片只保留
- * 替代文字，原始 HTML 一律按文本显示。输出可直接用于 v-html。
+ * Safe Markdown subset for plugin READMEs: escape all HTML first, then recognize headings, paragraphs,
+ * lists, code blocks, inline code, bold/italic and links. Links accept http(s) only, images keep only
+ * alt text, raw HTML always shows as text. The output is safe for v-html.
  */
 
 function escapeHtml(text: string): string {
@@ -21,7 +21,7 @@ function emphasis(html: string): string {
     .replace(/(^|\W)_(.+?)_(?=\W|$)/g, '$1<em>$2</em>');
 }
 
-// 行内代码与链接先换成占位符，强调语法不会改到它们里面（如 URL 中的 _）
+// Swap inline code and links for placeholders first so emphasis syntax cannot alter them (e.g. _ in URLs)
 function inline(raw: string): string {
   const tokens: string[] = [];
   const hold = (html: string) => `\uE000${tokens.push(html) - 1}\uE000`;
@@ -38,7 +38,7 @@ function inline(raw: string): string {
         : text
     );
   html = emphasis(html);
-  // 链接文字里可能还有行内代码的占位符，逐层还原
+  // Link text may contain inline code placeholders; restore layer by layer
   const held = /\uE000(\d+)\uE000/g;
   while (held.test(html))
     html = html.replace(held, (_, i: string) => tokens[+i]);
@@ -50,7 +50,7 @@ const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const TABLE_ROW = /^\s*\|/;
 const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
 
-// GFM 表格的一行：去掉首尾竖线后按 | 切分（不处理转义的 \|）
+// A GFM table row: strip leading/trailing pipes, then split on | (escaped \| not handled)
 function tableCells(row: string, tag: 'th' | 'td'): string {
   const cells = row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
   return `<tr>${cells.map((c) => `<${tag}>${inline(c.trim())}</${tag}>`).join('')}</tr>`;
@@ -91,7 +91,7 @@ export function renderMarkdown(source: string): string {
       code = [];
       continue;
     }
-    // 表格：| 开头的行，下一行是 --- 分隔行
+    // Table: a line starting with |, followed by a --- separator line
     if (TABLE_ROW.test(line) && TABLE_SEP.test(lines[i + 1] ?? '')) {
       flush();
       const rows: string[] = [];
@@ -108,17 +108,17 @@ export function renderMarkdown(source: string): string {
       out.push('<hr>');
       continue;
     }
-    // 结尾的 # 只有与正文隔着空格时才是闭合符号（如 “C#” 保留）
+    // A trailing # is a closing marker only when separated from the text by a space (e.g. "C#" is kept)
     const heading = /^\s*(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
     if (heading) {
       flush();
-      // README 嵌在详情栏里，标题从 h3 起，不与页面标题争层级
+      // The README sits in the detail pane; headings start at h3 so they do not compete with the page title
       const level = Math.min(heading[1].length + 2, 6);
       out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
       continue;
     }
     const item = LIST_ITEM.exec(line);
-    // 有序列表只有从 1 开始才能打断段落，否则 “2024. 起” 这样的行会被当成列表
+    // An ordered list may interrupt a paragraph only if it starts at 1, else a line like “2024. 起” would be read as a list
     if (
       item &&
       !(paragraph.length && item[2] !== undefined && item[2] !== '1')
@@ -133,7 +133,7 @@ export function renderMarkdown(source: string): string {
       flush();
       continue;
     }
-    // 列表项的续行并入上一项
+    // List item continuation lines merge into the previous item
     if (list && /^\s+/.test(line)) {
       list.items[list.items.length - 1] += ` ${line.trim()}`;
       continue;
@@ -141,7 +141,7 @@ export function renderMarkdown(source: string): string {
     if (list) flush();
     paragraph.push(line.trim());
   }
-  // 未闭合的代码块按代码块收尾
+  // An unclosed code block is closed as a code block
   if (code) out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`);
   flush();
   return out.join('');

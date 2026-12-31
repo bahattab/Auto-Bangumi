@@ -1,25 +1,25 @@
-# NFO 写入（示例插件）
+# NFO Writer (example plugin)
 
-种子整理完成后，在每个正片旁写一个 Kodi / Jellyfin 格式的 `.nfo`（只含剧名、季、集）。演示：
+After a torrent is organized, writes a Kodi / Jellyfin format `.nfo` next to each media file (show name, season and episode only). It demonstrates:
 
-- `@subscribe(TorrentOrganized.kind)`：事件为「至少一次」投递，插件自己保证幂等（`.nfo` 已存在就跳过）
-- 事件里的路径是下载器视角，用 `path_from` / `path_to` 换成本地路径
-- 文件操作放进 `asyncio.to_thread`，不阻塞事件循环
+- `@subscribe(TorrentOrganized.kind)`: events are delivered at least once, so the plugin ensures idempotency itself (an existing `.nfo` is skipped)
+- Paths in the event are as the downloader sees them; `path_from` / `path_to` map them to local paths
+- File operations go into `asyncio.to_thread` so they do not block the event loop
 
-刷新媒体库不需要写插件：内置插件 `media-server-refresh` 已经支持 Jellyfin / Emby / Plex。
+Refreshing the media library does not need a plugin: the built-in plugin `media-server-refresh` already supports Jellyfin / Emby / Plex.
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/nfo-writer config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」并启用。
+In Settings → Plugins, turn on "Allow unsigned plugins" and enable the plugin.
 
-## 测试
+## Test
 
 ```bash
 cd examples/plugins/nfo-writer
-uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # SDK 不在 PyPI：换成下载的轮子的实际路径
+uv add ../autobangumi_sdk-0.6.0-py3-none-any.whl   # The SDK is not on PyPI: use the actual path of the downloaded wheel
 uv run pytest
 ```

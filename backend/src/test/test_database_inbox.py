@@ -1,4 +1,4 @@
-"""InboxDatabase — 通知中心消息表的增删查改与合并语义。"""
+"""InboxDatabase — CRUD and merge semantics of the notification center message table."""
 
 import json
 
@@ -9,7 +9,9 @@ from module.models import InboxMessage
 
 
 async def _upsert(db: InboxDatabase, **kwargs) -> InboxMessage:
-    """upsert 的非空封装：本文件里除 once 去重测试外都必然返回一行。"""
+    """Non-null wrapper for upsert: in this file it always returns a row except in the
+    once dedup test.
+    """
     msg = await db.upsert(**kwargs)
     assert msg is not None
     return msg
@@ -47,7 +49,7 @@ async def test_upsert_unread_same_dedup_coalesces(db_session):
         payload=json.dumps({"reason": "unreachable"}),
         dedup_key="downloader:http://qb:8080",
     )
-    # 人为回拨时间戳，验证合并时会刷新 updated_at
+    # backdate the timestamp to verify that merging refreshes updated_at
     first.updated_at = "2020-01-01T00:00:00+00:00"
     db_session.add(first)
     await db_session.commit()
@@ -64,7 +66,7 @@ async def test_upsert_unread_same_dedup_coalesces(db_session):
     assert len(rows) == 1
     assert second.id == first.id
     assert second.count == 2
-    assert json.loads(second.payload or "{}")["reason"] == "credentials"  # 最新覆盖
+    assert json.loads(second.payload or "{}")["reason"] == "credentials"  # latest wins
     assert second.updated_at > "2020-01-01T00:00:00+00:00"
 
 
@@ -168,7 +170,7 @@ async def test_list_pagination_and_unread_filter(db_session):
         db_session.add(msg)
     await db_session.commit()
     newest = (await db.list(unread_only=False, limit=1, offset=0))[0]
-    assert newest.kind == "kind_2"  # updated_at 倒序
+    assert newest.kind == "kind_2"  # updated_at descending
 
     second_page = await db.list(unread_only=False, limit=1, offset=1)
     assert second_page[0].kind == "kind_1"

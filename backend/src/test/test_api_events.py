@@ -27,7 +27,9 @@ from module.api.log import _clear_log_files
 
 @pytest.fixture(autouse=True)
 def fresh_torrent_cache(monkeypatch):
-    """种子列表缓存是模块级共享状态（含绑定事件循环的锁），每个用例换一份。"""
+    """The torrent list cache is module-level shared state (including a lock bound to an
+    event loop), so give each test case a fresh one.
+    """
     monkeypatch.setattr(events, "_torrents", _TorrentCache())
 
 
@@ -193,7 +195,8 @@ class TestEventGeneratorNonBlocking:
         ):
             gen = _event_generator(request, ctx)
             try:
-                # 第一个 tick 内 status 与 downloader 事件都应在超时上限内到达
+                # both status and downloader events must arrive within the timeout in
+                # tick 1
                 status_event = await asyncio.wait_for(gen.__anext__(), timeout=1.0)
                 downloader_event = await asyncio.wait_for(gen.__anext__(), timeout=1.0)
             finally:
@@ -207,7 +210,9 @@ class TestEventGeneratorNonBlocking:
 
 class TestTorrentCache:
     async def test_concurrent_streams_share_one_fetch_per_ttl(self, monkeypatch):
-        """N 个连接同时取种子列表，TTL 内只查询一次下载器；过期后再查一次。"""
+        """N connections fetch the torrent list at once: the downloader is queried only
+        once within the TTL, and once more after it expires.
+        """
         fetch = AsyncMock(return_value=[{"hash": "abc"}])
         monkeypatch.setattr(events, "_downloader_payload", fetch)
         cache = _TorrentCache()
@@ -223,11 +228,15 @@ class TestTorrentCache:
 
 
 class TestLogCursor:
-    """log 帧：首帧整段尾部；之后只推新增完整行；轮转/截断后重推整段。"""
+    """log frames: the whole tail first; then only new complete lines; after
+    rotation/truncation the whole tail is re-sent.
+    """
 
     @pytest.fixture
     def log_file(self, tmp_path):
-        """_read_log_tail 通过 module.api.log 自己的 LOG_PATH 绑定读文件，两处一起替换。"""
+        """_read_log_tail reads the file through module.api.log's own LOG_PATH binding,
+        so patch both places.
+        """
         log_file = tmp_path / "app.log"
         with (
             patch("module.api.events.LOG_PATH", log_file),
@@ -249,7 +258,8 @@ class TestLogCursor:
         ("appended", "expected"),
         [
             ("second 第二行\n", "second 第二行\n"),
-            # 半行留到写完整再推，偏移只前进到最后一个换行
+            # Hold a partial line until complete; the offset only advances to the last
+            # newline
             ("second\nthi", "second\n"),
             ("", None),
             ("thi", None),
@@ -285,7 +295,9 @@ class TestLogCursor:
         assert await cursor.frame() == {"event": "log_append", "data": "third\n"}
 
     async def test_empty_log_on_connect_yields_log_clear(self, log_file):
-        """清空后重连：空日志推 log_clear，前端才会丢掉上个连接的旧文本。"""
+        """Reconnect after clearing: an empty log pushes log_clear so the frontend drops
+        the previous connection's old text.
+        """
         log_file.write_text("")
         cursor = _LogCursor()
 
@@ -294,7 +306,9 @@ class TestLogCursor:
 
     @pytest.mark.parametrize("clear", ["truncate", "api"])
     async def test_cleared_log_yields_log_clear_then_appends(self, log_file, clear):
-        """截断或经 /log/clear 清空：推一次 log_clear，之后的新行按增量推。"""
+        """Truncated or cleared via /log/clear: push log_clear once, then new lines
+        incrementally.
+        """
         log_file.write_text("old line\n")
         cursor = _LogCursor()
         await cursor.frame()
@@ -311,7 +325,9 @@ class TestLogCursor:
         assert await cursor.frame() == {"event": "log_append", "data": "fresh\n"}
 
     async def test_clear_then_regrow_past_offset_sends_full_frame(self, log_file):
-        """清空后、下一次读取前日志已长过旧偏移：仍推整段，而不是从旧偏移增量。"""
+        """Cleared, then the log grew past the old offset before the next read: still
+        push the whole tail rather than increments from the old offset.
+        """
         log_file.write_text("old line\n")
         cursor = _LogCursor()
         await cursor.frame()
@@ -329,9 +345,10 @@ class TestLogCursor:
         ("change", "expected"),
         [
             ("truncate", "new\n"),
-            # 轮转后 log.txt 近乎为空，整段尾部会拼上 .1 备份
+            # log.txt is nearly empty after rotation; the whole tail includes the .1
+            # backup
             ("rotate", "old line one\nold line two\nnew\n"),
-            # 同 inode、同大小，但 mtime 回退（被整体替换写回）
+            # Same inode and size, but mtime went backwards (replaced and written back)
             ("mtime_reset", "NEW line one\nNEW line two\n"),
         ],
     )
@@ -356,12 +373,14 @@ class TestLogCursor:
 
 
 # ---------------------------------------------------------------------------
-# notification event（通知中心未读数推送）
+# notification event (unread count push for the notification center)
 # ---------------------------------------------------------------------------
 
 
 class TestNotificationEvent:
-    """notification 帧由事件总线上的 inbox.changed 驱动（P5），线格式不变。"""
+    """notification frames are driven by inbox.changed on the event bus (P5); the wire
+    format is unchanged.
+    """
 
     @pytest.fixture
     def bus(self, monkeypatch):
@@ -408,7 +427,7 @@ class TestNotificationEvent:
                 await gen.aclose()
 
         assert [e["event"] for e in events] == ["status", "downloader", "notification"]
-        # 线格式与 3.x 一致：unread_count / latest_id / revision 三个字段
+        # Wire format matches 3.x: the unread_count / latest_id / revision fields
         data = json.loads(events[2]["data"])
         assert data == {"unread_count": 2, "latest_id": 9, "revision": inbox_revision()}
 
@@ -416,9 +435,10 @@ class TestNotificationEvent:
         gen, patches = self._generator(tmp_path)
         with patches[0], patches[1], patches[2], patches[3]:
             try:
-                await self._collect(gen, 3)  # 第一个 tick
-                # tick3 status、tick6 status（tick5 的 downloader 负载未变，不推）
-                # —— 中间不应再有 notification
+                await self._collect(gen, 3)  # tick 1
+                # tick3 status, tick6 status (tick5 downloader payload unchanged, not
+                # pushed)
+                # -- there must be no further notification in between
                 more = await self._collect(gen, 2)
             finally:
                 await gen.aclose()
@@ -456,11 +476,11 @@ class TestNotificationEvent:
     async def test_inbox_change_pushes_frame_immediately(self, tmp_path, bus):
         from module.notification.inbox import bump_inbox_revision, inbox_revision
 
-        # tick 设为 30s：若不是事件推送，1s 内不可能收到下一帧
+        # tick is 30s: without event push the next frame cannot arrive within 1s
         gen, patches = self._generator(tmp_path, tick=30)
         with patches[0], patches[1], patches[2], patches[3]:
             try:
-                await self._collect(gen, 3)  # 第一个 tick
+                await self._collect(gen, 3)  # tick 1
                 bump_inbox_revision()
                 [frame] = await self._collect(gen, 1)
             finally:
@@ -483,7 +503,7 @@ class TestNotificationEvent:
         gen, patches = self._generator(tmp_path, tick=30)
         with patches[0], patches[1], patches[2], patches[3]:
             try:
-                await self._collect(gen, 3)  # 第一个 tick
+                await self._collect(gen, 3)  # tick 1
                 bus.publish(Picked(torrent_id=7))
                 [frame] = await self._collect(gen, 1)
             finally:
@@ -514,7 +534,7 @@ class TestNotificationEvent:
             finally:
                 await gen.aclose()
 
-        # tick0：status + downloader（notification 查库失败）；tick1 重试成功
+        # tick0: status + downloader (notification DB query fails); tick1 retry succeeds
         assert [e["event"] for e in events] == ["status", "downloader", "notification"]
         assert json.loads(events[2]["data"])["latest_id"] == 3
         assert payload.await_count == 2

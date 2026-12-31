@@ -1,4 +1,6 @@
-"""CredentialStore + auth generation 计数 + AuthExpiredError 熔断/通知。"""
+"""CredentialStore + auth generation counter + AuthExpiredError circuit
+breaker/notification.
+"""
 
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -24,7 +26,7 @@ class TestAuthGeneration:
         before = auth_generation("prov-a")
         bump_auth_generation("prov-a")
         assert auth_generation("prov-a") == before + 1
-        # 互不影响
+        # no interference
         assert auth_generation("prov-b") == 0 or isinstance(
             auth_generation("prov-b"), int
         )
@@ -38,7 +40,8 @@ class TestCredentialStore:
         db.llm_credential.delete = AsyncMock(return_value=True)
 
         store = CredentialStore("github-copilot")
-        # Database 在方法内延迟导入（打破循环），因此 patch 源模块
+        # Database is imported lazily inside the method (to break a cycle), so patch the
+        # source module
         with patch("module.database.Database", return_value=_async_cm(db)):
             loaded = await store.load()
             await store.save(TokenSet(access_token="at-2"))
@@ -80,7 +83,9 @@ class TestEventContracts:
 
 class TestAuthExpiredBreaker:
     async def test_auth_expired_opens_breaker_and_notifies(self):
-        """AuthExpiredError：跳过失败计数阈值直接熔断，并发通知事件。"""
+        """AuthExpiredError: trip the breaker at once, skipping the failure threshold,
+        and emit the notification event concurrently.
+        """
         from module.parser import title_parser as tp
         from module.parser.analyser.providers.base import AuthExpiredError
 
@@ -105,7 +110,7 @@ class TestAuthExpiredBreaker:
             result = await tp._llm_parse("raw title")
 
         assert result is None
-        assert tp._llm_breaker_until > time.monotonic()  # 立即熔断
+        assert tp._llm_breaker_until > time.monotonic()  # trips immediately
         mock_notify.assert_called_once()
         assert mock_notify.call_args.args[0] == "codex-chatgpt"
         tp.reset_cache()

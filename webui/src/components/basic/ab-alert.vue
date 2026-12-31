@@ -1,13 +1,14 @@
 <script lang="ts" setup>
-// Soft Ink 行内提示：透明底 + 细线框，语义由加粗的彩色引导词承载 —
-// 不用图标、不用彩色填充（拒绝 AI 模板味的着色警告框）。
+// Soft Ink inline notice: transparent background + hairline border, with semantics
+// carried by a bold colored lead-in —
+// no icon, no colored fill (rejecting the tinted alert box with an AI-template feel).
 const {
   type = 'info',
   title = '',
   closable = false,
 } = defineProps<{
   type?: 'info' | 'warning' | 'danger';
-  /** 加粗引导词，如 “Feed unreachable.”（语义色只落在这里） */
+  /** Bold lead-in, e.g. “Feed unreachable.” (the semantic color lands only here) */
   title?: string;
   closable?: boolean;
 }>();
@@ -70,7 +71,7 @@ defineEmits<{ close: [] }>();
 
 .ab-alert-title {
   font-weight: 650;
-  margin-right: 4px;
+  margin-inline-end: 4px;
 
   .ab-alert--info & {
     color: var(--color-primary);

@@ -5,14 +5,14 @@ from module.utils import json_config
 
 
 class ProviderConfig(TypedDict):
-    """单个搜索源配置：URL 模板与解析该源结果所用的解析器。"""
+    """One search source: its URL template and the parser for its results."""
 
     url: str
     parser: str
 
 
 def _default_parser(site: str) -> str:
-    """旧配置没有 parser 字段时的默认规则：mikan 站点用 mikan 解析器，其余用 tmdb。"""
+    """Default for old configs without a parser: mikan for mikan, tmdb for the rest."""
     return "mikan" if site == "mikan" else "tmdb"
 
 
@@ -27,7 +27,7 @@ PROVIDER_PATH = Path("config/search_provider.json")
 
 
 def _normalize(raw: dict) -> dict[str, ProviderConfig]:
-    """兼容旧版本仅存储 URL 字符串的配置格式：{"site": "url"} -> {"site": {"url", "parser"}}。"""
+    """Accept the old format: {"site": "url"} -> {"site": {"url", "parser"}}."""
     normalized: dict[str, ProviderConfig] = {}
     for site, value in raw.items():
         if isinstance(value, str):
@@ -43,8 +43,8 @@ def _normalize(raw: dict) -> dict[str, ProviderConfig]:
 def load_provider() -> dict[str, ProviderConfig]:
     if PROVIDER_PATH.exists():
         providers = _normalize(json_config.load(PROVIDER_PATH))
-        # 旧配置文件可能缺少后来新增的内置搜索源（如 anibt）：补齐缺失项，
-        # 用户对已有站点的自定义 URL / 解析器保持不变。
+        # An old config may lack built-in sources added later (such as anibt): add the
+        # missing ones and keep the user's own URL / parser of existing sites.
         for site, config in DEFAULT_PROVIDER.items():
             providers.setdefault(site, config)
         return providers

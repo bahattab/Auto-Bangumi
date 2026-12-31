@@ -16,16 +16,17 @@ logger = logging.getLogger(__name__)
 _MIKAN_CACHE_MAX = 512
 _mikan_cache: OrderedDict[str, tuple[str, str]] = OrderedDict()
 
-# 选择新版界面的 Cookie，新版页面才带 <script id="mikan-data">
+# Cookie selecting the new UI; only new pages carry <script id="mikan-data">
 _NEW_UI_HEADERS = {"Cookie": "mikan-ui=yuzu"}
 
-# 海报 style 中 url() 的地址，引号可有可无
+# URL inside url() in the poster style; quotes optional
 _POSTER_URL_RE = re.compile(r"url\(\s*['\"]?([^'\")\s]+)")
 
 
 def reset_cache() -> None:
-    """清空 Mikan 主页解析缓存。配置重载后必须调用，否则会继续返回旧配置下
-    缓存的结果。"""
+    """Clear the Mikan homepage parse cache. Must be called after a config reload, or
+    results cached
+    under the old config are returned."""
     _mikan_cache.clear()
 
 
@@ -37,9 +38,10 @@ def _cache_result(homepage: str, result: tuple[str, str]) -> tuple[str, str]:
 
 
 def _read_classic_page(soup: BeautifulSoup) -> tuple[str, str]:
-    """从旧版页面读取番剧标题与海报路径。
+    """Read the bangumi title and poster path from the old-style page.
 
-    页面抓取失败或没有关联番剧时元素不存在，抛出的 AttributeError 由调用方处理。
+    If the fetch failed or there is no linked bangumi the elements are missing; the
+    caller handles the AttributeError.
     """
     poster_div = soup.find("div", {"class": "bangumi-poster"}).get("style")  # ty: ignore[missing-union-attribute]
     title = soup.select_one('p.bangumi-title a[href^="/Home/Bangumi/"]').text  # ty: ignore[missing-union-attribute]
@@ -48,10 +50,13 @@ def _read_classic_page(soup: BeautifulSoup) -> tuple[str, str]:
 
 
 async def _fetch_page(req: RequestContent, homepage: str) -> tuple[str, str]:
-    """返回页面内容与实际提供页面的站点根地址；抓取失败时内容为空。
+    """Return page content and the root URL of the site that served it; empty content
+    on fetch failure.
 
-    mikanime.tv 会跳转到主站：httpx 跳转时丢掉 Cookie，且跳转后的路径变成小写，
-    图片会 404。因此跨域跳转后在目标域名上重新请求，后续地址也用目标域名。
+    mikanime.tv redirects to the main site: httpx drops the Cookie on redirect and the
+    redirected path becomes lowercase,
+    so images 404. Hence after a cross-domain redirect re-request on the target domain,
+    and use it for later URLs too.
     """
     host = urlparse(homepage).hostname
     page = await req.get_url(homepage, headers=_NEW_UI_HEADERS)
@@ -62,9 +67,11 @@ async def _fetch_page(req: RequestContent, homepage: str) -> tuple[str, str]:
 
 
 async def _read_page(req: RequestContent, content: str, root: str) -> tuple[str, str]:
-    """返回番剧标题与海报路径，优先使用新版页面内嵌的结构化数据与 Public API v1。
+    """Return the bangumi title and poster path, preferring the structured data embedded
+    in new pages and Public API v1.
 
-    新旧界面并行期间默认仍是旧版，没有结构化数据时按旧版页面解析。
+    While both UIs coexist the old one is still default; without structured data parse
+    the old page.
     """
     soup = BeautifulSoup(content, "html.parser")
     data_tag = soup.find("script", id="mikan-data")
@@ -87,7 +94,7 @@ async def mikan_parser(homepage: str) -> tuple[str, str]:
         poster_url = f"{root}{poster_path}"
         img = await req.get_content(poster_url)
         suffix = poster_path.split(".")[-1]
-        # save_image 在图片下载失败（img 为 None）时返回 None
+        # save_image returns None when the image download fails (img is None)
         poster_link = await save_image(img, suffix, source_url=poster_url) or ""
         return _cache_result(homepage, (poster_link, official_title))
 

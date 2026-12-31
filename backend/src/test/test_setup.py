@@ -103,6 +103,25 @@ class TestSetupStatus:
             data = response.json()
             assert data["need_setup"] is False
 
+    def test_status_windows_executable_first_run(self, client, monkeypatch):
+        """Desktop defaults differ from Config(), yet the wizard must still open."""
+        monkeypatch.setattr("module.api.setup.sys.frozen", True, raising=False)
+        with (
+            patch("module.api.setup.SENTINEL_PATH") as mock_sentinel,
+            patch("module.api.setup.settings") as mock_settings,
+            patch("module.api.setup.VERSION", "4.0.2"),
+        ):
+            mock_sentinel.exists.return_value = False
+            mock_settings.downloader.host = "127.0.0.1:8080"
+            mock_settings.downloader.path = "C:\\Anime"
+            data = client.get("/api/v1/setup/status").json()
+            assert data["need_setup"] is True
+            assert data["download_path"] == "C:\\Anime"
+            mock_sentinel.exists.return_value = True
+            data = client.get("/api/v1/setup/status").json()
+            assert data["need_setup"] is False
+            assert data["download_path"] == ""
+
 
 class TestSetupGuard:
     def test_test_downloader_blocked_after_setup(self, client, mock_setup_complete):
@@ -389,7 +408,9 @@ class TestSetupComplete:
     def test_complete_notification_alias_saved_to_provider_field(
         self, client, mock_first_run, auth_service, provider, field, old, value
     ):
-        """向导的通用 token / chat_id 输入要写成渠道实际读取的字段。"""
+        """The wizard's generic token / chat_id inputs must be written into the fields
+        each channel actually reads.
+        """
         auth_service.authenticate_session.return_value = User(
             id=7, username="admin", password="hashed-password", enabled=True
         )
@@ -497,7 +518,9 @@ class TestSetupComplete:
 def test_test_notification_alias_reaches_provider_field(
     client, mock_first_run, provider, field, body
 ):
-    """测试通知用的配置与保存的一致：Bark 读 device_key，WeCom 读 webhook_url。"""
+    """The test notification config matches the saved one: Bark reads device_key, WeCom
+    reads webhook_url.
+    """
     seen = []
 
     class StubProvider:

@@ -43,7 +43,8 @@ _SEASON_EPISODE_WORDS = re.compile(
 _SEASON = re.compile(r"(?<!\w)(S\d{1,2}|Season\s+\d{1,2})(?!\w)", re.I)
 _ORDINAL_SEASON = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\s+Season\b", re.I)
 _CHINESE_SEASON = re.compile(r"第([零〇一二两三四五六七八九十百\d]+)[季期]")
-# Unicode 罗马数字 Ⅰ-Ⅻ（U+2160-216B）作季度标记，如 "Clevatess Ⅱ"（#1108）
+# Unicode Roman numerals Ⅰ-Ⅻ (U+2160-216B) as season markers, e.g. "Clevatess Ⅱ"
+# (#1108)
 _ROMAN_SEASON = re.compile(r"(?<![A-Za-z])[Ⅰ-Ⅻ](?![A-Za-z])")
 _EXPLICIT_EPISODE = re.compile(
     r"(?<!\w)(?:Episode|EP?\.?|#)\s*[-_. ]?\s*" r"(\d{1,4}(?:\.\d+)?)(?:v(\d+))?(?!\w)",
@@ -497,7 +498,7 @@ def _extract_numbers(working: list[_WorkingSegment], state: _State) -> None:
                 work.consume(match)
                 _extract_episode_title(work, match, state)
                 state.season = int(match.group(1))
-                # 只记季的写法（S03 / Season 2），不带集数（#1138）
+                # Only the season form (S03 / Season 2), without episode numbers (#1138)
                 state.season_raw = match.string[match.start() : match.end(1)]
                 state.set_episode(
                     _number(match.group(2)),
@@ -888,7 +889,7 @@ def _clean_fragment(text: str) -> str:
 
 def _clean_title(text: str) -> str:
     text = _clean_fragment(text)
-    # 全角破折号包裹整段标题："－魔獸之王…－" → "魔獸之王…"（#1108）
+    # Full-width dashes wrapping the whole title: "－魔獸之王…－" → "魔獸之王…" (#1108)
     text = re.sub(r"^－(.+)－$", r"\1", text).strip()
     return re.sub(r"_+", " ", text).strip()
 

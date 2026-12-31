@@ -1,12 +1,13 @@
-"""更新包签名校验（ed25519）。
+"""Update package signature verification (ed25519).
 
-信任链：CI 用私钥（GitHub Secret ``UPDATE_SIGNING_KEY``）对
-``update-bundle-*.zip`` 签名，公钥随镜像分发（``/app/ab_update_pubkey.pem``，
-位于覆盖层不会替换的位置）。``apply_update`` 在解包前验签（尽早失败），
-``boot_overlay`` 在每次启动时对留存的 zip 重新验签（安全边界——apply 时的
-校验运行在可能已被覆盖的 module 代码里，不能作为最终依据）。
+Trust chain: CI signs ``update-bundle-*.zip`` with the private key (GitHub Secret
+``UPDATE_SIGNING_KEY``); the public key ships with the image
+(``/app/ab_update_pubkey.pem``, somewhere the overlay cannot replace).
+``apply_update`` verifies before unpacking (fail early), and ``boot_overlay``
+re-verifies the retained zip on every start (the security boundary: the apply-time
+check runs in module code that may already be overlaid, so it cannot be final).
 
-签名格式：对 zip 文件全部字节做 ed25519 签名，``.sig`` 文件内容为 base64 文本。
+Signature format: ed25519 over all bytes of the zip; ``.sig`` holds base64 text.
 """
 
 import base64
@@ -15,17 +16,17 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# 相对运行时 cwd（容器内 /app，开发环境 backend/src）。
+# Relative to the runtime cwd (/app in the container, backend/src in development).
 DEFAULT_PUBKEY_PATH = Path("ab_update_pubkey.pem")
 
 
 def verify_bundle_signature(
     bundle_path: Path, signature_b64: str, pubkey_path: Path
 ) -> bool:
-    """用 pubkey_path 的 PEM 公钥验证 bundle 的 ed25519 签名。
+    """Verify the bundle's ed25519 signature with the PEM public key at pubkey_path.
 
-    任何失败（公钥缺失/损坏、签名格式错误、验签不通过、cryptography 不可用）
-    都返回 False——调用方必须拒绝该更新包。
+    Any failure (missing/corrupt key, bad signature format, verification failure,
+    cryptography unavailable) returns False: the caller must reject the package.
     """
     try:
         from cryptography.exceptions import InvalidSignature

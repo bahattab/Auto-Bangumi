@@ -6,7 +6,7 @@ export const useAppInfo = createSharedComposable(() => {
   const running = ref<boolean>(false);
   const version = ref<string>('');
 
-  // SSE 已连接时使用推送数据；否则回退到轮询。
+  // Use pushed data while SSE is connected; otherwise fall back to polling.
   watch(statusData, (data) => {
     if (!data) return;
     running.value = data.status;
@@ -14,7 +14,7 @@ export const useAppInfo = createSharedComposable(() => {
   });
 
   function getStatus() {
-    // SSE 已接管状态推送，或页面不可见时，跳过本次轮询请求。
+    // Skip this poll when SSE has taken over status pushes or the page is hidden.
     if (sseConnected.value || document.hidden) return;
     if (isLoggedIn.value) {
       apiProgram

@@ -7,7 +7,7 @@ const options = [
   { label: 'Enable + collect season', value: 'collect' },
 ];
 
-// 选项菜单由 NDropdown 传送到 document.body
+// The option menu is teleported to document.body by NDropdown
 afterEach(() => {
   document.body.innerHTML = '';
 });

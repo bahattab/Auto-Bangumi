@@ -23,7 +23,7 @@ class RequestContent(RequestURL):
         if soup:
             parsed_items = rss_parser(soup)
             torrents: list[Torrent] = []
-            # 没有有效过滤词时 pattern 为 None，表示不排除任何种子
+            # pattern is None when there are no valid filter words: exclude no torrents
             pattern = compile_filter(
                 settings.rss_parser.filter if _filter is None else _filter.split("|")
             )

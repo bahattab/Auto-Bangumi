@@ -311,8 +311,10 @@ class TestSanitizeDict:
         assert result["API_KEY"] == "********"
 
     def test_empty_sensitive_value_is_not_masked(self):
-        """空密码不打掩码：否则前端每次打开都显示一串幻影密码（TG 报告），
-        用户误以为存了密码。"""
+        """Empty passwords are not masked: otherwise the frontend shows a string of
+        phantom password dots on every open (Telegram report) and users think a password
+        is stored.
+        """
         result = _sanitize_dict({"password": "", "api_key": ""})
         assert result["password"] == ""
         assert result["api_key"] == ""
@@ -494,8 +496,9 @@ class TestRestoreMasked:
         assert sanitized["llm"]["model"] == "gpt-4o-mini"
 
     def test_list_item_deleted_restores_survivor_from_own_entry(self):
-        """删除列表首项后，幸存项的掩码密钥必须从它自己的旧值恢复，
-        不能按下标错拿被删项的密钥。"""
+        """After deleting the first list item, the survivor's masked key must be
+        restored from its own old value, not taken by index from the deleted item.
+        """
         incoming = {
             "providers": [
                 {"type": "telegram", "chat_id": "2", "token": "********"},
@@ -511,7 +514,9 @@ class TestRestoreMasked:
         assert incoming["providers"][0]["token"] == "tg-second"
 
     def test_list_reordered_restores_each_from_matching_entry(self):
-        """列表重排后，每个掩码项按自身身份（非敏感字段）匹配恢复。"""
+        """After reordering the list, each masked item is matched and restored by its
+        own identity (non-sensitive fields).
+        """
         incoming = {
             "providers": [
                 {"type": "bark", "chat_id": "b", "token": "********"},
@@ -529,8 +534,10 @@ class TestRestoreMasked:
         assert incoming["providers"][1]["token"] == "tg-token"
 
     def test_list_same_length_edited_fields_falls_back_to_index(self):
-        """长度不变时编辑了非敏感字段（无法按身份匹配）→ 按下标恢复，
-        保持旧行为：改 chat_id 不应要求重输 token。"""
+        """Same length with a non-sensitive field edited (no identity match) → restore
+        by index, keeping the old behaviour: changing chat_id must not require
+        re-entering the token.
+        """
         incoming = {
             "providers": [
                 {"type": "telegram", "chat_id": "changed", "token": "********"},
@@ -545,8 +552,10 @@ class TestRestoreMasked:
         assert incoming["providers"][0]["token"] == "tg-token"
 
     def test_list_structural_change_plus_edit_raises(self):
-        """删项 + 同时编辑幸存项的身份字段 → 无法可靠匹配，必须报错
-        而不是猜错来源静默写坏密钥。"""
+        """Deleting an item while editing a survivor's identity field → no reliable
+        match; must raise instead of guessing the source and silently writing a wrong
+        key.
+        """
         from module.api.config import MaskRestoreError
 
         incoming = {
@@ -564,8 +573,10 @@ class TestRestoreMasked:
             _restore_masked(incoming, current)
 
     def test_list_item_deleted_among_identical_identities_raises(self):
-        """两个身份完全相同（只差密钥）的项删掉一个：无法知道幸存的是哪个，
-        必须报错而不是按下标把被删项的密钥塞给幸存者。"""
+        """Deleting one of two items with identical identity (only the key differs):
+        there is no way to know which survived, so raise instead of handing the survivor
+        the deleted item's key by index.
+        """
         from module.api.config import MaskRestoreError
 
         incoming = {
@@ -583,7 +594,9 @@ class TestRestoreMasked:
             _restore_masked(incoming, current)
 
     def test_list_item_added_with_new_secret_passes(self):
-        """新增列表项带明文新密钥：无掩码,不需要匹配,不得报错。"""
+        """A new list item with a plaintext key: no mask, no matching needed, must not
+        raise.
+        """
         incoming = {
             "providers": [
                 {"type": "telegram", "chat_id": "1", "token": "********"},
@@ -602,7 +615,9 @@ class TestRestoreMasked:
     def test_config_plugin_notifier_extras_masked_and_restored(
         self, authed_client, mock_settings
     ):
-        """插件渠道的自定义字段没有 schema：读接口掩码，保存时按身份还原。"""
+        """Custom fields of a plugin channel have no schema: masked on read, restored by
+        identity on save.
+        """
         config = Config.model_validate(
             {
                 "notification": {
@@ -622,7 +637,8 @@ class TestRestoreMasked:
         )
         assert providers[0]["chat_id"] == "1"
 
-        # 删除第一个渠道后保存：插件渠道取回自己的值
+        # Save after deleting the first channel: the plugin channel gets its own value
+        # back
         providers.pop(0)
         mock_settings.model_dump.return_value = config.model_dump()
         with patch("module.api.config.settings", mock_settings):
@@ -756,7 +772,8 @@ class TestListLLMModels:
     def test_masked_key_falls_back_to_saved_key(self, authed_client):
         parser = self._mock_parser(models=["m"])
         saved = MagicMock()
-        # 掩码回退现在按提供商取值（providers[id] 覆盖 → 扁平字段兜底）
+        # Mask fallback is now resolved per provider (providers[id] override → flat
+        # field)
         saved.llm.effective.return_value = ("sk-saved", "", "")
         with (
             patch("module.api.config.settings", saved),

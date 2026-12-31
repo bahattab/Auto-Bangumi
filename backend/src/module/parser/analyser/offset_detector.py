@@ -56,14 +56,16 @@ def detect_offset_mismatch(
         suggested_season_offset = tmdb_info.last_season - parsed_season
         target_season = parsed_season + suggested_season_offset
 
-        # Check if this season has virtual season breakpoints (detected from air date gaps)
+        # Check if this season has virtual season breakpoints (detected from air date
+        # gaps)
         if (
             tmdb_info.virtual_season_starts
             and target_season in tmdb_info.virtual_season_starts
         ):
             vs_starts = tmdb_info.virtual_season_starts[target_season]
             # Calculate which virtual season the parsed_season maps to
-            # e.g., if vs_starts = [1, 29] and parsed_season = 2, we're in the 2nd virtual season
+            # e.g., if vs_starts = [1, 29] and parsed_season = 2, we're in the 2nd
+            # virtual season
             virtual_season_index = (
                 parsed_season - target_season
             )  # 0-indexed from target
@@ -73,9 +75,11 @@ def detect_offset_mismatch(
                 # First virtual season (index 0) starts at episode 1, no offset needed
                 suggested_episode_offset = vs_starts[virtual_season_index] - 1
                 reasons.append(
-                    f"RSS显示S{parsed_season}，但TMDB只有{tmdb_info.last_season}季"
-                    f"（检测到第{virtual_season_index + 1}部分从第{vs_starts[virtual_season_index]}集开始，"
-                    f"建议集数偏移+{suggested_episode_offset}）"
+                    f"RSS shows S{parsed_season}, but TMDB has only "
+                    f"{tmdb_info.last_season} season(s) "
+                    f"(part {virtual_season_index + 1} detected starting at episode "
+                    f"{vs_starts[virtual_season_index]}, "
+                    f"suggested episode offset +{suggested_episode_offset})"
                 )
                 logger.debug(
                     f"Virtual season detected: S{parsed_season} maps to "
@@ -84,14 +88,18 @@ def detect_offset_mismatch(
             else:
                 # Simple season mismatch, no episode offset needed
                 reasons.append(
-                    f"RSS显示S{parsed_season}，但TMDB只有{tmdb_info.last_season}季"
-                    f"（建议季度偏移{suggested_season_offset}，无需调整集数）"
+                    f"RSS shows S{parsed_season}, but TMDB has only "
+                    f"{tmdb_info.last_season} season(s) "
+                    f"(suggested season offset {suggested_season_offset}, "
+                    f"no episode adjustment needed)"
                 )
         else:
             # Simple season mismatch, no episode offset needed
             reasons.append(
-                f"RSS显示S{parsed_season}，但TMDB只有{tmdb_info.last_season}季"
-                f"（建议季度偏移{suggested_season_offset}，无需调整集数）"
+                f"RSS shows S{parsed_season}, but TMDB has only "
+                f"{tmdb_info.last_season} season(s) "
+                f"(suggested season offset {suggested_season_offset}, "
+                f"no episode adjustment needed)"
             )
 
         logger.debug(
@@ -110,12 +118,14 @@ def detect_offset_mismatch(
             if tmdb_info.series_status == "Returning Series":
                 confidence = "medium"
                 reasons.append(
-                    f"调整后集数{adjusted_episode}超出TMDB该季的{season_ep_count}集"
-                    f"（正在放送中，TMDB可能未更新）"
+                    f"Adjusted episode {adjusted_episode} exceeds the "
+                    f"{season_ep_count} episodes TMDB lists for this season "
+                    f"(still airing, TMDB may be out of date)"
                 )
             else:
                 reasons.append(
-                    f"调整后集数{adjusted_episode}超出TMDB该季的{season_ep_count}集"
+                    f"Adjusted episode {adjusted_episode} exceeds the "
+                    f"{season_ep_count} episodes TMDB lists for this season"
                 )
 
             logger.debug(

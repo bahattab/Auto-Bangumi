@@ -2,13 +2,13 @@ import type { PluginUiSlot } from '@autobangumi/plugin-ui';
 import type { CatalogEntry, PluginProviders, PluginsOverview } from '#/plugins';
 
 export const apiPlugins = {
-  /** 已发现的插件、状态、配置 schema 与（掩码后的）当前配置 */
+  /** Discovered plugins with status, config schema and current (masked) config */
   async list() {
     const { data } = await axios.get<PluginsOverview>('api/v1/plugins');
     return data;
   },
 
-  /** 启用/停用插件或修改配置；后端保存后立即重新应用 */
+  /** Enable/disable a plugin or change its config; the backend re-applies it right after saving */
   async update(
     id: string,
     body: { enabled?: boolean; options?: Record<string, unknown> }
@@ -28,7 +28,7 @@ export const apiPlugins = {
     return data;
   },
 
-  /** 签名目录；目录不可达（502）由调用方在页面内提示，不弹全局 toast */
+  /** Signed catalog; an unreachable catalog (502) is reported in-page by the caller, no global toast */
   async catalog() {
     const { data } = await axios.get<CatalogEntry[]>('api/v1/plugins/catalog', {
       silent: true,
@@ -36,7 +36,7 @@ export const apiPlugins = {
     return data;
   },
 
-  /** 从签名目录安装或升级插件，后端安装后即启用；version 不符时后端拒绝 */
+  /** Install or upgrade a plugin from the signed catalog; the backend enables it after install and rejects a version mismatch */
   async install(id: string, version: string) {
     const { data } = await axios.post<PluginsOverview>(
       `api/v1/plugins/${encodeURIComponent(id)}/install`,
@@ -46,7 +46,7 @@ export const apiPlugins = {
     return data;
   },
 
-  /** 卸载经签名目录安装的插件（后端拒绝内置、本地、pip 与 LLM 插件） */
+  /** Uninstall a plugin installed from the signed catalog (the backend refuses built-in, local, pip and LLM plugins) */
   async uninstall(id: string) {
     const { data } = await axios.delete<PluginsOverview>(
       `api/v1/plugins/${encodeURIComponent(id)}`
@@ -54,13 +54,13 @@ export const apiPlugins = {
     return data;
   },
 
-  /** 已启用插件声明的前端挂载点 */
+  /** Frontend mount points declared by enabled plugins */
   async ui() {
     const { data } = await axios.get<PluginUiSlot[]>('api/v1/plugins/ui');
     return data;
   },
 
-  /** 插件提供的下载器 / 通知渠道 / 搜索站点 id */
+  /** Downloader / notification channel / search site ids provided by plugins */
   async providers() {
     const { data } = await axios.get<PluginProviders>(
       'api/v1/plugins/providers'

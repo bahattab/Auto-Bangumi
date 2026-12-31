@@ -1,8 +1,9 @@
-"""应用组合根（composition root）。
+"""Application composition root.
 
-``AppContext`` 取代原先的 ``Program`` 上帝对象：由 ``create_app`` 构造、由
-lifespan 拥有其生命周期。它持有 settings、通知管理器、调度器，以及下载器状态的
-TTL 缓存，并负责启动迁移、后台任务的启停与配置热重载。
+``AppContext`` replaces the former ``Program`` god object: it is constructed by
+``create_app`` and its lifecycle is owned by the lifespan. It holds settings, the
+notification manager, the scheduler and a TTL cache of downloader state, and handles
+startup migrations, starting/stopping background tasks and config hot reload.
 """
 
 import asyncio
@@ -23,6 +24,7 @@ from module.plugin import PluginManager
 from module.plugin.host import get_registry, set_bus, set_runner
 from module.rss import RSSAnalyser
 from module.searcher.searcher import reset_cache as reset_poster_cache
+from module.translate import reset_cache as reset_translate_cache
 from module.update.auth import migrate_legacy_auth_tokens
 from module.update.startup import cache_image, first_run, run_migrations
 from module.update.version_check import refuse_legacy_data
@@ -82,15 +84,17 @@ class AppContext:
         self.notifier = notifier
         self.scheduler = scheduler
         self.analyser = analyser
-        # 插件随进程生命周期启停（lifespan），不随 /start、/stop 程序控制启停
+        # Plugins start/stop with the process lifecycle (lifespan), not with the
+        # /start and /stop program controls
         self.plugins = plugins or PluginManager(settings_obj, registry=get_registry())
         self._plugin_tasks = PluginTasks(
             scheduler, self.plugins.registry, self.plugins.breaker
         )
         self.plugin_routes = PluginRoutes(self.plugins.registry, self.plugins.breaker)
         self.plugins.on_change = self._on_plugins_changed
-        # 宿主各处（通知管理器、站内通知中心、流水线）经 module.plugin.host 发布
-        # 事件与执行钩子，统一指向本进程的插件管理器
+        # Host components (notification manager, notification center, pipeline)
+        # publish events and run hooks via module.plugin.host, all pointing at this
+        # process's plugin manager
         set_bus(self.plugins.bus)
         set_runner(self.plugins.runner)
         # Downloader-status TTL cache (was ProgramStatus.check_downloader_status).
@@ -109,11 +113,13 @@ class AppContext:
         self.first_run_boot = False
 
     async def _on_plugins_changed(self) -> None:
-        """插件加载/重载/停用后，重建依赖插件 Provider 的派生状态。"""
+        """After plugins are loaded/reloaded/disabled, rebuild derived state that
+        depends on plugin Providers."""
         await self._plugin_tasks.sync()
         self.plugin_routes.sync()
-        # 插件提供的通知渠道在插件加载后才可解析；LLM 解析器可能缓存了旧的
-        # 插件适配器。下载器客户端缓存键包含 Provider 登记项，会自动换新。
+        # Plugin notification channels can only be resolved after the plugin loads;
+        # the LLM parser may have cached an old plugin adapter. The downloader client
+        # cache key includes the Provider registration, so it updates automatically.
         self.notifier.rebuild()
         reset_llm_parser()
 
@@ -128,8 +134,9 @@ class AppContext:
         reflected without re-wiring the tasks; ``interval`` reads settings live.
         """
         analyser = RSSAnalyser()
-        # 渠道可能由插件提供，插件启动后（plugins.on_change）才首次加载，
-        # 避免启动时对插件渠道误报「未知类型」
+        # Channels may be provided by plugins and are first loaded only after plugins
+        # start (plugins.on_change), to avoid false "unknown type" reports for plugin
+        # channels at startup
         notifier = NotificationManager(load_providers=False)
         scheduler = Scheduler(
             [
@@ -228,9 +235,10 @@ class AppContext:
             self.first_run_boot = True
             self._startup_done = True
             return
-        # 低于 3.3 的数据会在这里抛 UnsupportedUpgradeError，中止启动。
+        # Data older than 3.3 raises UnsupportedUpgradeError here, aborting startup.
         Checker.check_version()
-        # 每次启动都检查 schema 版本，补跑新增或上次中断的迁移。
+        # Check the schema version on every startup and run new or previously
+        # interrupted migrations.
         await run_migrations()
         await migrate_legacy_auth_tokens()
         if not Checker.check_img_cache():
@@ -245,8 +253,9 @@ class AppContext:
         while not await self.check_downloader_status():
             reason = self._downloader_reason or "unreachable"
             if reason in ("credentials", "banned"):
-                # 凭据错误/IP 被封时等待没有意义，继续探测反而会累积失败
-                # 登录、触发（或加剧）qB 的 WebUI IP ban——立即放弃并通知。
+                # With bad credentials / a banned IP, waiting is pointless, and
+                # continuing to probe would pile up failed logins and trigger (or
+                # worsen) qB's WebUI IP ban: give up immediately and notify.
                 logger.error(
                     "Downloader rejected authentication (%s); giving up. "
                     "Program will continue but download functions will not work.",
@@ -428,9 +437,12 @@ class AppContext:
         reset_tmdb_cache()
         reset_mikan_cache()
         reset_poster_cache()
+        reset_translate_cache()
         reset_llm_parser()
-        # 用户保存了设置即视为已处理凭据问题：解除下载器的凭据失败闩锁，
-        # 允许重试（哪怕保存的值没变——qB 侧密码可能被改回来了）。
+        # The user saving settings counts as having dealt with the credential problem:
+        # release the downloader's credential-failure latch and allow a retry (even
+        # if the saved values are unchanged: the password may have been changed back
+        # on the qB side).
         clear_credential_latch()
         self.notifier.rebuild()
         await self.plugins.apply_settings()

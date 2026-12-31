@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -43,7 +44,8 @@ async def lifespan(app: FastAPI):
     ctx: AppContext = app.state.ctx
     # Run migrations before serving; failure here aborts boot loudly.
     await ctx.startup()
-    # 插件在迁移之后启动（插件 KV 表由迁移创建），且早于后台任务
+    # Plugins start after the migrations (which create their KV table) and before
+    # the background tasks
     await ctx.plugins.start()
     # First run just created the DB — do not auto-start loops (matches the old
     # Program.startup early return); the user starts them after setup.
@@ -52,7 +54,8 @@ async def lifespan(app: FastAPI):
         # supervised background task and returns immediately (CONTRACT #5),
         # so this does not block server startup.
         await ctx.start_tasks()
-    # 子应用不会运行自己的 lifespan，MCP 会话管理器在这里提供的任务组里运行
+    # A sub-application does not run its own lifespan: the MCP session manager runs
+    # in the task group provided here
     async with app.state.mcp.running():
         yield
     # Shutdown
@@ -61,18 +64,20 @@ async def lifespan(app: FastAPI):
 
 
 class _LazyMcpApp:
-    """首个通过访问控制的 /mcp 请求才导入 mcp 库、构建子应用并启动会话管理器。
+    """Imports mcp, builds the sub-application and starts the session manager on the
+    first /mcp request that passes access control.
 
-    多数用户不用 MCP，启动时不加载可省约 20 MB 内存。会话管理器的 run() 内含
-    anyio 任务组，必须在同一个任务里进出，所以它跑在 lifespan 持有的任务组里，
-    关停时随任务组取消。
+    Most users do not use MCP, and not loading it at startup saves about 20 MB of
+    memory. The session manager's run() holds an anyio task group that has to be
+    entered and left in the same task, so it runs in the task group owned by the
+    lifespan and is cancelled with it on shutdown.
     """
 
     def __init__(self, ctx: AppContext) -> None:
         self._ctx = ctx
         self._tasks: TaskGroup | None = None
         self._app: ASGIApp | None = None
-        # 并发的首批请求只构建一次
+        # Concurrent first requests build it only once
         self._lock = asyncio.Lock()
 
     @asynccontextmanager
@@ -81,7 +86,7 @@ class _LazyMcpApp:
             self._tasks = tasks
             yield
             tasks.cancel_scope.cancel()
-        # 每次 create_mcp_app 都新建会话管理器，再次启动时重新构建
+        # create_mcp_app creates a new session manager each time: rebuild on restart
         self._tasks = self._app = None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -93,7 +98,9 @@ class _LazyMcpApp:
 
     async def _build(self) -> ASGIApp:
         if self._tasks is None:
-            raise RuntimeError("MCP 只能在应用 lifespan 运行期间使用")
+            raise RuntimeError(
+                "MCP is only available while the app lifespan is running"
+            )
         from module.mcp import create_mcp_app, mcp
 
         app = create_mcp_app(self._ctx)
@@ -123,7 +130,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # SSE（text/event-stream）由中间件默认排除，不会被压缩缓冲
+    # The middleware excludes SSE (text/event-stream) by default, so it is not buffered
     app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     # mount routers
@@ -133,9 +140,9 @@ def create_app() -> FastAPI:
     # it stays reachable without auth for container/orchestrator health checks
     app.include_router(health_router)
 
-    # MCP 服务（Streamable HTTP）：用路由而不是 mount，端点才是 /mcp 本身
-    # （mount 只匹配 /mcp/...，/mcp 会被 307 重定向到 /mcp/）。访问控制在
-    # 延迟构建之前，被拒的请求不会加载 mcp 库
+    # MCP service (Streamable HTTP): a route, not a mount, so the endpoint is /mcp
+    # itself (a mount only matches /mcp/..., and /mcp gets a 307 redirect to /mcp/).
+    # Access control comes before the lazy build: rejected requests never load mcp
     app.state.mcp = _LazyMcpApp(ctx)
     app.router.routes.append(Route("/mcp", endpoint=McpAccessMiddleware(app.state.mcp)))
 
@@ -156,14 +163,17 @@ def posters(path: str):
     return FileResponse(str(resolved))
 
 
-# 前端插件组件与宿主同源（第 3.8 节），只允许加载本站脚本：远程脚本与内联脚本
-# 都被拒绝。只加在前端静态文件上，/docs 的 Swagger 页面依赖内联脚本与 CDN。
+# Front-end plugin components share the origin of the host (section 3.8), so only
+# scripts from this site may load: remote and inline scripts are refused. Applied to
+# the front-end files only, because the Swagger page at /docs needs inline scripts
+# and a CDN.
 def _spa_headers(request: Request, response: Response) -> None:
     response.headers["Content-Security-Policy"] = "script-src 'self'"
-    # 入口 HTML（含回落到 index.html 的前端路由深链接，即末段无扩展名的路径）
-    # 必须每次校验，否则会引用已不存在的旧哈希文件；assets/ 下的文件名带内容
-    # 哈希，可永久缓存。fonts/、images/ 等不带哈希，不设置。只看路径段，
-    # 带 root_path 前缀时同样适用。
+    # The entry HTML (including deep links that fall back to index.html, i.e. paths
+    # whose last segment has no extension) must be revalidated every time, or it would
+    # refer to old hashed files that are gone. File names under assets/ carry a content
+    # hash and can be cached forever; fonts/, images/ and so on do not, so no header is
+    # set. Only path segments are checked, so a root_path prefix works too.
     path = request.url.path
     last = path.rsplit("/", 1)[-1]
     if "." not in last or last.endswith(".html"):
@@ -173,15 +183,17 @@ def _spa_headers(request: Request, response: Response) -> None:
 
 
 def mount_webui(app: FastAPI, dist: Path) -> None:
-    # 前端路由优先级最低，只在没有路径操作或挂载匹配时生效；浏览器导航
-    # （Accept: text/html）到不存在的路径时回落到 index.html，其它请求返回 404
+    # Front-end routes have the lowest priority and apply only when no path operation
+    # or mount matches. Browser navigation (Accept: text/html) to an unknown path falls
+    # back to index.html; other requests get a 404
     web = APIRouter(dependencies=[Depends(_spa_headers)])
     web.frontend("/", directory=dist)
     app.include_router(web)
 
 
 if VERSION != "DEV_VERSION":
-    mount_webui(app, Path("dist"))
+    # The Windows executable unpacks the web UI to sys._MEIPASS
+    mount_webui(app, Path(getattr(sys, "_MEIPASS", ".")) / "dist")
 
 else:
 
@@ -190,14 +202,19 @@ else:
         return RedirectResponse("/docs")
 
 
-if __name__ == "__main__":
+def serve() -> None:
     host = "::" if os.getenv("IPV6") else os.getenv("HOST", "0.0.0.0")
     uvicorn.run(
         app,
         host=host,
         port=settings.program.webui_port,
         log_config=uvicorn_logging_config,
-        # 原生 SSE 没有关停监听，常开的事件流会让退出一直等到浏览器断开；
-        # 限定等待时间，/shutdown 与在线更新的重启才能按时完成
+        # Native SSE has no shutdown listener: an open event stream would delay the
+        # exit until the browser disconnects. Limit the wait so that /shutdown and
+        # the restart after an update finish on time
         timeout_graceful_shutdown=5,
     )
+
+
+if __name__ == "__main__":
+    serve()

@@ -9,8 +9,8 @@ Usage::
 
     app = create_mcp_app(ctx)  # returns a Starlette ASGI app, route it at /mcp
 
-``mcp`` 与 ``create_mcp_app`` 在首次访问时才导入（mcp 库较重）：main 启动时
-只用到 ``module.mcp.security``，不加载 mcp 库。
+``mcp`` and ``create_mcp_app`` are imported only on first access (the mcp library is
+heavy): at startup main uses only ``module.mcp.security`` and does not load it.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 def __getattr__(name: str) -> Any:
     if name not in ("mcp", "create_mcp_app"):
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-    # 导入即注册内置工具与资源
+    # Importing registers the built-in tools and resources
     from . import resources, tools
     from .server import create_mcp_starlette_app, mcp
 

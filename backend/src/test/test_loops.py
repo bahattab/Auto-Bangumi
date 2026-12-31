@@ -46,8 +46,9 @@ class TestOffsetScanTick:
         notifier.send_event.assert_awaited_once_with(event)
 
     async def test_events_forwarded_even_when_external_push_disabled(self):
-        """事件总是送达 notifier：站内落库不受 enable 开关影响（外发 gating
-        在 NotificationManager.send_event 内部）。"""
+        """Events always reach the notifier: in-app storage ignores the enable switch
+        (outbound gating is inside NotificationManager.send_event).
+        """
         event = OffsetReviewEvent(official_title="Test Anime", reason="mismatch")
         notifier = AsyncMock()
 
@@ -113,7 +114,9 @@ class TestRssTick:
         notifier.send_event.assert_awaited_once_with(events[0])
 
     async def test_events_forwarded_even_when_external_push_disabled(self):
-        """事件总是送达 notifier（站内落库），外发 gating 在 manager 内部。"""
+        """Events always reach the notifier (in-app storage); outbound gating is inside
+        the manager.
+        """
         events = [RssFailureEvent(rss_name="Feed", rss_url="u", error="e")]
         notifier = AsyncMock()
         analyser = AsyncMock()
@@ -144,7 +147,7 @@ class TestRssTick:
 
 
 def _rename_all(renamer):
-    """rename_all 的替身：返回模拟 Renamer 的结果与事件。"""
+    """rename_all stand-in: returns simulated Renamer results and events."""
 
     async def run():
         return await renamer.rename(), list(renamer.events)
@@ -294,7 +297,9 @@ class TestUpdateCheckTick:
         notifier.send_event.assert_not_awaited()
 
     async def test_silent_on_check_error(self):
-        """网络失败等 error 情况不产生通知（避免每天误报一条）。"""
+        """Errors such as network failures produce no notification (avoids a daily false
+        alarm).
+        """
         notifier = AsyncMock()
 
         with (

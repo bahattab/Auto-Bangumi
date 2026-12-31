@@ -29,7 +29,7 @@ router = APIRouter(
 
 class TorrentHashesRequest(BaseModel):
     hashes: list[str]
-    # 种子所在的下载器实例；为空时为默认实例
+    # Downloader instance holding the torrent; empty means the default instance
     downloader_id: str | None = None
 
 
@@ -55,7 +55,7 @@ def _client(downloader_id: str | None) -> DownloadClient:
 
 @router.get("/instances")
 async def get_instances():
-    """下载器实例列表（供规则 / 订阅选择下载器）。"""
+    """List of downloader instances (for rules / subscriptions to choose from)."""
     return {
         "default": settings.plugins.slots.downloader,
         "instances": [
@@ -68,7 +68,8 @@ async def get_instances():
 
 @router.get("/torrents")
 async def get_torrents():
-    """所有下载器实例的种子（每条带 downloader_id）；不可用的实例跳过。"""
+    """Torrents of all downloader instances (each with downloader_id); unavailable
+    instances are skipped."""
     torrents = await list_torrents()
     if torrents is None:
         raise HTTPException(status_code=503, detail="No downloader is reachable")
@@ -189,7 +190,7 @@ async def auto_tag_torrents():
             try:
                 client = await downloaders.get(instance_id)
             except ConnectionError as e:
-                # 不可用的实例跳过，其它实例照常打标签
+                # Skip unavailable instances; tag the others as usual
                 logger.warning("Skip auto-tag on %s: %s", instance_id, e)
                 continue
             # Get all Bangumi torrents
@@ -203,8 +204,9 @@ async def auto_tag_torrents():
                 save_path = torrent["save_path"]
                 tags = torrent.get("tags", "")
 
-                # Skip if already has an ab:<id> link tag。必须精确匹配数字 id：
-                # ab:renamed（处理完成标记）等同前缀标签不代表已关联番剧
+                # Skip if already has an ab:<id> link tag. The numeric id must be
+                # matched exactly: same-prefix tags such as ab:renamed (processing
+                # done marker) do not mean a bangumi is linked
                 if re.search(r"ab:\d+", tags):
                     continue
 

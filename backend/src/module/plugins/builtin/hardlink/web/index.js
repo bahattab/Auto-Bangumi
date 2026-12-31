@@ -1,5 +1,6 @@
-// 设置页分区：把下载根目录下已有的文件补链到媒体库（调用本插件的 POST /backfill）。
-// 无需构建：宿主在包裹元素的 Shadow DOM 中注入 --ab-* 主题变量，这里直接使用。
+// Settings section: backfill existing files under the download root into the library
+// (calls this plugin's POST /backfill).
+// No build step: the host injects --ab-* theme variables into the wrapper's Shadow DOM.
 const TEXT = {
   'zh-CN': {
     title: '链接已有文件',

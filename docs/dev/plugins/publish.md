@@ -1,103 +1,103 @@
-# 上架插件
+# List a Plugin
 
-插件的源码留在作者自己的公开 GitHub 仓库。要上架或更新插件，作者向 `EstrellaXD/Auto_Bangumi` 提交一个 PR（目标分支 `main`），新增或修改一个文件：`plugins/registry/<id>.toml`。
+The source of a plugin stays in the author's own public GitHub repository. To list or update a plugin, the author opens a PR to `EstrellaXD/Auto_Bangumi` (base branch `main`). The PR adds or edits one file: `plugins/registry/<id>.toml`.
 
-CI 自动检查这个文件指向的代码。维护者阅读代码后合并。合并后 CI 打包、签名并发布到签名目录。
+CI checks the code that this file points to. A maintainer reads the code and merges. After the merge, CI packs and signs the plugin and publishes it to the signed catalog.
 
-::: tip 版本要求
-AutoBangumi 4.0.0-beta.2 及之后的版本信任插件密钥。4.0.0-beta.1 无法从新目录安装插件。
+::: tip Version requirement
+AutoBangumi 4.0.0-beta.2 and later trust the plugin key. 4.0.0-beta.1 cannot install plugins from the new catalog.
 :::
 
-## 登记文件
+## The registry entry
 
-文件 `plugins/registry/<id>.toml` 有四个字段：
+The file `plugins/registry/<id>.toml` has four fields:
 
 ```toml
-repo = "owner/name"   # 公开的 GitHub 仓库
-commit = "<40 位完整 SHA>"   # tag 可以移动，SHA 不能
-path = "."   # 可选。插件所在子目录，默认是仓库根
-sha256 = "<64 位>"   # PR 检查打出的 zip 的 sha256；先留空，CI 会给出应填的值
+repo = "owner/name"   # public GitHub repository
+commit = "<40-char full SHA>"   # tags can move, a SHA cannot
+path = "."   # optional subdirectory of the plugin, default is the repo root
+sha256 = "<64 hex>"   # sha256 of the zip the PR check builds; leave it out first, CI tells you the value
 ```
 
-- 文件名必须等于 `plugin.toml` 里的 `id`。
-- `commit` 必须是 40 位完整 SHA。短 SHA 和 tag 会被拒绝。
-- 名称、版本、`sdk` 范围、作者、权限都从该 commit 的 `plugin.toml` 读取，不在登记文件里重复写。
-- `sha256` 绑定审查过的字节：合并后重新打包的 zip 必须与它完全相同，CI 才会签名。第一次提交 PR 时可以不写，CI 会在摘要里给出应填的值，补上后再推送一次。
+- The file name must equal the `id` in `plugin.toml`.
+- `commit` must be a full 40-character SHA. A short SHA or a tag is rejected.
+- The name, version, `sdk` range, authors and permissions come from `plugin.toml` at that commit. Do not repeat them in the entry.
+- `sha256` binds the signature to the reviewed bytes: after merge, CI signs the rebuilt zip only if it is identical. You can leave it out in the first push. CI shows the value in the summary. Add it and push again.
 
-一个 PR 可以改多个登记文件。建议一个 PR 只含一个插件。
+A PR can change several entries. We recommend one plugin per PR.
 
-## 步骤
+## Steps
 
-1. 准备仓库。仓库必须公开。`plugin.toml`、插件代码和 `tests/` 都要提交。有前端时，源码放在 `web-src/`，并提交 `package.json` 和 `pnpm-lock.yaml`。
-2. 在本地检查：
+1. Prepare the repository. It must be public. Commit `plugin.toml`, the plugin code and `tests/`. If the plugin has a frontend, put its source in `web-src/` and commit `package.json` and `pnpm-lock.yaml`.
+2. Check locally:
 
    ```bash
    ab-plugin validate .
    uv run pytest
-   pnpm install --frozen-lockfile && pnpm build   # 仅有前端时
+   pnpm install --frozen-lockfile && pnpm build   # only with a frontend
    ```
 
-   `tests/` 至少要有 1 个测试，且全部通过。`ab-plugin new` 生成的契约测试可以满足这一条。
-3. 把代码推送到公开仓库。
-4. 取得完整 SHA：
+   `tests/` must contain at least 1 test, and all tests must pass. The contract tests that `ab-plugin new` generates meet this rule.
+3. Push the code to the public repository.
+4. Get the full SHA:
 
    ```bash
    git rev-parse HEAD
    ```
 
-5. Fork `EstrellaXD/Auto_Bangumi`，新增 `plugins/registry/<id>.toml`，向 `main` 提交 PR。PR 里只能改 `plugins/registry/` 下的文件。在 PR 描述中选用插件模板（`?template=plugin.md`），逐项勾选清单。
+5. Fork `EstrellaXD/Auto_Bangumi`, add `plugins/registry/<id>.toml`, and open a PR to `main`. Change only files under `plugins/registry/`. In the PR description, use the plugin template (`?template=plugin.md`) and tick each item.
 
-## CI 规则
+## CI rules
 
-工作流 `plugin-registry.yml` 的 `check` 任务在 PR 上运行。它只有只读权限，没有任何 secret。对每个改动的登记文件，它先取回固定的 commit，再按下列规则检查。任何一条不满足，CI 拒绝该条目：
+The job `check` of the workflow `plugin-registry.yml` runs on the PR. It has read-only permissions and no secrets. For each changed entry, it first fetches the pinned commit. Then it checks the rules below. If one rule fails, CI rejects the entry:
 
-- `commit` 不是 40 位完整 SHA。
-- 文件名与清单里的 `id` 不同。
-- `id` 与内置插件冲突，或是保留 id。
-- `ab-plugin validate` 失败。
-- 更新时，版本不高于目录中已有的版本。
-- 更新时，`repo` 被修改过。要转让插件，见下文「转让插件」。
-- `tests/` 里没有测试，或有测试失败。
-- 插件有前端，但没有 `web-src/`。前端必须以源码提交在 `web-src/`，带 `package.json` 和 `pnpm-lock.yaml`。CI 用 pnpm 9 / Node 20 运行 `pnpm install --frozen-lockfile --ignore-scripts && pnpm build`，把 `@autobangumi/plugin-ui` 解析为本仓库的包，并丢弃仓库里已提交的 `web/`。
+- `commit` is not a full 40-character SHA.
+- The file name differs from the manifest `id`.
+- The `id` clashes with a built-in plugin, or it is a reserved id.
+- `ab-plugin validate` fails.
+- For an update, the version is not higher than the listed version.
+- For an update, `repo` changed. To transfer a plugin, refer to "Transfer a plugin" below.
+- `tests/` has no tests, or a test fails.
+- The plugin has a frontend but no `web-src/`. A frontend must be committed as source in `web-src/`, with `package.json` and `pnpm-lock.yaml`. CI runs `pnpm install --frozen-lockfile --ignore-scripts && pnpm build` with pnpm 9 and Node 20. It resolves `@autobangumi/plugin-ui` to the package of this repository. It discards any committed `web/`.
 
-检查通过后，CI 用 `ab-plugin pack` 打包，并写入 Job Summary：
+When the checks pass, CI packs the plugin with `ab-plugin pack` and writes a Job Summary with:
 
-- 版本变化。
-- 对比链接（更新）或目录树链接（新插件）。
-- validate 和测试结果。
-- 扩展点。
-- 声明的权限。
-- 是否有前端。
-- zip 的 sha256。
+- The version change.
+- A compare link (update) or a tree link (new plugin).
+- The validate and test results.
+- The extension points.
+- The declared permissions.
+- Whether the plugin has a frontend.
+- The sha256 of the zip.
 
-## 合并之后
+## After the merge
 
-维护者（CODEOWNERS：@EstrellaXD）在对比链接中阅读代码，再合并。
+A maintainer (CODEOWNERS: @EstrellaXD) reads the code at the compare link and merges.
 
-合并后，CI 增量重建目录：`commit` 没变的条目复用已有的 zip。然后用专用的插件签名密钥，给 `catalog.json` 和每个 zip 签名。这把密钥不是在线更新密钥。最后 CI 把文件上传到 GitHub release `plugins`。
+After the merge, CI rebuilds the catalog incrementally. An entry whose `commit` did not change reuses its existing zip. CI then signs `catalog.json` and every zip with a dedicated plugin signing key. This key is not the update key. Last, CI uploads the files to the GitHub release `plugins`.
 
-用户通过 `GET /api/v1/plugins/catalog` 看到新插件或新版本。签名与目录格式见 [签名与分发](/dev/plugins/signing)。
+A user sees the new plugin or version through `GET /api/v1/plugins/catalog`. For the catalog format and the signature, refer to [Signing and Distribution](/dev/plugins/signing).
 
-## 更新插件
+## Update a plugin
 
-1. 在自己的仓库里改代码，并提高 `plugin.toml` 里的 `version`。
-2. 推送，用 `git rev-parse HEAD` 取得新的完整 SHA。
-3. 向 `main` 提交 PR，把 `plugins/registry/<id>.toml` 里的 `commit` 改成新 SHA，再按 CI 摘要更新 `sha256`。
+1. Change the code in your repository and raise `version` in `plugin.toml`.
+2. Push, then get the new full SHA with `git rev-parse HEAD`.
+3. Open a PR to `main`. In `plugins/registry/<id>.toml`, change `commit` to the new SHA, then set `sha256` to the value from the CI summary.
 
-版本必须高于目录中已有的版本，否则 CI 拒绝。
+The version must be higher than the listed version. If not, CI rejects the PR.
 
-## 转让插件
+## Transfer a plugin
 
-更新时不能修改 `repo`。要把插件转给另一个仓库，分两个 PR：
+You cannot change `repo` in an update. To move a plugin to another repository, use two PRs:
 
-1. 第一个 PR 删除 `plugins/registry/<id>.toml`。
-2. 合并后，第二个 PR 用新的 `repo` 重新添加这个文件。此时按新插件检查，版本不受旧版本限制。
+1. The first PR removes `plugins/registry/<id>.toml`.
+2. After it is merged, the second PR adds the file again with the new `repo`. CI then checks it as a new plugin, so the old version does not limit it.
 
-## 下架插件
+## Remove a plugin
 
-提交 PR 删除 `plugins/registry/<id>.toml`。合并后，该插件从目录中移除。用户已经安装的副本不会被删除。
+Open a PR that removes `plugins/registry/<id>.toml`. After the merge, the plugin leaves the catalog. Copies that users already installed are not deleted.
 
-## 依赖与再分发
+## Dependencies and redistribution
 
-- 插件只能依赖标准库和 AutoBangumi 已有的包。需要第三方纯 Python 库时，放进 `vendor/`。
-- 不要求许可证。但提交 PR 即表示作者同意 AutoBangumi 在其 release 中再分发打包后的插件。
+- A plugin can depend only on the standard library and on packages that AutoBangumi already ships. Put third-party pure-Python libraries in `vendor/`.
+- A license is not required. But by opening the PR, the author agrees that AutoBangumi redistributes the packed plugin in its release.

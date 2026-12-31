@@ -27,16 +27,19 @@ _MEDIA_SUFFIXES = frozenset({".mp4", ".mkv"})
 _SUBTITLE_SUFFIXES = frozenset({".ass", ".srt"})
 _MEDIA_KINDS = get_args(MediaKind)
 
-# Windows/qB 保留字符 + 控制字符：出现在路径片段里会被下载器拆成多级
-# 目录或直接丢字（qB 静默截断），必须在拼路径前替换掉 (#721)
+# Windows/qB reserved characters + control characters: in a path segment the
+# downloader splits them into nested directories or drops text (qB truncates
+# silently), so they must be replaced before joining paths (#721)
 _ILLEGAL_PATH_CHARS_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def sanitize_path_fragment(name: str) -> str:
-    """把单个路径片段（文件夹名或文件名，不含分隔符）里的保留字符替换为空格。
+    """Replace reserved characters in one path segment (folder or file name, without
+    separators) with spaces.
 
-    多余空白折叠为单个空格；Windows 不允许目录/文件名以点或空格结尾，
-    一并去掉。幂等：对已合法的名字原样返回。
+    Extra whitespace collapses to one space; Windows disallows directory/file names
+    ending in a dot or space, so those are stripped too. Idempotent: valid names are
+    returned unchanged.
     """
     cleaned = _ILLEGAL_PATH_CHARS_RE.sub(" ", name)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
@@ -44,7 +47,7 @@ def sanitize_path_fragment(name: str) -> str:
 
 
 class SuffixMediaFiles:
-    """宿主自带的 ``media_files`` Provider：按扩展名区分正片与字幕。"""
+    """The host's ``media_files`` Provider: video vs subtitle by extension."""
 
     def classify(self, path: str) -> MediaKind:
         suffix = Path(path).suffix.lower()
@@ -56,7 +59,8 @@ class SuffixMediaFiles:
 
 
 def check_files(files: list[dict]):
-    # 选中的实现未登记（插件停用或被熔断）时退回宿主实现
+    # Fall back to the host implementation when the selected one is not registered
+    # (plugin disabled or tripped)
     providers = plugin_host.get_registry().providers(points.MEDIA_FILES)
     core = providers[CORE_ID]
     entry = providers.get(settings.plugins.slots.media_files) or core
@@ -72,7 +76,8 @@ def check_files(files: list[dict]):
         lambda result: all(kind in _MEDIA_KINDS for kind in result),
     )
     if not ok:
-        # 插件抛出异常或返回了无效类别（已计入熔断）：本次按宿主实现分类
+        # The plugin raised or returned an invalid category (counted towards the
+        # breaker): classify with the host implementation this time
         kinds = classify(core.factory())
     media_list = [name for name, kind in zip(names, kinds) if kind == "media"]
     subtitle_list = [name for name, kind in zip(names, kinds) if kind == "subtitle"]
@@ -82,7 +87,8 @@ def check_files(files: list[dict]):
 def path_to_bangumi(
     save_path: PathLike[str] | str, torrent_name: str = "", root: str | None = None
 ):
-    """``root`` 为种子所在下载器实例的下载目录，缺省为默认实例的。"""
+    """``root`` is the download directory of the torrent's downloader instance; the
+    default instance's if omitted."""
     # Use PureWindowsPath regardless of the host AB runs on: it accepts
     # both "\" and "/" separators, so a qBittorrent-on-Windows save_path
     # reaching a Linux AB still splits into segments correctly (#1016).
@@ -114,8 +120,8 @@ def _media_folder(data: Bangumi | BangumiUpdate | Movie | MovieUpdate) -> str:
     folder = sanitize_path_fragment(f"{title} ({data.year})" if data.year else title)
     if folder:
         return folder
-    # 标题全由保留字符组成时清洗结果为空——不能让所有这类条目
-    # 坍缩到同一个下载目录里
+    # A title made only of reserved characters sanitizes to empty; such entries must
+    # not all collapse into the same download directory
     return "Unknown Bangumi"
 
 
@@ -124,7 +130,7 @@ def gen_save_path(
 ) -> str:
     """Generate save path for a bangumi.
 
-    ``root`` 为目标下载器实例的下载目录，缺省为默认实例的。
+    ``root`` is the target instance's download directory; the default's if omitted.
 
     The save path uses the adjusted season number (season + season_offset)
     so files are saved directly to the correct season folder.
@@ -136,12 +142,12 @@ def gen_save_path(
     folder = _media_folder(data)
     episode_type = getattr(data, "episode_type", "episode")
     if isinstance(data, (Movie, MovieUpdate)) or episode_type == "movie":
-        # 电影/剧场版：Title (Year)/Title (Year).ext，不建 Season 子目录
+        # Movie/theatrical: Title (Year)/Title (Year).ext, no Season subdirectory
         return str(Path(root or settings.downloader.path) / folder)
     # Apply season_offset to get the adjusted season number for the folder
     adjusted_season = data.season + getattr(data, "season_offset", 0)
-    # 季号下限：普通剧集最小为 1——偏移到 Season 0 会被 Plex/Jellyfin 当作
-    # 特别篇；只有特别篇（special）允许合法落入第 0 季
+    # Season floor: at least 1 for regular episodes (offsetting to Season 0 makes
+    # Plex/Jellyfin treat them as specials); only specials may land in season 0
     min_season = 0 if episode_type == "special" else 1
     if adjusted_season < min_season:
         adjusted_season = data.season
@@ -155,11 +161,12 @@ def gen_save_path(
 
 
 def save_path_for(data: Bangumi | BangumiUpdate, root: str) -> str:
-    """番剧在某个下载器实例上的保存目录。
+    """Save directory of a bangumi on a downloader instance.
 
-    已存的目录在该实例下载目录之下时沿用；否则它是按另一个实例的下载目录
-    生成的（默认实例切换、规则的实例被删除、订阅指向别的实例），按 ``root``
-    重新生成。用 PureWindowsPath 比较，``\\`` 与 ``/`` 分隔的目录都能认出。
+    A stored directory under that instance's download directory is kept; otherwise it
+    was built from another instance's (default instance switched, the rule's instance
+    deleted, subscription pointing elsewhere) and is rebuilt from ``root``.
+    PureWindowsPath comparison recognizes both ``\\`` and ``/`` separated paths.
     """
     if data.save_path and PureWindowsPath(data.save_path).is_relative_to(
         PureWindowsPath(root)

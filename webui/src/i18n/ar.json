@@ -1,0 +1,1022 @@
+{
+  "config": {
+    "apply": "تطبيق",
+    "cancel": "إلغاء",
+    "discard": "تجاهل",
+    "discard_confirm": "هل تريد تجاهل التغييرات غير المحفوظة؟",
+    "leave_confirm": "لديك تغييرات غير محفوظة. هل تريد المغادرة وتجاهلها؟",
+    "no_match": "لا توجد إعدادات تطابق البحث",
+    "restart_confirm": "سيُعاد تشغيل AutoBangumi عند الحفظ لتطبيق الإعدادات الجديدة. هل تريد المتابعة؟",
+    "save_restart": "حفظ وإعادة التشغيل",
+    "search_placeholder": "ابحث في الإعدادات…",
+    "unsaved_count": "تغيير واحد غير محفوظ | تغييرات غير محفوظة: {count}",
+    "unsaved_none": "لا توجد تغييرات غير محفوظة",
+    "downloader_set": {
+      "aria2_hint": "عند استخدام aria2، أدخل رمز RPC السري في حقل كلمة المرور (يُتجاهل اسم المستخدم). مثال على المضيف: 172.17.0.1:6800",
+      "host": "المضيف",
+      "password": "كلمة المرور",
+      "path": "مسار التنزيل",
+      "ssl": "SSL",
+      "title": "إعدادات برنامج التنزيل",
+      "type": "نوع برنامج التنزيل",
+      "username": "اسم المستخدم",
+      "add": "إضافة",
+      "default": "افتراضي",
+      "set_default": "تعيين كافتراضي",
+      "delete": "حذف برنامج التنزيل",
+      "delete_confirm": "هل تريد حذف برنامج التنزيل \"{id}\"؟ ستنتقل القواعد التي تستخدمه إلى برنامج التنزيل الافتراضي، ولن تتأثر ملفات التورنت الموجودة فيه.",
+      "new_id": "معرّف برنامج التنزيل الجديد",
+      "id_invalid": "استخدم الأحرف الإنجليزية والأرقام و- و_ فقط.",
+      "id_taken": "هذا المعرّف موجود بالفعل.",
+      "new_id_hint": "اسم لبرنامج التنزيل هذا: أحرف إنجليزية وأرقام و- و_.",
+      "plugin_label": "{id} (إضافة)"
+    },
+    "llm_set": {
+      "api_key": "مفتاح API",
+      "base_url": "عنوان URL الأساسي",
+      "cache_ttl": "مدة تخزين النتائج مؤقتًا (بالثواني)",
+      "enable": "تفعيل التحليل بنموذج لغوي (LLM)",
+      "failure_backoff": "مدة التوقف بعد الإخفاقات (بالثواني)",
+      "failure_threshold": "عدد الإخفاقات قبل التوقف",
+      "hint": "يعمل المزوّد openai مع أي خادم متوافق مع OpenAI (مثل DeepSeek وOllama وLM Studio وOpenRouter). النموذجان claude-haiku-4-5 وgemini-2.5-flash خياران اقتصاديان.",
+      "max_concurrency": "الحد الأقصى للطلبات المتزامنة",
+      "mode": "وضع التحليل",
+      "models_failed": "تعذّر جلب قائمة النماذج؛ تحقق من مفتاح API ومن عنوان URL الأساسي.",
+      "mode_fallback": "احتياطي (التعابير النمطية أولًا)",
+      "mode_primary": "أساسي (النموذج اللغوي أولًا)",
+      "model": "النموذج",
+      "provider": "المزوّد",
+      "timeout": "مهلة الطلب (بالثواني)",
+      "title": "محلل النموذج اللغوي (LLM)",
+      "group_builtin": "مدمج",
+      "group_installed": "إعدادات مسبقة مثبّتة",
+      "group_subscription": "اشتراك",
+      "group_available": "متاح للتنزيل",
+      "not_installed": "لم يُثبَّت هذا المزوّد بعد.",
+      "install": "تثبيت",
+      "install_success": "ثُبّت المزوّد",
+      "install_failed": "فشل التثبيت",
+      "uninstall": "إلغاء التثبيت",
+      "connect": "اتصال",
+      "disconnect": "قطع الاتصال",
+      "connected_as": "متصل باسم {account}",
+      "risk_notice": "يستخدم هذا المزوّد طريقة اشتراك غير رسمية. قد يخالف استخدامها من طرف ثالث شروط الشركة المقدّمة للخدمة، وقد يؤدي إلى تقييد حسابك. المتابعة على مسؤوليتك.",
+      "risk_cancel": "إلغاء",
+      "risk_confirm": "التثبيت على أي حال",
+      "auth_open_link": "افتح هذا الرابط على أي جهاز، وامنح الإذن، ثم الصق الرمز أدناه:",
+      "auth_paste_code": "الصق الرمز أو رابط إعادة التوجيه هنا",
+      "auth_device_hint": "افتح هذا الرابط وأدخل الرمز لمنح الإذن:",
+      "auth_pending": "في انتظار منح الإذن…",
+      "auth_failed": "فشل منح الإذن"
+    },
+    "manage_set": {
+      "delete_bad_torrent": "حذف ملفات التورنت المعطوبة",
+      "enable": "تفعيل",
+      "eps": "إكمال الحلقات الناقصة",
+      "group_tag": "إضافة وسم المجموعة",
+      "method": "طريقة إعادة التسمية",
+      "revision_conflict_hint": "عند تفعيل الاستبدال، لا يُحذف التورنت القديم وبياناته إلا بعد اعتماد الإصدار الأحدث بنجاح.",
+      "revision_conflict_hold": "الاحتفاظ بالملف الحالي",
+      "revision_conflict_policy": "سياسة تعارض الإصدارات",
+      "revision_conflict_replace": "الاستبدال بالإصدار الأحدث",
+      "title": "إعدادات الإدارة",
+      "track_orphans": "تتبّع ملفات التورنت غير المطابقة",
+      "strategy_labels": {
+        "pn": "عنوان الإصدار",
+        "advance": "العنوان الرسمي",
+        "template": "قالب مخصص",
+        "none": "الإبقاء على الأسماء الأصلية"
+      }
+    },
+    "media_player_set": {
+      "title": "إعدادات مشغّل الوسائط",
+      "type": "النوع",
+      "url": "عنوان URL للمشغّل"
+    },
+    "normal_set": {
+      "debug": "تصحيح الأخطاء",
+      "rename_interval": "الفاصل بين عمليات إعادة التسمية (بالثواني)",
+      "rss_interval": "الفاصل بين عمليات فحص RSS (بالثواني)",
+      "title": "الإعدادات العامة",
+      "web_port": "منفذ واجهة الويب"
+    },
+    "notification_set": {
+      "title": "إعدادات الإشعارات",
+      "enable": "تفعيل",
+      "enabled": "مفعّل",
+      "disabled": "معطّل",
+      "type": "النوع",
+      "token": "الرمز المميز",
+      "chat_id": "معرّف المحادثة",
+      "add_provider": "إضافة مزوّد",
+      "edit_provider": "تعديل المزوّد",
+      "remove": "إزالة",
+      "remove_confirm": "هل تريد إزالة مزوّد الإشعارات هذا؟",
+      "edit": "تعديل",
+      "test": "اختبار",
+      "enable_provider": "تفعيل",
+      "disable": "تعطيل",
+      "test_success": "نجح الاختبار",
+      "test_failed": "فشل الاختبار",
+      "plugin_label": "{id} (إضافة)",
+      "plugin_hint": "هذه القناة مصدرها إضافة ولا حقول لها هنا. أدخل بيانات اعتمادها في خيارات الإضافة ضمن قسم الإضافات.",
+      "bark_sound": "الصوت (اختياري)",
+      "bark_group": "المجموعة (اختياري)",
+      "bark_level": "مستوى المقاطعة (اختياري)",
+      "bark_icon": "رابط الأيقونة (اختياري؛ الملصق افتراضيًا)",
+      "bark_url": "الرابط الذي يُفتح عند النقر (اختياري)",
+      "device_key": "مفتاح الجهاز",
+      "server_url": "عنوان URL للخادم",
+      "server_url_optional": "عنوان URL للخادم (اختياري)",
+      "template": "القالب (JSON)"
+    },
+    "parser_set": {
+      "enable": "تفعيل",
+      "engine": "محلل العناوين",
+      "engine_classic": "المحلل التقليدي (مستقر)",
+      "engine_tokenizer": "المحلل الشامل (تجريبي)",
+      "engine_hint": "يحافظ المحلل التقليدي على سلوك التحليل الحالي. ويدعم المحلل التجريبي الحلقات وOVA والأفلام ونطاقات الحلقات والمجموعات المختلطة. ولا ينتقل أي منهما إلى الآخر تلقائيًا.",
+      "exclude": "استبعاد",
+      "language": "اللغة",
+      "source": "المصدر",
+      "title": "إعدادات المحلل",
+      "token": "الرمز المميز",
+      "type": "نوع المحلل",
+      "url": "عنوان URL مخصص"
+    },
+    "proxy_set": {
+      "enable": "تفعيل",
+      "host": "المضيف",
+      "password": "كلمة المرور",
+      "port": "المنفذ",
+      "title": "إعدادات الوكيل (Proxy)",
+      "type": "نوع الوكيل",
+      "username": "اسم المستخدم"
+    },
+    "network_set": {
+      "bgm_base_url": "عنوان URL لواجهة Bangumi API",
+      "title": "إعدادات الشبكة",
+      "tmdb_api_key": "مفتاح TMDB API (اختياري)",
+      "tmdb_base_url": "عنوان URL لواجهة TMDB API"
+    },
+    "security_set": {
+      "title": "الأمان",
+      "hint": "قائمة السماح لتسجيل الدخول: تركها فارغة يسمح لجميع عناوين IP. قائمة السماح لـ MCP: تركها فارغة يمنع كل وصول.",
+      "login_whitelist": "قائمة عناوين IP المسموح لها بتسجيل الدخول",
+      "login_tokens": "رموز API لتسجيل الدخول",
+      "mcp_whitelist": "قائمة عناوين IP المسموح لها بـ MCP",
+      "mcp_tokens": "رموز API الخاصة بـ MCP"
+    },
+    "search_provider_set": {
+      "title": "مزوّد البحث",
+      "add_new": "إضافة مزوّد",
+      "remove": "إزالة",
+      "add_title": "إضافة مزوّد بحث",
+      "edit_title": "تعديل مزوّد البحث",
+      "name": "الاسم",
+      "name_placeholder": "مثال: mikan",
+      "url": "قالب عنوان URL",
+      "url_placeholder": "https://example.com/search?q=%s",
+      "url_hint": "استخدم %s في عنوان URL مكان كلمات البحث",
+      "url_missing_placeholder": "يجب أن يحتوي عنوان URL على %s مكان كلمات البحث",
+      "default": "افتراضي",
+      "no_providers": "لم يُضبط أي مزوّد بحث",
+      "delete_confirm": "هل تريد بالتأكيد حذف هذا المزوّد؟",
+      "load_failed": "تعذّر تحميل مزوّدي البحث",
+      "save_failed": "تعذّر حفظ مزوّدي البحث",
+      "save_success": "حُفظ مزوّدو البحث",
+      "mode_custom": "عنوان URL مخصص",
+      "mode_nexusphp": "موقع PT (NexusPHP)",
+      "name_placeholder_nexusphp": "مثال: audiences",
+      "base_url": "عنوان URL للموقع",
+      "base_url_placeholder": "https://audiences.me",
+      "passkey": "مفتاح Passkey",
+      "passkey_placeholder": "مفتاح Passkey من لوحة تحكم المستخدم في الموقع",
+      "category_id": "معرّف الفئة (اختياري)",
+      "category_id_placeholder": "مثال: 402",
+      "nexusphp_hint": "ينشئ قالب بحث torrentrss.php من مفتاحك. ملاحظة: يتجاهل NexusPHP الأصلي معامل البحث ويعيد دائمًا أحدث ملفات التورنت؛ تأكد في موقعك من أن بحث RSS يصفّي النتائج فعلًا.",
+      "category_id_invalid": "يجب أن تكون معرّفات الفئات أرقامًا (افصل بينها بفواصل عند التعدد)"
+    },
+    "plugins_set": {
+      "title": "الإضافات",
+      "empty": "لم يُعثر على إضافات. ثبّت إضافة من متجر الإضافات، أو ضع مجلد الإضافة (باسم معرّفها) في config/plugins/local/ أو ثبّتها باستخدام pip، ثم أعد التشغيل.",
+      "allow_unsigned": "السماح بالإضافات غير الموقّعة",
+      "allow_unsigned_hint": "الإضافات القادمة من المجلد المحلي أو من pip غير موقّعة، ولا تُحمّل إلا عند تفعيل هذا الخيار. تعمل الإضافات داخل AutoBangumi بصلاحيات كاملة، فلا تفعّل إلا ما تثق به.",
+      "enabled": "مفعّلة",
+      "state_active": "تعمل",
+      "state_disabled": "معطّلة",
+      "state_error": "خطأ",
+      "source_builtin": "مدمجة",
+      "source_local": "محلية",
+      "source_pip": "pip",
+      "unsigned": "غير موقّعة",
+      "permissions": "الأذونات المصرّح بها: {list}",
+      "options": "الخيارات",
+      "no_options": "لا خيارات لهذه الإضافة",
+      "options_unavailable": "نموذج الخيارات غير متاح لهذه الإضافة بعد. تحتاج الإضافات غير الموقّعة إلى تفعيل «السماح بالإضافات غير الموقّعة»، والإضافة التي تعذّر تحميلها يظهر خطؤها أعلاه.",
+      "add_row": "إضافة صف",
+      "remove_row": "إزالة",
+      "unsupported_field": "لا يمكن تعديل هذا النوع من الحقول هنا بعد؛ عدّل config.json مباشرة",
+      "save": "حفظ الخيارات",
+      "save_success": "حُفظت خيارات الإضافة وطُبّقت",
+      "save_failed": "تعذّر حفظ خيارات الإضافة",
+      "load_failed": "تعذّر تحميل الإضافات",
+      "plugin_provided": "من إضافة",
+      "source_catalog": "الفهرس",
+      "uninstall": "إلغاء التثبيت",
+      "uninstall_confirm_title": "هل تريد إلغاء تثبيت {name}؟",
+      "uninstall_confirm_body": "ستُحذف ملفات الإضافة. وتبقى خياراتها في config.json وتُطبّق مجددًا إن أعدت تثبيتها.",
+      "uninstall_success": "أُلغي تثبيت الإضافة",
+      "uninstall_failed": "تعذّر إلغاء تثبيت الإضافة",
+      "retry": "إعادة المحاولة",
+      "enabled_for": "تفعيل {name}",
+      "unsaved": "تغييرات غير محفوظة",
+      "remove_row_n": "إزالة الصف {n} من {field}",
+      "point_labels": {
+        "downloader": "برنامج التنزيل",
+        "notifier": "قناة الإشعارات",
+        "llm_provider": "مزوّد LLM",
+        "search_site": "موقع البحث",
+        "scheduled_task": "مهمة مجدولة",
+        "metadata_provider": "مصدر البيانات الوصفية",
+        "torrent_filter": "مرشّح التورنت",
+        "title_parsed": "تصحيح تحليل العنوان",
+        "torrent_adding": "طلب إضافة التورنت",
+        "http_request": "ترويسات طلب HTTP",
+        "api_router": "مسارات API",
+        "mcp_tool": "أداة MCP",
+        "mcp_resource": "مورد MCP",
+        "message_template": "قالب الرسالة",
+        "rename_strategy": "طريقة إعادة التسمية",
+        "media_files": "اختيار ملفات الوسائط",
+        "conflict_policy": "سياسة تعارض الإصدارات"
+      },
+      "permission_labels": {
+        "fs_write": "كتابة الملفات",
+        "network": "الوصول إلى الشبكة",
+        "filesystem": "الوصول إلى نظام الملفات",
+        "subprocess": "تشغيل أوامر خارجية"
+      },
+      "disable": "تعطيل",
+      "disable_confirm_title": "هل تريد تعطيل {name}؟",
+      "in_use": "تستخدم الإعدادات التالية هذه الإضافة وستتوقف عن العمل: {list}.",
+      "uses_downloader": "برنامج التنزيل {id}",
+      "uses_notifier": "قناة الإشعارات {type}",
+      "uses_rename": "طريقة إعادة التسمية {name}",
+      "remove_row_confirm_title": "هل تريد إزالة الصف {n} من {field}؟",
+      "remove_row_confirm_body": "ستُحذف القيم الموجودة في هذا الصف عند حفظ الخيارات.",
+      "field_required": "مطلوب",
+      "field_min": "يجب ألا تقل القيمة عن {n}",
+      "field_max": "يجب ألا تزيد القيمة على {n}",
+      "market_hint": "ثبّت الإضافات وحدّثها من متجر الإضافات.",
+      "open_market": "فتح متجر الإضافات",
+      "reason": {
+        "not_enabled": "غير مفعّلة",
+        "unsigned_blocked": "لا تُحمّل الإضافات غير الموقّعة إلا عند تفعيل «السماح بالإضافات غير الموقّعة»."
+      }
+    },
+    "translator_set": {
+      "title": "الترجمة التلقائية",
+      "enable": "ترجمة النصوص الخارجية",
+      "base_url": "خادم LibreTranslate خاص بك (اختياري)",
+      "api_key": "مفتاح LibreTranslate API (اختياري)",
+      "hint": "تُعرض العناوين وأسماء الخلاصات والأخطاء ونصوص الإضافات بلغة الواجهة (العربية أو الإنجليزية). وتبقى أسماء الملفات والقواعد بنصها الأصلي. ما لم تضبط خادمًا خاصًا بك، تُرسَل النصوص إلى ترجمة Google، أو إلى MyMemory إن لم تستجب Google."
+    }
+  },
+  "downloader": {
+    "hit": "يرجى ضبط برنامج التنزيل",
+    "empty": {
+      "title": "لم يُضبط برنامج التنزيل",
+      "subtitle": "اربط برنامج التنزيل لديك لإدارة ملفات التورنت من هنا",
+      "step1_title": "افتح الإعدادات",
+      "step1_desc": "انتقل إلى صفحة الإعدادات وابحث عن قسم برنامج التنزيل.",
+      "step2_title": "أدخل بيانات الاتصال",
+      "step2_desc": "اضبط عنوان مضيف qBittorrent واسم المستخدم وكلمة المرور.",
+      "step3_title": "استخدم برنامج التنزيل",
+      "step3_desc": "بعد الضبط، ستظهر واجهة برنامج التنزيل هنا مباشرة."
+    },
+    "empty_torrents": "لا ملفات تورنت في فئة Bangumi",
+    "selected": "محدد",
+    "torrent": {
+      "name": "الاسم",
+      "progress": "التقدم",
+      "status": "الحالة",
+      "size": "الحجم",
+      "dlspeed": "سرعة التنزيل",
+      "upspeed": "سرعة الرفع",
+      "peers": "البذور/الأقران",
+      "instance": "برنامج التنزيل"
+    },
+    "state": {
+      "downloading": "قيد التنزيل",
+      "seeding": "قيد البذر",
+      "paused": "متوقف مؤقتًا",
+      "stalled": "متعثّر",
+      "queued": "في قائمة الانتظار",
+      "checking": "قيد الفحص",
+      "error": "خطأ",
+      "metadata": "جلب البيانات الوصفية"
+    },
+    "action": {
+      "pause": "إيقاف مؤقت",
+      "resume": "استئناف",
+      "delete": "حذف",
+      "delete_confirm": "هل تريد إزالة ملفات التورنت المحددة من برنامج التنزيل؟ ستبقى الملفات التي نُزّلت."
+    }
+  },
+  "homepage": {
+    "load_failed": {
+      "title": "تعذّر تحميل اشتراكاتك",
+      "subtitle": "لم يستجب الخادم. تأكد من أن AutoBangumi يعمل ثم أعد المحاولة.",
+      "retry": "إعادة المحاولة"
+    },
+    "empty": {
+      "title": "لا اشتراكات بعد",
+      "subtitle": "ابدأ بإضافة أول خلاصة RSS",
+      "step1_title": "أضف خلاصة RSS",
+      "step1_desc": "اضغط زر «إضافة» في الشريط العلوي والصق رابط RSS من مصدر الأنمي لديك.",
+      "step2_title": "اضبط برنامج التنزيل",
+      "step2_desc": "انتقل إلى الإعدادات واضبط الاتصال ببرنامج التنزيل (مثل qBittorrent).",
+      "step3_title": "استرخِ واستمتع",
+      "step3_desc": "سينزّل AutoBangumi الحلقات الجديدة ويعيد تسميتها تلقائيًا.",
+      "add_rss_btn": "إضافة خلاصة RSS"
+    },
+    "rule": {
+      "apply": "تطبيق",
+      "delete": "حذف",
+      "delete_confirm": "ستُحذف هذه القاعدة. لا يمكن التراجع عن ذلك.",
+      "delete_files_label": "حذف الملفات التي نُزّلت أيضًا",
+      "cancel_btn": "إلغاء",
+      "disable": "تعطيل",
+      "edit": "تعديل",
+      "edit_rule": "تعديل القاعدة",
+      "tab_rule": "القاعدة",
+      "enable": "تفعيل",
+      "enable_hit": "هل تريد تفعيل هذه القاعدة؟",
+      "enable_rule": "تفعيل القاعدة",
+      "exclude": "استبعاد",
+      "no_btn": "لا",
+      "official_title": "العنوان الرسمي",
+      "episode_offset": "إزاحة الحلقة",
+      "air_weekday": "يوم العرض",
+      "season_offset": "إزاحة الموسم",
+      "auto_detect": "كشف تلقائي",
+      "needs_review": "يحتاج إلى مراجعة",
+      "preferred_group": "المجموعة المفضلة",
+      "preferred_resolution": "الدقة المفضلة",
+      "preferred_hint": "عند ضبطها، يتخطى تحديث RSS الإصدارات المكررة غير المطابقة ما دام الإصدار المفضل متوفرًا.",
+      "episode_type": "نوع المحتوى",
+      "type_episode": "مسلسل",
+      "type_movie": "فيلم",
+      "type_special": "حلقة خاصة",
+      "archive": "أرشفة",
+      "unarchive": "إلغاء الأرشفة",
+      "archived": "مؤرشف",
+      "archived_section": "المؤرشفة ({count})",
+      "select_hint": "وُجدت عدة قواعد لهذا الأنمي. اختر واحدة لتعديلها:",
+      "filter": "المرشّح",
+      "unnamed": "قاعدة بلا اسم",
+      "season": "الموسم",
+      "year": "السنة",
+      "yes_btn": "نعم",
+      "view_torrents": "عرض ملفات التورنت",
+      "downloader": "برنامج التنزيل",
+      "downloader_default": "الافتراضي ({id})"
+    },
+    "others": {
+      "title": "ملفات تورنت غير مطابقة"
+    },
+    "torrents": {
+      "title": "ملفات التورنت",
+      "delete": "حذف",
+      "deleteAll": "حذف الكل",
+      "downloaded": "نُزّل",
+      "empty": "لا ملفات تورنت",
+      "confirm_clear": "هل تريد بالتأكيد حذف جميع ملفات التورنت؟ لا يمكن التراجع عن ذلك.",
+      "select_all": "تحديد الكل",
+      "deselect_all": "إلغاء تحديد الكل",
+      "delete_selected": "حذف ({count})",
+      "deleted_one": "حُذف التورنت {id}",
+      "deleted_count": "عدد ملفات التورنت المحذوفة: {count}",
+      "cleared_all": "حُذفت جميع ملفات التورنت",
+      "load_failed": "تعذّر تحميل قائمة التورنت",
+      "delete_failed": "تعذّر الحذف",
+      "source": {
+        "manual": "يدوي"
+      },
+      "downloader_tag": "برنامج التنزيل: {id}"
+    }
+  },
+  "log": {
+    "about": "حول البرنامج",
+    "clear_filters": "مسح المرشّح",
+    "copy": "نسخ",
+    "empty": "لا سجلات بعد. تبدأ السجلات بالظهور عند تشغيل المهام في الخلفية.",
+    "filter_level": "المستوى",
+    "filtered_empty": "لا سجلات تطابق المرشّحات الحالية.",
+    "health_summary": "الأخطاء: {errors} · التحذيرات: {warnings} في هذا السجل",
+    "jump_first": "الانتقال إلى الأول",
+    "report_bug": "الإبلاغ عن خطأ",
+    "reset": "مسح السجل",
+    "reset_confirm": "هل تريد مسح السجل؟ لا يمكن التراجع عن ذلك.",
+    "search_placeholder": "ابحث في السجل…",
+    "telegram_group": "مجموعة Telegram",
+    "title": "السجل",
+    "update_now": "تحديث",
+    "website": "الموقع الرسمي"
+  },
+  "update": {
+    "title": "تحديث البرنامج",
+    "current_version": "الإصدار الحالي",
+    "latest_version": "أحدث إصدار",
+    "channel": "قناة التحديث",
+    "channel_stable": "مستقرة",
+    "channel_beta": "تجريبية",
+    "auto_check": "فحص تلقائي",
+    "check": "البحث عن تحديثات",
+    "checking": "جارٍ الفحص…",
+    "found_new": "يتوفر الإصدار الجديد {version}",
+    "last_checked": "آخر فحص {time}",
+    "up_to_date": "لديك أحدث إصدار.",
+    "update_available": "يتوفر تحديث",
+    "update_now": "تحديث الآن",
+    "release_notes": "ملاحظات الإصدار",
+    "rollback": "العودة إلى الإصدار السابق",
+    "rollback_confirm": "هل تريد العودة إلى الإصدار السابق؟ سيُعاد تشغيل التطبيق.",
+    "confirm_title": "هل تريد تحديث AutoBangumi؟",
+    "confirm_body": "سيُنزّل التحديث ويُطبّق، ثم يُعاد تشغيل التطبيق ليسري.",
+    "restart_note": "يتطلب التحديث من داخل التطبيق تشغيل الحاوية بالخيار `restart: unless-stopped` كي تعيد تشغيل نفسها وتطبّق التحديث.",
+    "restarting": "جارٍ تطبيق التحديث وإعادة التشغيل… ستُعاد هذه الصفحة تلقائيًا.",
+    "restart_timeout": "يستغرق التطبيق وقتًا للعودة. تأكد من تشغيل الحاوية بالخيار `restart: unless-stopped`، أو أعد تشغيلها يدويًا.",
+    "applied_overlay": "يعمل تحديث مثبّت فوق النسخة الأساسية (v{version}).",
+    "phase_downloading": "جارٍ التنزيل",
+    "phase_verifying": "جارٍ التحقق",
+    "phase_unpacking": "جارٍ فك الضغط",
+    "phase_promoting": "جارٍ الإنهاء",
+    "success": "طُبّق التحديث. جارٍ إعادة التشغيل…",
+    "failed": "فشل التحديث",
+    "check_failed": "تعذّر البحث عن تحديثات"
+  },
+  "login": {
+    "login_btn": "تسجيل الدخول",
+    "passkey_btn": "مفتاح المرور",
+    "password": "كلمة المرور",
+    "title": "تسجيل الدخول",
+    "username": "اسم المستخدم"
+  },
+  "passkey": {
+    "add_new": "إضافة مفتاح مرور",
+    "created_at": "أُنشئ في",
+    "delete": "حذف",
+    "delete_confirm": "هل تريد بالتأكيد حذف مفتاح المرور هذا؟",
+    "delete_failed": "فشل الحذف",
+    "delete_success": "حُذف مفتاح المرور",
+    "device_name": "اسم الجهاز",
+    "device_name_placeholder": "مثال: iPhone 15 أو MacBook Pro",
+    "last_used": "آخر استخدام",
+    "loading": "جارٍ التحميل...",
+    "login_failed": "فشل تسجيل الدخول بمفتاح المرور",
+    "no_passkeys": "لم تُسجَّل أي مفاتيح مرور بعد",
+    "not_supported": "متصفحك لا يدعم مفاتيح المرور",
+    "register_failed": "فشل التسجيل",
+    "register_hint": "بعد الضغط على تأكيد، اتبع تعليمات متصفحك لإكمال المصادقة.",
+    "register_success": "سُجّل مفتاح المرور بنجاح",
+    "register_title": "إضافة مفتاح مرور جديد",
+    "synced": "متزامن بين الأجهزة",
+    "title": "إعدادات مفاتيح المرور"
+  },
+  "notify": {
+    "copy_failed": "متصفحك لا يدعم النسخ إلى الحافظة!",
+    "copy_success": "تم النسخ!",
+    "login_failed": "فشل تسجيل الدخول!",
+    "login_success": "تم تسجيل الدخول!",
+    "password_length_error": "يجب ألا تقل كلمة المرور عن 8 أحرف!",
+    "please_enter": "يرجى إدخال {0}!",
+    "please_update": "يرجى تحديث AutoBangumi!",
+    "rss_link": "رابط RSS",
+    "update_failed": "فشل التحديث!",
+    "update_success": "تم التحديث!"
+  },
+  "player": {
+    "hit": "يرجى ضبط مشغّل الوسائط",
+    "empty": {
+      "title": "لم يُضبط مشغّل الوسائط",
+      "subtitle": "اربط خادم الوسائط لديك للمشاهدة من هنا مباشرة",
+      "step1_title": "افتح الإعدادات",
+      "step1_desc": "انتقل إلى صفحة الإعدادات وابحث عن قسم مشغّل الوسائط.",
+      "step2_title": "اضبط عنوان المشغّل",
+      "step2_desc": "أدخل عنوان URL لخادم الوسائط (Jellyfin أو Emby أو Plex أو غيرها).",
+      "step3_title": "ابدأ المشاهدة",
+      "step3_desc": "سيظهر مشغّل الوسائط هنا ليسهل الوصول إليه."
+    }
+  },
+  "rss": {
+    "active": "نشط",
+    "aggregate": "مجمّعة",
+    "connected": "متصل",
+    "delete": "حذف",
+    "delete_confirm": "هل تريد حذف خلاصات RSS المحددة؟ ستبقى القواعد والتنزيلات الحالية.",
+    "disable": "تعطيل",
+    "enable": "تفعيل",
+    "error": "خطأ",
+    "inactive": "غير نشط",
+    "name": "الاسم",
+    "refresh": "تحديث",
+    "refresh_all": "تحديث الكل",
+    "selectbox": "تحديد",
+    "status": "الحالة",
+    "title": "عنصر RSS",
+    "url": "عنوان URL"
+  },
+  "calendar": {
+    "subtitle": "جدول عرض هذا الموسم",
+    "refresh_success": "حُدّث التقويم",
+    "days": {
+      "mon": "الاثنين",
+      "tue": "الثلاثاء",
+      "wed": "الأربعاء",
+      "thu": "الخميس",
+      "fri": "الجمعة",
+      "sat": "السبت",
+      "sun": "الأحد"
+    },
+    "days_short": {
+      "mon": "اثنين",
+      "tue": "ثلاثاء",
+      "wed": "أربعاء",
+      "thu": "خميس",
+      "fri": "جمعة",
+      "sat": "سبت",
+      "sun": "أحد"
+    },
+    "unknown": "غير معروف",
+    "unknown_title": "عنوان غير معروف",
+    "today": "اليوم",
+    "empty": "لا يوجد أنمي",
+    "refresh": "تحديث الجدول",
+    "loading": "جارٍ التحميل...",
+    "tracked": "متابَع",
+    "tracked_count": "المتابَع: {count}",
+    "total_count": "الإجمالي: {count}",
+    "search_title": "البحث عن أنمي وإضافته",
+    "no_search_results": "لا نتائج. جرّب كلمات أخرى.",
+    "empty_state": {
+      "title": "لا جدول بعد",
+      "subtitle": "اضغط تحديث لجلب بيانات العرض لهذا الموسم"
+    },
+    "drag_hint": "اسحب لتعيين يوم الأسبوع",
+    "pinned": "معيّن يدويًا",
+    "unpin": "إعادة إلى غير معروف",
+    "drop_here": "أفلت هنا"
+  },
+  "setup": {
+    "welcome": {
+      "title": "مرحبًا بك في AutoBangumi",
+      "subtitle": "لنضبط نظام تنزيل الأنمي لديك.",
+      "description": "يرشدك هذا المعالج خلال الإعداد الأولي. يمكنك تخطي الخطوات الاختيارية وضبطها لاحقًا.",
+      "start": "لنبدأ"
+    },
+    "account": {
+      "title": "أنشئ حسابك",
+      "subtitle": "غيّر بيانات الدخول الافتراضية حفاظًا على الأمان.",
+      "username": "اسم المستخدم",
+      "password": "كلمة المرور",
+      "confirm_password": "تأكيد كلمة المرور",
+      "password_mismatch": "كلمتا المرور غير متطابقتين",
+      "password_too_short": "يجب ألا تقل كلمة المرور عن 8 أحرف",
+      "username_too_short": "يجب ألا يقل اسم المستخدم عن 4 أحرف"
+    },
+    "downloader": {
+      "title": "برنامج التنزيل",
+      "subtitle": "اتصل ببرنامج qBittorrent لديك.",
+      "test": "اختبار الاتصال",
+      "testing": "جارٍ الاختبار...",
+      "test_success": "نجح الاتصال",
+      "test_failed": "فشل الاتصال",
+      "untested_hint": "يمكنك المتابعة دون نجاح الاختبار وتعديل الاتصال لاحقًا من الإعدادات."
+    },
+    "rss": {
+      "title": "مصدر RSS",
+      "subtitle": "أضف أول خلاصة RSS للأنمي.",
+      "url": "رابط خلاصة RSS",
+      "feed_name": "اسم الخلاصة",
+      "test": "اختبار الخلاصة",
+      "test_failed": "تعذّر جلب الخلاصة",
+      "feed_title": "عنوان الخلاصة",
+      "item_count": "عدد العناصر"
+    },
+    "media": {
+      "title": "مكتبة الوسائط",
+      "subtitle": "اضبط مسار التنزيل والتنظيم.",
+      "path": "مسار التنزيل",
+      "path_hint": "ستُنظَّم الحلقات في مجلدات فرعية تلقائيًا."
+    },
+    "notification": {
+      "title": "الإشعارات",
+      "subtitle": "احصل على إشعارات بالحلقات الجديدة (اختياري).",
+      "test": "إرسال إشعار تجريبي",
+      "test_failed": "فشل اختبار الإشعار"
+    },
+    "review": {
+      "title": "مراجعة الإعدادات",
+      "subtitle": "تأكد من إعداداتك قبل إكمال الإعداد.",
+      "complete": "إكمال الإعداد",
+      "completing": "جارٍ الإعداد...",
+      "success": "اكتمل الإعداد! سجّل الدخول ببياناتك الجديدة.",
+      "failed": "فشل الإعداد. حاول مرة أخرى."
+    },
+    "nav": {
+      "next": "التالي",
+      "previous": "السابق",
+      "skip": "تخطي",
+      "step": "الخطوة {current} من {total}"
+    }
+  },
+  "plugin": {
+    "load_failed": "تعذّر تحميل مكوّن الإضافة.",
+    "page_missing": "لا صفحة لهذه الإضافة",
+    "page_missing_hint": "الإضافة معطّلة، أو أنها لا تعرّف صفحة.",
+    "load_failed_hint": "أعد تحميل الصفحة للمحاولة مجددًا. إن استمر الخطأ فعطّل الإضافة من الإعدادات > الإضافات.",
+    "retry": "إعادة المحاولة",
+    "reload": "إعادة تحميل الصفحة",
+    "load_failed_page": "تعذّر تحميل صفحات الإضافات"
+  },
+  "sidebar": {
+    "calendar": "التقويم",
+    "config": "الإعدادات",
+    "downloader": "التنزيل",
+    "homepage": "الرئيسية",
+    "log": "السجل",
+    "logout": "تسجيل الخروج",
+    "player": "المشغّل",
+    "rss": "RSS",
+    "title": "القائمة",
+    "market": "متجر الإضافات",
+    "market_short": "المتجر"
+  },
+  "common": {
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "select": "تحديد",
+    "selectAll": "تحديد الكل",
+    "items": "عناصر",
+    "moreActions": "إجراءات أخرى",
+    "copy": "نسخ",
+    "clear": "مسح",
+    "toggle_password": "إظهار كلمة المرور أو إخفاؤها",
+    "empty": "لا شيء هنا بعد",
+    "loading": "جارٍ التحميل…",
+    "close": "إغلاق",
+    "remove": "إزالة",
+    "language": "اللغة"
+  },
+  "theme": {
+    "light": "فاتح",
+    "dark": "داكن"
+  },
+  "offset": {
+    "dialog_title": "اكتُشف عدم تطابق في الموسم أو الحلقة",
+    "parsed_result": "نتيجة تحليل RSS",
+    "tmdb_data": "بيانات TMDB",
+    "season": "الموسم",
+    "episode": "الحلقة",
+    "total_seasons": "إجمالي المواسم",
+    "season_episodes": "حلقات S{season}",
+    "suggested_offset": "الإزاحة المقترحة",
+    "season_offset": "إزاحة الموسم",
+    "episode_offset": "إزاحة الحلقة",
+    "preview": "معاينة",
+    "apply": "تطبيق الاقتراح",
+    "keep": "الإبقاء على الأصل",
+    "cancel": "إلغاء",
+    "badge_tooltip": "يحتاج إلى مراجعة: {reason}",
+    "reason_season_mismatch": "يعرض RSS الموسم S{parsed}، لكن عدد المواسم في TMDB هو {total} فقط",
+    "reason_episode_exceeded": "الحلقة {ep} تتجاوز عدد الحلقات في TMDB لهذا الموسم ({count})",
+    "needs_review": "الإزاحة تحتاج إلى مراجعة",
+    "dismiss": "تجاهل",
+    "suggestion_applied": "طُبّقت الإزاحة المقترحة",
+    "no_mismatch": "لم يُكتشف عدم تطابق في الموسم أو الحلقة",
+    "review_dismissed": "أُخفي تذكير المراجعة",
+    "detect_failed": "تعذّر كشف الإزاحة",
+    "dismiss_failed": "تعذّر إخفاء تذكير المراجعة",
+    "becomes": "يصبح",
+    "stays": "يبقى"
+  },
+  "search": {
+    "subscribe": "اشتراك",
+    "subscribe_success": "تم الاشتراك بنجاح",
+    "subscribe_failed": "فشل الاشتراك",
+    "no_results": "لا نتائج. جرّب كلمات أخرى.",
+    "failed_hint": "فشل البحث. تحقق من الاتصال ثم حاول مرة أخرى.",
+    "start_typing": "أدخل كلمات لبدء البحث",
+    "filter": {
+      "group": "المجموعة",
+      "resolution": "الدقة",
+      "subtitle_type": "الترجمة",
+      "season": "الموسم",
+      "clear": "مسح",
+      "results": "نتائج",
+      "active": "التصفية مفعّلة",
+      "collapse": "أقل"
+    },
+    "confirm": {
+      "title": "إضافة اشتراك",
+      "rss": "خلاصة RSS",
+      "copy_rss": "نسخ رابط RSS",
+      "group": "مجموعة الترجمة",
+      "resolution": "الدقة",
+      "subtitle": "نوع الترجمة",
+      "season": "الموسم",
+      "filter": "قواعد التصفية",
+      "filter_hint": "تعابير نمطية لاستبعاد ملفات التورنت غير المرغوبة",
+      "save_path": "مسار الحفظ",
+      "save_path_placeholder": "اتركه فارغًا لاستخدام المسار الافتراضي",
+      "advanced": "إعدادات متقدمة",
+      "subscribe": "اشتراك"
+    },
+    "tag": {
+      "sc": "صينية مبسطة",
+      "tc": "صينية تقليدية",
+      "dual": "ثنائية اللغة",
+      "ja": "يابانية",
+      "embedded": "مدمجة",
+      "external": "خارجية",
+      "movie": "فيلم"
+    }
+  },
+  "access": {
+    "title": "المستخدمون والوصول",
+    "users": "المستخدمون",
+    "users_hint": "لجميع المستخدمين المفعّلين الصلاحيات نفسها.",
+    "tokens": "رموز API",
+    "tokens_hint": "تُخزَّن الرموز مجزّأة (hash) ولا تظهر إلا مرة واحدة.",
+    "add_user": "إضافة مستخدم",
+    "add_token": "إنشاء رمز",
+    "user_created": "أُنشئ المستخدم",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "enabled": "مفعّل",
+    "disabled": "معطّل",
+    "toggle_user": "تفعيل {username} أو تعطيله",
+    "delete": "حذف",
+    "delete_user_confirm": "هل تريد حذف {username}؟",
+    "token_name": "اسم الرمز",
+    "token_scope": "النطاق",
+    "token_created": "أُنشئ الرمز",
+    "token_once": "انسخ هذا الرمز الآن. لا يمكن عرضه مجددًا.",
+    "one_time_token": "رمز يُعرض مرة واحدة",
+    "token_copied": "نُسخ الرمز",
+    "token_copy_failed": "فشل النسخ. حدّد الرمز وانسخه يدويًا.",
+    "copy": "نسخ",
+    "revoke": "إبطال",
+    "revoke_token_confirm": "هل تريد إبطال هذا الرمز؟",
+    "owner": "المالك",
+    "unknown_user": "مستخدم غير معروف",
+    "last_used": "آخر استخدام",
+    "expires_at": "تاريخ الانتهاء",
+    "token_status_active": "نشط",
+    "token_status_expired": "منتهي الصلاحية",
+    "token_status_revoked": "مُبطَل",
+    "never": "أبدًا",
+    "no_tokens": "لا رموز",
+    "loading": "جارٍ التحميل…",
+    "create": "إنشاء"
+  },
+  "topbar": {
+    "add": {
+      "aggregate": "خلاصة RSS مجمّعة",
+      "button": "إضافة",
+      "collect": "تنزيل المجموعة",
+      "name": "الاسم",
+      "parser": "المحلل",
+      "placeholder_link": "أدخل رابط RSS",
+      "placeholder_name": "اختياري",
+      "rss_link": "رابط RSS",
+      "subscribe": "اشتراك",
+      "title": "إضافة RSS",
+      "downloader": "برنامج التنزيل"
+    },
+    "pause": "إيقاف مؤقت",
+    "profile": {
+      "password": "كلمة المرور",
+      "pop_title": "تغيير الحساب",
+      "title": "الملف الشخصي",
+      "update_btn": "تحديث",
+      "username": "اسم المستخدم"
+    },
+    "refresh_poster": "تحديث الملصقات",
+    "reset_rule": "إعادة ضبط القواعد",
+    "restart": "إعادة التشغيل",
+    "search": {
+      "placeholder": "اكتب للبحث",
+      "click_to_search": "بحث"
+    },
+    "shutdown": "إيقاف التشغيل",
+    "start": "تشغيل"
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "unread": "غير المقروءة: {n}",
+    "empty": "لا إشعارات",
+    "mark_all_read": "تحديد الكل كمقروء",
+    "clear_all": "مسح الكل",
+    "clear_confirm": "تأكيد؟",
+    "delete": "حذف",
+    "time": {
+      "just_now": "الآن",
+      "minutes_ago": "قبل {n} د",
+      "hours_ago": "قبل {n} س",
+      "days_ago": "قبل {n} ي"
+    },
+    "reason": {
+      "unreachable": "تعذّر الاتصال ببرنامج التنزيل. تحقق من المضيف والمنفذ والشبكة.",
+      "credentials": "رُفض اسم المستخدم أو كلمة المرور. تحقق من بيانات برنامج التنزيل في الإعدادات.",
+      "banned": "حظر برنامج التنزيل عنوان IP هذا. ألغِ الحظر من واجهته أو أعد تشغيله."
+    },
+    "kind": {
+      "rss_failure": {
+        "title": "خطأ في خلاصة RSS",
+        "body": "{rss_name}: {error}"
+      },
+      "download_failure": {
+        "title": "فشلت إضافة التورنت",
+        "body": "{official_title} — {torrent_name}"
+      },
+      "offset_review": {
+        "title": "إزاحة الحلقة تحتاج إلى مراجعة",
+        "body": "{official_title}: {reason}"
+      },
+      "downloader_unavailable": {
+        "title": "برنامج التنزيل غير متاح"
+      },
+      "update_available": {
+        "title": "يتوفر إصدار جديد",
+        "body": "من {current} إلى {latest} (قناة {channel})"
+      },
+      "update_applied": {
+        "title": "طُبّق التحديث",
+        "body": "حُدّث إلى {version}. يسري التحديث بعد إعادة التشغيل."
+      },
+      "update_failed": {
+        "title": "فشل التحديث",
+        "body": "{message}"
+      },
+      "llm_auth_failure": {
+        "title": "انتهت صلاحية بيانات اعتماد LLM",
+        "body": "{provider_id}: {message}"
+      },
+      "llm_plugin_install_failed": {
+        "title": "فشل تثبيت إضافة LLM",
+        "body": "{plugin_id}: {message}"
+      },
+      "rename_conflict": {
+        "title": "تعارض في إعادة تسمية الوسائط",
+        "body": "{torrent_name} ← {target_path}: {reason}"
+      },
+      "rename_skipped": {
+        "title": "احتفظت الملفات بأسمائها",
+        "body": "{torrent_name} (طريقة إعادة التسمية: {strategy}). التفاصيل: {reason}. تحتفظ الملفات بأسمائها الأصلية. صحّح إعداد إعادة التسمية، وسيعيد AutoBangumi المحاولة في الدورة التالية."
+      }
+    }
+  },
+  "market": {
+    "title": "متجر الإضافات",
+    "catalog_verified": "تم التحقق من توقيع الفهرس",
+    "updated": "حُدّث {time}",
+    "refresh": "تحديث",
+    "search": "ابحث بالاسم أو المعرّف أو المؤلف أو الوصف",
+    "state_filter": "حالة التثبيت",
+    "state_all": "كل الحالات",
+    "state": {
+      "installed": "مثبّتة",
+      "update": "تحديثات",
+      "available": "غير مثبّتة"
+    },
+    "update_from": "يتوفر تحديث · المثبّت {version}",
+    "categories": "الفئات",
+    "category_all": "الكل",
+    "category": {
+      "source": "المصادر",
+      "notify": "الإشعارات",
+      "organize": "التنظيم",
+      "interface": "الواجهة وAPI",
+      "other": "أخرى"
+    },
+    "list_label": "الإضافات",
+    "version": "الإصدار",
+    "version_sdk": "{version} · SDK {sdk}",
+    "authors": "المؤلفون",
+    "source": "المصدر",
+    "review": "المراجعة",
+    "reviewed": "راجع القائمون على الفهرس هذا الإيداع (commit).",
+    "extension_points": "نقاط التوسعة",
+    "permissions": "الأذونات المصرّح بها",
+    "permission_added": "جديد في هذا الإصدار",
+    "permission_removed": "لم يعد مصرّحًا به",
+    "frontend": "واجهة ويب",
+    "yes": "نعم",
+    "no": "لا",
+    "none": "لا شيء",
+    "install": "تثبيت",
+    "update": "تحديث",
+    "install_enable": "تثبيت وتفعيل",
+    "back": "رجوع",
+    "not_found": "هذه الإضافة ليست في الفهرس",
+    "confirm_install": "تثبيت {name}",
+    "confirm_update": "تحديث {name}",
+    "warning_lead": "تنبيه",
+    "warning": "تعمل الإضافة داخل عملية AutoBangumi ويمكنها قراءة إعداداتك وبرامج التنزيل وتغييرها. الأذونات هي ما يصرّح به المؤلف فقط، ولا يستطيع AutoBangumi فرضها.",
+    "ack_permissions": "أدرك ما تعنيه الأذونات الجديدة",
+    "install_success": "ثُبّتت {name} وفُعّلت",
+    "update_success": "حُدّثت {name} إلى {version}",
+    "install_failed": "تعذّر تثبيت {name}",
+    "update_failed": "تعذّر تحديث {name}",
+    "load_failed": "تعذّر تحميل فهرس الإضافات",
+    "load_failed_hint": "تحقق من إعدادات الشبكة أو الوكيل ثم حاول مرة أخرى.",
+    "retry": "إعادة المحاولة",
+    "stale_lead": "الفهرس غير متاح",
+    "stale": "يُعرض الفهرس المحفوظ بتاريخ {time}. يمكنك التثبيت والتحديث بعد عودة الاتصال.",
+    "no_match": "لا إضافات تطابق «{query}»",
+    "clear_search": "مسح البحث",
+    "no_filter_match": "لا إضافات تطابق هذه المرشّحات",
+    "show_all": "عرض كل الإضافات",
+    "empty": "لا إضافات في الفهرس بعد"
+  },
+  "builtin_plugins": {
+    "hardlink": {
+      "name": "روابط صلبة إلى مكتبة الوسائط",
+      "description": "بعد التنظيم، تُنشأ روابط صلبة للحلقات والترجمات في مجلد مكتبة الوسائط. ويبقى مجلد التنزيل كما هو ويستمر في البذر.",
+      "fields": {
+        "path_map": {
+          "title": "ربط المسارات",
+          "description": "إذا كان برنامج التنزيل وAutoBangumi يريان نظامي ملفات مختلفين، فاستبدل بادئة مسار برنامج التنزيل بمسار محلي. تُعتمد أطول بادئة مطابقة، وتُستخدم المسارات غير المطابقة كما هي.",
+          "downloader": {
+            "title": "برنامج التنزيل",
+            "description": "معرّف برنامج التنزيل"
+          },
+          "from": {
+            "title": "مسار برنامج التنزيل",
+            "description": "بادئة المسار كما يراها برنامج التنزيل"
+          },
+          "to": {
+            "title": "المسار المحلي",
+            "description": "الموقع نفسه كما يراه AutoBangumi"
+          }
+        },
+        "source_root": {
+          "title": "المجلد الجذر للتنزيل",
+          "description": "مسار محلي. تحافظ مكتبة الوسائط على بنية المجلدات نفسها."
+        },
+        "library_root": {
+          "title": "مجلد مكتبة الوسائط",
+          "description": "تُوضع الروابط هنا. تتطلب الروابط الصلبة أن يكون المجلد على نظام الملفات نفسه لمجلد التنزيل."
+        },
+        "cross_device": {
+          "title": "عند اختلاف نظام الملفات",
+          "description": "copy ينسخ الملف، وsymlink ينشئ رابطًا رمزيًا، وskip يتخطاه ويرسل إشعارًا"
+        }
+      }
+    },
+    "ingest_filters": {
+      "name": "مرشّح التورنت",
+      "description": "إلى جانب مرشّحات الاستبعاد في كل قاعدة، لا تُنزَّل إلا ملفات التورنت المطابقة لكلمات التضمين. لا أثر له إن كان فارغًا.",
+      "fields": {
+        "include": {
+          "title": "مرشّح التضمين",
+          "description": "لا تُنزَّل إلا ملفات التورنت التي يطابق اسمها أحد هذه التعابير (تعابير نمطية لا تفرّق بين حالة الأحرف)، مثل 1080p أو 简体. تركه فارغًا يعني عدم التقييد. يُطبّق على جميع الاشتراكات."
+        }
+      }
+    },
+    "media_server_refresh": {
+      "name": "تحديث خادم الوسائط",
+      "description": "بعد تنظيم ملفات التورنت، يُطلب من Jellyfin أو Emby أو Plex تحديث المكتبة. يعمل بعد ضبط عنوان الخادم ومفتاح API.",
+      "fields": {
+        "server": {
+          "title": "نوع الخادم"
+        },
+        "url": {
+          "title": "عنوان URL للخادم",
+          "description": "مثال: http://192.168.1.10:8096 (يستخدم Plex المنفذ 32400 افتراضيًا). اتركه فارغًا لتخطي التحديث."
+        },
+        "api_key": {
+          "title": "مفتاح API",
+          "description": "مفتاح API الخاص بـ Jellyfin أو Emby، أو رمز X-Plex-Token الخاص بـ Plex"
+        },
+        "delay": {
+          "title": "التأخير (بالثواني)",
+          "description": "مدة الانتظار بعد حدث التنظيم قبل التحديث. تُدمج الأحداث الواقعة ضمن هذه المدة في تحديث واحد."
+        }
+      }
+    },
+    "rename": {
+      "name": "إعادة التسمية",
+      "description": "توفر طريقتي إعادة التسمية pn وadvance، وقالبًا مخصصًا. عند تعطيلها، تستخدم كل الأعمال الطريقة none وتحتفظ بأسماء ملفاتها الأصلية.",
+      "fields": {
+        "template": {
+          "title": "قالب اسم الملف",
+          "description": "قالب Jinja2 المستخدم عندما تكون طريقة إعادة التسمية template. ينتج اسم الملف دون الامتداد (وتُلحق اللغة بملفات الترجمة). المتغيرات: title وbangumi_name وseason وepisode وepisode_type (episode / movie / special) وgroup وkind (media / subtitle) وlanguage. يكمل المرشّح pad(n) الرقم بأصفار حتى n خانات. إذا فشل القالب أو احتوى ناتجه على فاصل مسارات، يحتفظ الملف باسمه الأصلي ويصلك إشعار."
+        }
+      }
+    }
+  }
+}

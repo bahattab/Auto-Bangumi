@@ -1,5 +1,4 @@
 import logging
-import os
 import signal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -81,7 +80,8 @@ async def program_status(ctx: AppContext = Depends(get_context)):
 async def shutdown_program(ctx: AppContext = Depends(get_context)):
     await ctx.stop()
     logger.info("Shutting down program...")
-    os.kill(os.getpid(), signal.SIGINT)
+    # Not os.kill: on Windows that terminates the process without a clean stop
+    signal.raise_signal(signal.SIGINT)
     return JSONResponse(
         status_code=200,
         content={

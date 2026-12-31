@@ -1,7 +1,9 @@
-"""内置三家提供商适配器（openai / anthropic / gemini，API-Key 直连）。
+"""Built-in adapters of three providers (openai / anthropic / gemini, direct
+API key).
 
-解析与客户端构造逻辑自 LLMParser 原样搬入；重型 SDK 仍然懒导入
-（LLM 默认关闭，导入 ~0.7s 不应进启动路径）。
+Parsing and client construction were moved as-is from LLMParser; heavy SDKs are
+still lazily imported
+(LLM is off by default; the ~0.7s import must not be on the startup path).
 """
 
 import json
@@ -17,19 +19,19 @@ from .schema import (
 
 logger = logging.getLogger(__name__)
 
-# OpenAI 推理模型只接受默认 temperature，传 0 会被 API 以 400 拒绝。
+# OpenAI reasoning models accept only the default temperature; 0 gets a 400.
 _REASONING_MODEL_PREFIXES = ("gpt-5", "gpt-6", "o1", "o3", "o4")
 
 
 def _sampling_kwargs(model: str) -> dict:
-    """temperature 置 0 让结果更稳定可复现；推理模型不传。"""
+    """temperature 0 for stabler, reproducible results; not sent to reasoning models."""
     if model.startswith(_REASONING_MODEL_PREFIXES):
         return {}
     return {"temperature": 0}
 
 
 class OpenAIAdapter(LLMProviderAdapter):
-    """任意 OpenAI 兼容端点（官方 API、DeepSeek、Ollama、OneAPI 等）。"""
+    """Any OpenAI-compatible endpoint (official API, DeepSeek, Ollama, OneAPI etc.)."""
 
     info = ProviderInfo(
         id="openai",
@@ -45,11 +47,12 @@ class OpenAIAdapter(LLMProviderAdapter):
         from openai import AsyncOpenAI
 
         if ctx.build_http_client is None:
-            raise RuntimeError("AdapterContext.build_http_client 未注入")
+            raise RuntimeError("AdapterContext.build_http_client not injected")
         self._http_client = ctx.build_http_client(ctx.timeout)
         self._openai_client = AsyncOpenAI(
             api_key=ctx.api_key,
-            # 配置留空时回退到预设端点（国产提供商预设子类）
+            # Fall back to the preset endpoint when unset (domestic provider preset
+            # subclasses)
             base_url=ctx.base_url or self.info.preset_base_url or None,
             timeout=ctx.timeout,
             http_client=self._http_client,
@@ -83,7 +86,8 @@ class OpenAIAdapter(LLMProviderAdapter):
         return parsed.model_dump()
 
     async def _parse_json_object(self, raw: str) -> dict | None:
-        """json_object 模式：schema 写入提示词，响应本地校验为 Episode。"""
+        """json_object mode: schema goes in the prompt; response is validated locally as
+        Episode."""
         import openai as openai_sdk
         from pydantic import ValidationError
 
@@ -121,7 +125,7 @@ class OpenAIAdapter(LLMProviderAdapter):
 
 
 class AnthropicAdapter(LLMProviderAdapter):
-    """Anthropic Claude（官方 API Key）。"""
+    """Anthropic Claude (official API Key)."""
 
     info = ProviderInfo(
         id="anthropic",
@@ -136,7 +140,7 @@ class AnthropicAdapter(LLMProviderAdapter):
         import anthropic
 
         if ctx.build_http_client is None:
-            raise RuntimeError("AdapterContext.build_http_client 未注入")
+            raise RuntimeError("AdapterContext.build_http_client not injected")
         self._http_client = ctx.build_http_client(ctx.timeout)
         self._anthropic_client = anthropic.AsyncAnthropic(
             api_key=ctx.api_key,
@@ -180,7 +184,7 @@ class AnthropicAdapter(LLMProviderAdapter):
 
 
 class GeminiAdapter(LLMProviderAdapter):
-    """Google Gemini（AI Studio API Key）。"""
+    """Google Gemini (AI Studio API Key)."""
 
     info = ProviderInfo(
         id="gemini",

@@ -3,6 +3,7 @@ import { CirclePlus, Cog, Languages } from '@lucide/vue';
 import type { Component } from 'vue';
 import AbMenu from './basic/ab-menu.vue';
 import type { AbMenuItem } from './basic/ab-menu.vue';
+import type { Languages as Locale } from '@/hooks/useMyI18n';
 
 const { running = false, items } = defineProps<{
   running: boolean;
@@ -15,11 +16,28 @@ const { running = false, items } = defineProps<{
 }>();
 
 defineEmits<{
-  (e: 'changeLang'): void;
   (e: 'clickAdd'): void;
 }>();
 
-// 系统菜单复用 ab-menu（naive-ui NDropdown）
+const { lang } = useMyI18n();
+
+const languages: [Locale, string][] = [
+  ['en', 'English'],
+  ['ar', 'العربية'],
+  ['zh-CN', '简体中文'],
+];
+const languageItems = computed<AbMenuItem[]>(() =>
+  languages.map(([key, label]) => ({
+    key,
+    label,
+    disabled: lang.value === key,
+    handler: () => {
+      lang.value = key;
+    },
+  }))
+);
+
+// The system menu reuses ab-menu (naive-ui NDropdown)
 const menuItems = computed<AbMenuItem[]>(() =>
   items.map((i) => ({
     key: i.id,
@@ -33,13 +51,13 @@ const menuItems = computed<AbMenuItem[]>(() =>
 <template>
   <div class="status-bar">
     <div class="status-bar-actions">
-      <button
-        class="status-bar-btn"
-        aria-label="Switch language"
-        @click="() => $emit('changeLang')"
-      >
-        <Languages :size="18" />
-      </button>
+      <AbMenu :items="languageItems" align="right">
+        <template #trigger>
+          <button class="status-bar-btn" :aria-label="$t('common.language')">
+            <Languages :size="18" />
+          </button>
+        </template>
+      </AbMenu>
 
       <button
         class="status-bar-btn"
@@ -93,13 +111,14 @@ const menuItems = computed<AbMenuItem[]>(() =>
   border-radius: var(--radius-sm);
 
   // Transparent background — a full 44px hit area costs nothing visually.
-  // 仅触屏放大命中区域；桌面指针设备保持 36px 紧凑排布。
+  // Enlarge the hit area on touch only; pointer devices on desktop keep the compact
+  // 36px layout.
   @include forTouch {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
 
-  // 与 ab-icon-button ghost 一致：状态只靠底色与墨色表达
+  // Matches ab-icon-button ghost: state is expressed only by background and ink color
   &:hover {
     background: var(--color-surface-2);
     color: var(--color-text);

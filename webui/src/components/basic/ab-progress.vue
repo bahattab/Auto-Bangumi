@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-// 细进度条（下载页）：轨道用半透明 muted 色（任何行底色上都可见），进行中为主色，错误为 danger。
+// Thin progress bar (downloads page): translucent muted track (visible on any row
+// background), primary color while running, danger on error.
 const {
   value = 0,
   label = '',
@@ -68,9 +69,10 @@ const clamped = computed(() => Math.min(100, Math.max(0, value)));
 
 .ab-progress-label {
   flex-shrink: 0;
-  // 固定宽度放下 '100%'，各行轨道等长、数字右对齐
+  // Fixed width that fits '100%', so tracks are equally long on every row and numbers
+  // right-align
   min-width: 4ch;
-  text-align: right;
+  text-align: end;
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;

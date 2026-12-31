@@ -470,8 +470,9 @@ async def set_weekday(bangumi_id: int, request: SetWeekdayRequest):
 
 # ---------------------------------------------------------------------------
 # Torrent management (#1020)
-# 孤儿种子：bangumi_id 为 NULL 的种子记录（解析失败、取消关联或脏数据残留）。
-# /torrents/orphans 使用字面量路径，注册在 /{bangumi_id}/torrents 之前以避免歧义。
+# Orphan torrents: torrent records whose bangumi_id is NULL (parse failure, unlinking
+# or leftover dirty data). /torrents/orphans uses a literal path, registered before
+# /{bangumi_id}/torrents to avoid ambiguity.
 # ---------------------------------------------------------------------------
 
 

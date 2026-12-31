@@ -17,8 +17,8 @@ def ctx():
     """A built AppContext whose notifier/scheduler are replaced with mocks."""
     ctx = AppContext.build(real_settings)
     ctx.notifier = MagicMock()
-    # 通过局部变量操作 mock：嵌套函数里 ctx.scheduler 的声明类型是 Scheduler，
-    # 其 running 是只读 property，类型检查器会拒绝直接赋值。
+    # Drive the mock through a local variable: in the nested function ctx.scheduler is
+    # declared as Scheduler, whose running is read-only, so assignment fails type check.
     scheduler = MagicMock()
     scheduler.stop_all = AsyncMock()
     scheduler.start_all = MagicMock()
@@ -81,7 +81,9 @@ class TestStartup:
         assert ctx.scheduler.running is False
 
     async def test_first_run_with_legacy_data_json_aborts_startup(self, ctx, tmp_path):
-        """2.x 的卷只有 data.json 没有数据库：首次启动就拒绝，不建新库。"""
+        """A 2.x volume has only data.json and no database: refuse on first start,
+        create no new DB.
+        """
         legacy = tmp_path / "data.json"
         legacy.write_text("{}")
         with (
@@ -206,7 +208,9 @@ class TestStartTasks:
 
 class TestWaitForDownloader:
     async def test_gives_up_after_max_retries_and_emits_unreachable(self, ctx):
-        """连不上时按原有节奏重试到上限，然后写入一条 unreachable 通知。"""
+        """When unreachable, retry at the usual pace up to the limit, then write one
+        unreachable notification.
+        """
         ctx.notifier.send_event = AsyncMock()
 
         with (
@@ -224,7 +228,9 @@ class TestWaitForDownloader:
         assert event.reason == "unreachable"
 
     async def test_aborts_immediately_on_credentials_error(self, ctx):
-        """密码错误重试没有意义且会触发 qB 封禁——立即放弃并通知。"""
+        """Retrying a wrong password is pointless and triggers a qB ban — give up at
+        once and notify.
+        """
         ctx.notifier.send_event = AsyncMock()
 
         with (

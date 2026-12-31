@@ -21,10 +21,11 @@ class Program(BaseModel):
 
 
 class DownloaderOptions(BaseModel):
-    """下载器实例的连接参数（``plugins.instances`` 中 point 为 downloader 的 options）。
+    """Connection options of a downloader instance (``options`` of the entries in
+    ``plugins.instances`` whose point is downloader).
 
-    ``host`` / ``username`` / ``password`` 以带下划线的字段存储，通过属性读取，
-    读取时展开 ``$VAR`` 环境变量引用。
+    ``host`` / ``username`` / ``password`` are stored in fields with a trailing
+    underscore and read through properties, which expand ``$VAR`` references.
     """
 
     host_: str = Field(
@@ -33,7 +34,7 @@ class DownloaderOptions(BaseModel):
     username_: str = Field(
         default="admin", alias="username", description="Downloader username"
     )
-    # 等同 ab_sdk.secret_field()；直接写 Field 以便类型检查器识别别名
+    # Same as ab_sdk.secret_field(); a plain Field lets the type checker see the alias
     password_: str = Field(
         default="adminadmin",
         alias="password",
@@ -58,7 +59,8 @@ class DownloaderOptions(BaseModel):
 
 @dataclass(frozen=True)
 class DownloaderInstance:
-    """一个下载器实例的只读视图（``type`` 即 Provider id），变量已展开。"""
+    """Read-only view of a downloader instance, variables expanded (``type`` is the
+    Provider id)."""
 
     id: str
     type: str
@@ -88,8 +90,9 @@ class BangumiManage(BaseModel):
     eps_complete: bool = Field(default=False, description="Enable eps complete")
     group_tag: bool = Field(default=False, description="Enable group tag")
     remove_bad_torrent: bool = Field(default=False, description="Remove bad torrent")
-    # 关闭后 refresh_rss 不再把未匹配种子入库（孤儿记录）；代价是这些条目
-    # 每轮会被重新内存匹配（廉价），好处是后补规则能立即接住仍在源里的旧集
+    # When off, refresh_rss no longer stores unmatched torrents (orphan records). Those
+    # entries are matched again in memory every round (cheap), and a rule added later
+    # catches older episodes still in the feed at once
     track_orphans: bool = Field(
         default=True, description="Persist unmatched (orphan) torrents"
     )
@@ -111,11 +114,26 @@ class Network(BaseModel):
     tmdb_base_url: str = Field(
         default="https://api.themoviedb.org", description="TMDB API base URL"
     )
-    # 留空时回退到内置共享 key；自配 key 可避开共享 key 的限流 (#975)
+    # Empty = built-in shared key; your own key avoids its rate limit (#975)
     tmdb_api_key: str = Field(default="", description="Custom TMDB API key")
     bgm_base_url: str = Field(
         default="https://api.bgm.tv", description="Bangumi (bgm.tv) API base URL"
     )
+
+
+class Translator(BaseModel):
+    """Display-only translation of external text in the web UI."""
+
+    enable: bool = Field(
+        default=True, description="Translate external text for display"
+    )
+    base_url: str = Field(
+        default="",
+        description=(
+            "LibreTranslate-compatible server. Empty = public Google / MyMemory."
+        ),
+    )
+    api_key: str = Field(default="", description="LibreTranslate API key")
 
 
 class Proxy(BaseModel):
@@ -140,8 +158,8 @@ class Proxy(BaseModel):
 class NotificationProvider(BaseModel):
     """Configuration for a single notification provider."""
 
-    # 插件提供的渠道可以携带自己的字段（作为 NotifierSettings.extra 传给插件），
-    # 保留未知字段以免保存配置时被丢弃
+    # Channels provided by plugins can carry their own fields (passed to the plugin as
+    # NotifierSettings.extra): keep unknown fields, or saving would drop them
     model_config = ConfigDict(extra="allow")
 
     type: str = Field(
@@ -185,7 +203,7 @@ class NotificationProvider(BaseModel):
         alias="url",
         description="URL for generic webhook provider; tap-to-open URL for bark",
     )
-    # Bark 的可选推送参数，留空则不发送
+    # Optional Bark push parameters; empty ones are not sent
     sound: str | None = Field(default=None, description="Bark sound name")
     group: str | None = Field(default=None, description="Bark message group")
     level: str | None = Field(
@@ -246,7 +264,7 @@ class Notification(BaseModel):
 
 
 class LLMProviderOverride(BaseModel):
-    """单个提供商的凭据/模型/端点覆盖（键名含 api_key，掩码机制自动生效）。"""
+    """Credentials/model/endpoint override of one provider (masked: named api_key)."""
 
     api_key: str = Field(default="", description="Provider API key")
     model: str = Field(default="", description="Model override")
@@ -254,16 +272,17 @@ class LLMProviderOverride(BaseModel):
 
 
 class LLM(BaseModel):
-    """LLM 标题解析配置，支持多提供商。
+    """LLM title parsing, with support for several providers.
 
-    ``provider="openai"`` 表示任意 OpenAI 兼容端点（DeepSeek/Ollama/
-    LM Studio/OpenRouter/OneAPI 等均可通过 ``base_url`` 接入）。
-    扁平的 ``api_key/model/base_url`` 是历史字段（老用户零迁移）；
-    ``providers`` 按提供商 id 存放各自的覆盖值，取值见 ``effective()``。
+    ``provider="openai"`` stands for any OpenAI-compatible endpoint (DeepSeek, Ollama,
+    LM Studio, OpenRouter, OneAPI and so on connect through ``base_url``).
+    The flat ``api_key/model/base_url`` are older fields, kept so that existing users
+    need no migration; ``providers`` holds the overrides by provider id, see
+    ``effective()``.
     """
 
     enable: bool = Field(default=False, description="Enable LLM parser")
-    # 开放为任意注册表 id：内置三家 + base_url 预设 + 已安装插件
+    # Any registry id: the three built-in ones, base_url presets, installed plugins
     provider: str = Field(default="openai", min_length=1, description="LLM provider id")
     api_key: str = Field(default="", description="LLM api key")
     model: str = Field(default="gpt-6.1-terra", description="LLM model name")
@@ -307,12 +326,13 @@ class LLM(BaseModel):
     )
 
     def effective(self, provider_id: str | None = None) -> tuple[str, str, str]:
-        """返回 (api_key, model, base_url)。
+        """Return (api_key, model, base_url).
 
-        有 providers[id] 覆盖项时用其值（可为空，交由适配器回退到该提供商
-        自己的默认端点/型号）；不跨提供商回退到扁平的 openai 字段——否则
-        DeepSeek 等会误收到 openai 的 model/base_url。仅当无覆盖项（内置
-        openai 默认路径）才用扁平字段。
+        With a providers[id] override, use its values (possibly empty: the adapter
+        then falls back to that provider's own endpoint/model). There is no fallback
+        to the flat openai fields across providers, or DeepSeek and others would get
+        openai's model/base_url. The flat fields apply only without an override (the
+        built-in openai path).
         """
         pid = provider_id or self.provider
         override = self.providers.get(pid)
@@ -361,11 +381,11 @@ class Security(BaseModel):
 
 
 class Update(BaseModel):
-    """在线自动更新配置。
+    """In-app update settings.
 
-    ``channel`` 决定检查更新时挑选稳定版还是包含预发布（beta）版本；
-    ``auto_check`` 控制自动检查更新：前端进入设置页时检查一次，
-    后端每 24 小时检查一次并把新版本写入通知中心。
+    ``channel``: only stable versions, or pre-releases (beta) as well.
+    ``auto_check``: the front end checks once when the settings page opens; the backend
+    checks every 24 hours and reports a new version in the notification center.
     """
 
     channel: Literal["stable", "beta"] = Field(
@@ -379,8 +399,9 @@ DEFAULT_DOWNLOADER_ID = "default"
 
 
 class PluginInstance(BaseModel):
-    """多实例扩展点（目前只有下载器）的一个实例：用 ``provider`` 实现，``options``
-    为该实现的配置。秘密字段按 ``secret_field`` 规则掩码。"""
+    """One instance of a multi-instance extension point (only downloaders so far):
+    implemented by ``provider``, configured by ``options``. Secret fields are masked
+    by the ``secret_field`` rules."""
 
     id: str = Field(min_length=1, description="Instance id")
     point: str = Field(description="Extension point")
@@ -400,13 +421,14 @@ def _default_instances() -> list[PluginInstance]:
 
 
 class Slots(BaseModel):
-    """Provider 选择：扩展点 → Provider id；下载器选的是实例 id。"""
+    """Provider choice: extension point → Provider id (an instance id for downloader)."""
 
     downloader: str = Field(
         default=DEFAULT_DOWNLOADER_ID, description="Default downloader instance id"
     )
     rename_strategy: str = Field(default="pn", description="Rename method")
-    # 内置的 hold / replace 只在新种子是唯一占用者的严格版本升级时才可能替换
+    # The built-in hold / replace may only replace on a strict revision upgrade where
+    # the new torrent is the sole occupant
     conflict_policy: str = Field(
         default="hold",
         description="How to handle a higher revision targeting an existing episode",
@@ -415,10 +437,10 @@ class Slots(BaseModel):
 
 
 class Plugins(BaseModel):
-    """插件系统配置。
+    """Plugin system settings.
 
-    启用状态缺省时：内置插件启用，其它来源的插件禁用。本地目录与 pip 安装的
-    插件未经签名，必须先开启 ``allow_unsigned`` 才能加载。
+    By default built-in plugins are enabled and all others disabled. Plugins from the
+    local directory or pip are unsigned: they load only with ``allow_unsigned`` on.
     """
 
     allow_unsigned: bool = Field(
@@ -468,6 +490,7 @@ class Config(BaseModel):
     bangumi_manage: BangumiManage = BangumiManage()
     log: Log = Log()
     network: Network = Network()
+    translator: Translator = Translator()
     proxy: Proxy = Proxy()
     notification: Notification = Notification()
     llm: LLM = LLM()
@@ -477,7 +500,7 @@ class Config(BaseModel):
 
     @property
     def downloader(self) -> DownloaderInstance:
-        """默认下载器实例（``plugins.slots.downloader``）。"""
+        """The default downloader instance (``plugins.slots.downloader``)."""
         return self.downloader_instance(self.plugins.slots.downloader)
 
     def downloader_instance(self, instance_id: str) -> DownloaderInstance:

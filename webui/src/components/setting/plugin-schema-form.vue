@@ -9,14 +9,19 @@ import { useConfirm } from '@/hooks/useConfirm';
 import { fillSchemaDefaults } from '@/utils/plugin-schema';
 import type { SchemaField } from '@/utils/plugin-schema';
 
-// 由插件 config_model 的 JSON Schema 渲染的表单；字段描述由 schemaFields() 生成
-// showAll：外层表单保存时传给列表行里的子表单，让嵌套字段也显示错误
+// Form rendered from the JSON Schema of the plugin's config_model; field descriptions
+// are built by schemaFields()
+// showAll: passed to sub-forms in list rows when the outer form saves, so nested fields
+// show errors too
+
+const { tr } = useTranslator();
 const props = defineProps<{ fields: SchemaField[]; showAll?: boolean }>();
 const model = defineModel<Record<string, unknown>>({ required: true });
 const { t } = useMyI18n();
 const { confirm } = useConfirm();
 
-// 行对象 → 稳定 key，删除中间行后其余行的输入框不被复用错位
+// Row object → stable key, so inputs of the remaining rows aren't reused out of place
+// after deleting a middle row
 const rowKeys = new WeakMap<object, number>();
 let nextRowKey = 0;
 function rowKey(row: object) {
@@ -24,7 +29,7 @@ function rowKey(row: object) {
   return rowKeys.get(row);
 }
 
-// 只用 schema 已给出的信息：required 列表与 minimum/maximum
+// Use only what the schema provides: the required list and minimum/maximum
 function errorOf(field: SchemaField): string {
   const value = model.value[field.key];
   const empty =
@@ -41,8 +46,9 @@ function errorOf(field: SchemaField): string {
   return '';
 }
 
-// 字段离开焦点后才显示错误，避免一展开就满屏红框；保存时由父组件调用
-// showErrors() 显示全部
+// Show errors only after a field loses focus, to avoid a screen full of red on open; on
+// save the parent calls
+// showErrors() to show them all
 const touched = ref(new Set<string>());
 const showAllErrors = ref(false);
 function shownError(field: SchemaField): string {
@@ -69,7 +75,8 @@ function addRow(field: SchemaField) {
   ];
 }
 
-// 填过内容的行（与新增时的默认行不同）删除前先确认
+// Confirm before deleting a row that has been filled in (differs from the default row
+// used on add)
 async function removeRow(field: SchemaField, index: number) {
   const rows = rowsOf(field);
   const blank = fillSchemaDefaults(field.itemFields, {});
@@ -92,8 +99,9 @@ async function removeRow(field: SchemaField, index: number) {
 function setNumber(field: SchemaField, value: string | number) {
   const parsed = Number(value);
   if (value === '' || Number.isNaN(parsed)) {
-    // 清空后保持空白便于重新输入：Optional 字段存 null，其余删除该键
-    // （保存时由后端取默认值）
+    // Stays blank after clearing so it can be retyped: Optional fields store null,
+    // others delete the key
+    // (the backend applies the default on save)
     if (field.nullable) model.value[field.key] = null;
     else delete model.value[field.key];
     return;
@@ -108,7 +116,7 @@ function setNumber(field: SchemaField, value: string | number) {
       v-for="field in fields"
       :key="field.key"
       :label="field.label"
-      :description="field.description"
+      :description="tr(field.description)"
       :required="field.required"
       :error="shownError(field)"
       @focusout="touched.add(field.key)"

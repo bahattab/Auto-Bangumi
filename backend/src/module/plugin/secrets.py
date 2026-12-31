@@ -1,11 +1,13 @@
-"""插件配置中秘密字段的掩码与还原。
+"""Masking and restoring secret fields in plugin config.
 
-插件用 ``ab_sdk.secret_field()`` 声明秘密字段（JSON Schema 中带 ``secret``
-标记，或 ``format: password`` / ``writeOnly``）。读接口返回掩码，写接口收到
-掩码时还原为已保存的值，与 /config 对密码类字段的处理一致。
+Plugins declare secret fields with ``ab_sdk.secret_field()`` (a ``secret`` flag in the
+JSON Schema, or ``format: password`` / ``writeOnly``). Read APIs return a mask; write
+APIs restore the saved value when they receive the mask, like /config does for
+password fields.
 
-秘密字段可以出现在嵌套对象、对象数组和字典值里。数组行没有稳定 id，还原时
-先按「掩码后内容相同」把回传行对应到已保存的行，因此删除、调换行不会串用密码。
+Secret fields may sit in nested objects, object arrays and dict values. Array rows
+have no stable id, so restore first matches returned rows to saved rows by "identical
+after masking"; deleting or reordering rows therefore never crosses passwords.
 """
 
 from typing import Any
@@ -13,15 +15,16 @@ from typing import Any
 MASK = "********"
 
 
-# 无 schema（插件代码本进程未加载过）时无法区分秘密字段：所有字符串都按秘密处理
+# Without a schema (plugin code not loaded in this process) secret fields cannot be
+# told apart, so every string is treated as secret
 _ALL: dict[str, Any] = {"secret": True}
 _MISSING = object()
 
 
 def _branches(schema: dict[str, Any], root: dict[str, Any]) -> list[dict[str, Any]]:
-    """展开 $ref 与 anyOf / oneOf（如 ``Server | None``）后的候选分支。
+    """Candidate branches after expanding $ref, anyOf / oneOf (e.g. ``Server | None``).
 
-    外层节点也保留：``secret_field()`` 的标记写在 anyOf / $ref 的外层。
+    The outer node is kept too: ``secret_field()`` marks sit outside anyOf / $ref.
     """
     nodes = [schema]
     while "$ref" in schema:
@@ -39,7 +42,7 @@ def _is_secret(branches: list[dict[str, Any]]) -> bool:
 
 
 def _union(branches: list[dict[str, Any]], subs: list[Any]) -> dict[str, Any]:
-    # 容器整体是秘密时，其中的元素 / 字典值 / 嵌套字段也是秘密
+    # If a container is secret, its elements / dict values / nested fields are too
     return {
         "anyOf": [s for s in subs if isinstance(s, dict)],
         "secret": _is_secret(branches),
@@ -72,7 +75,7 @@ def _mask(value: Any, schema: dict[str, Any], root: dict[str, Any]) -> Any:
 def _restore(
     value: Any, current: Any, schema: dict[str, Any], root: dict[str, Any]
 ) -> Any:
-    """返回还原后的值；掩码值没有可还原的已保存值时返回 ``_MISSING``（丢弃）。"""
+    """Return the restored value; ``_MISSING`` (drop) if a mask has no saved value."""
     branches = _branches(schema, root)
     if isinstance(value, str):
         if value == MASK and _is_secret(branches):
@@ -96,9 +99,9 @@ def _restore(
             elif row in masked:
                 j = masked.index(row)
             elif len(value) == len(saved_rows):
-                j = i  # 行内容也改过且行数未变：按位置对应
+                j = i  # row content changed and row count same: match by position
             else:
-                j = -1  # 无法确定对应行：宁可丢弃掩码，不串用别行的密码
+                j = -1  # cannot tell which row: drop the mask over crossing passwords
             r = _restore(row, saved_rows[j] if j >= 0 else None, item, root)
             if r is not _MISSING:
                 rows.append(r)

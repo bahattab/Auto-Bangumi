@@ -1,18 +1,18 @@
 import type { TupleToUnion } from './utils';
 
-/** 下载方式 */
+/** Download method */
 export type DownloaderType = ['qbittorrent', 'aria2'];
-/** rss parser 语言 */
+/** rss parser language */
 export type RssParserLang = ['zh', 'en', 'jp'];
-/** RSS 标题解析引擎（tokenizer 仍处于 Preview） */
+/** RSS title parsing engine (tokenizer is still in Preview) */
 export type RssParserEngine = ['classic', 'tokenizer'];
-/** 重命名方式 */
+/** Renaming method */
 export type RenameMethod = ['pn', 'advance', 'none'];
-/** 修订版文件名冲突处理策略 */
+/** Conflict handling policy for revised-version file names */
 export type RevisionConflictPolicy = ['hold', 'replace'];
-/** 代理类型 */
+/** Proxy type */
 export type ProxyType = ['http', 'https', 'socks5'];
-/** 通知类型 */
+/** Notification type */
 export type NotificationType = [
   'telegram',
   'discord',
@@ -23,15 +23,15 @@ export type NotificationType = [
   'pushover',
   'webhook',
 ];
-/** LLM 提供商 id（内置三家 + 预设/插件，开放集合） */
+/** LLM provider id (three built in + presets/plugins, open set) */
 export type LLMProviderId = string;
-/** 单个提供商的凭据/模型/端点覆盖 */
+/** Credential/model/endpoint overrides for a single provider */
 export interface LLMProviderOverride {
   api_key: string;
   model: string;
   base_url: string;
 }
-/** LLM 解析模式（fallback：正则优先；primary：LLM 优先） */
+/** LLM parsing mode (fallback: regex first; primary: LLM first) */
 export type LLMParseMode = ['fallback', 'primary'];
 
 export interface Program {
@@ -40,7 +40,7 @@ export interface Program {
   webui_port: number;
 }
 
-/** 下载器实例的连接参数（plugins.instances[].options） */
+/** Connection parameters of a downloader instance (plugins.instances[].options) */
 export interface DownloaderOptions {
   host: string;
   username: string;
@@ -72,16 +72,16 @@ export interface Proxy {
   username: string;
   password: string;
 }
-/** 外部数据源地址与凭据（TMDB / bgm.tv）：镜像与自配 key */
+/** External data source addresses and credentials (TMDB / bgm.tv): mirrors and self-supplied key */
 export interface Network {
   tmdb_base_url: string;
-  /** 留空回退到内置共享 key */
+  /** Empty falls back to the built-in shared key */
   tmdb_api_key: string;
   bgm_base_url: string;
 }
 /** Notification provider configuration */
 export interface NotificationProviderConfig {
-  /** 内置渠道，或插件提供的渠道 id */
+  /** Built-in channel, or a plugin channel id */
   type: TupleToUnion<NotificationType> | (string & {});
   enabled: boolean;
   // Common fields
@@ -95,7 +95,7 @@ export interface NotificationProviderConfig {
   api_token?: string;
   template?: string;
   url?: string;
-  // Bark 的可选推送参数
+  // Optional Bark push parameters
   sound?: string;
   group?: string;
   level?: string;
@@ -111,20 +111,20 @@ export interface LLM {
   provider: LLMProviderId;
   api_key: string;
   model: string;
-  /** 自定义端点，仅 openai 提供商使用；空串表示官方 API */
+  /** Custom endpoint, used only by the openai provider; empty string means the official API */
   base_url: string;
   mode: TupleToUnion<LLMParseMode>;
-  /** 单次请求超时（秒） */
+  /** Per-request timeout (seconds) */
   timeout: number;
-  /** 解析结果缓存时长（秒），0 = 关闭 */
+  /** Parse result cache lifetime (seconds), 0 = off */
   cache_ttl: number;
-  /** 最大并发请求数 */
+  /** Maximum concurrent requests */
   max_concurrency: number;
-  /** 连续失败多少次后熔断 */
+  /** Consecutive failures before the circuit breaker trips */
   failure_threshold: number;
-  /** 熔断后暂停调用的时长（秒） */
+  /** How long calls pause after tripping (seconds) */
   failure_backoff: number;
-  /** 按提供商 id 存放的凭据/模型/端点覆盖 */
+  /** Credential/model/endpoint overrides keyed by provider id */
   providers: Record<string, LLMProviderOverride>;
 }
 
@@ -140,42 +140,50 @@ export interface Security {
   mcp_tokens: string[];
 }
 
-/** 在线自动更新配置 */
+/** Online auto-update config */
 export interface Update {
-  /** 更新渠道：stable 仅稳定版；beta 含预发布版本 */
+  /** Update channel: stable = releases only; beta includes pre-releases */
   channel: 'stable' | 'beta';
-  /** 进入设置页时是否自动检查一次更新 */
+  /** Whether to check for updates once on entering settings */
   auto_check: boolean;
 }
 
-/** 多实例扩展点（目前只有下载器）的一个实例 */
+/** One instance of a multi-instance extension point (currently only downloader) */
 export interface PluginInstance {
   id: string;
   point: string;
-  /** 内置类型，或插件提供的 Provider id */
+  /** Built-in type, or a plugin Provider id */
   provider: TupleToUnion<DownloaderType> | (string & {});
   options: Record<string, unknown>;
 }
 
-/** Provider 选择：扩展点 → Provider id；下载器选的是实例 id */
+/** Provider selection: extension point → Provider id; for downloader it is an instance id */
 export interface PluginSlots {
   downloader: string;
-  /** 内置方式，或插件提供的重命名方式 id（如 template） */
+  /** Built-in method, or a plugin renaming method id (e.g. template) */
   rename_strategy: TupleToUnion<RenameMethod> | (string & {});
   conflict_policy: TupleToUnion<RevisionConflictPolicy> | (string & {});
   media_files: string;
 }
 
-/** 插件系统配置；启用状态缺省时内置插件启用、其它来源禁用 */
+/** Plugin system config; unset enable state means built-ins enabled, other sources disabled */
 export interface Plugins {
-  /** 允许加载未签名（本地目录 / pip）插件 */
+  /** Allow loading unsigned (local directory / pip) plugins */
   allow_unsigned: boolean;
   enabled: Record<string, boolean>;
   options: Record<string, Record<string, unknown>>;
-  /** 各扩展点的显式钩子顺序（插件 id 列表） */
+  /** Explicit hook order per extension point (list of plugin ids) */
   hook_order: Record<string, string[]>;
   slots: PluginSlots;
   instances: PluginInstance[];
+}
+
+/** Display-only translation of external text */
+export interface Translator {
+  enable: boolean;
+  /** LibreTranslate-compatible server; empty = public services */
+  base_url: string;
+  api_key: string;
 }
 
 export interface Config {
@@ -185,6 +193,7 @@ export interface Config {
   log: Log;
   proxy: Proxy;
   network: Network;
+  translator: Translator;
   notification: Notification;
   llm: LLM;
   security: Security;
@@ -223,10 +232,15 @@ export const initConfig: Config = {
     password: '',
   },
   network: {
-    // 与 backend/src/module/models/config.py 的 Network 默认值保持一致
+    // Keep in sync with the Network defaults in backend/src/module/models/config.py
     tmdb_base_url: 'https://api.themoviedb.org',
     tmdb_api_key: '',
     bgm_base_url: 'https://api.bgm.tv',
+  },
+  translator: {
+    enable: true,
+    base_url: '',
+    api_key: '',
   },
   notification: {
     enable: false,
@@ -239,7 +253,7 @@ export const initConfig: Config = {
     model: 'gpt-6.1-terra',
     base_url: '',
     mode: 'fallback',
-    // 与 backend/src/module/models/config.py 的 LLM 默认值保持一致
+    // Keep in sync with the LLM defaults in backend/src/module/models/config.py
     timeout: 20,
     cache_ttl: 900,
     max_concurrency: 2,

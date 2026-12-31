@@ -24,7 +24,7 @@ const emit = defineEmits<{
 </template>
 
 <style lang="scss" scoped>
-// 与 AbField 里 ab-input / 下拉框同宽，右列左缘对齐
+// Same width as ab-input / dropdowns in AbField, so the right column left-aligns
 .filter-tags {
   width: 100%;
 

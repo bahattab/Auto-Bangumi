@@ -1,4 +1,6 @@
-"""Checker.check_downloader_detail —— 构造错误也要被捕获，不得击穿启动循环。"""
+"""Checker.check_downloader_detail -- construction errors must be caught too and not
+break the startup loop.
+"""
 
 from unittest.mock import MagicMock, patch
 
@@ -6,8 +8,10 @@ from module.checker import Checker
 
 
 async def test_construction_error_returns_false_not_raises():
-    """下载器类型无法识别时 DownloadClient() 构造即抛，必须捕获为
-    (False, 'unreachable')，否则会击穿 _wait_for_downloader 的等待循环。"""
+    """An unknown downloader type makes DownloadClient() raise on construction; it must
+    be caught as (False, 'unreachable'), or it breaks the _wait_for_downloader wait
+    loop.
+    """
     settings = MagicMock()
     settings.downloader.type = "bogus-type"
     with (

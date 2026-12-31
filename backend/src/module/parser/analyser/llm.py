@@ -1,14 +1,16 @@
-"""多提供商 LLM 标题解析器（门面）。
+"""Multi-provider LLM title parser (facade).
 
-具体提供商逻辑在 ``providers/`` 包中（内置 openai/anthropic/gemini 适配器
-+ 注册表）；本模块保留三样东西以维持既有 patch/import 路径：
+Provider logic lives in the ``providers/`` package (built-in openai/anthropic/gemini
+adapters +
+registry); this module keeps three things to preserve existing patch/import paths:
 
-- ``_build_http_client``：代理感知的 httpx2 客户端工厂（测试 patch
-  ``module.parser.analyser.llm.httpx2``）；
-- ``Episode``/``EPISODE_JSON_SCHEMA``/``DEFAULT_PROMPT`` 等共享契约的
-  重导出（物理定义在 providers/schema.py）；
-- ``LLMParser``：构造签名不变的薄门面，将 ``_openai_client`` 等内部
-  客户端属性双向委托给适配器（测试直接改写/重绑这些属性）。
+- ``_build_http_client``: proxy-aware httpx2 client factory (tests patch
+  ``module.parser.analyser.llm.httpx2``);
+- re-exports of shared contracts ``Episode``/``EPISODE_JSON_SCHEMA``/
+  ``DEFAULT_PROMPT`` etc. (physically defined in providers/schema.py);
+- ``LLMParser``: thin facade with unchanged constructor signature, delegating
+  internal client attributes like ``_openai_client`` both ways to the adapter (tests
+  rewrite/rebind them directly).
 """
 
 import logging
@@ -30,15 +32,15 @@ from .providers.schema import (
 
 logger = logging.getLogger(__name__)
 
-# 测试通过这些属性名直接操作/重绑底层 SDK 客户端；门面把它们的读写
-# 都转发给适配器实例。
+# Tests access/rebind the underlying SDK clients by these names; the facade
+# forwards their reads and writes to the adapter instance.
 _ADAPTER_ATTRS = frozenset(
     {"_openai_client", "_anthropic_client", "_gemini_client", "_http_client"}
 )
 
 
 class LLMParser:
-    """按 provider 分发的 LLM 标题解析器（适配器门面）。"""
+    """LLM title parser dispatching by provider (adapter facade)."""
 
     def __init__(
         self,
@@ -48,17 +50,17 @@ class LLMParser:
         base_url: str = "",
         timeout: float = 20.0,
     ) -> None:
-        """初始化解析器并构建对应提供商的适配器。
+        """Initialize the parser and build the provider's adapter.
 
         Args:
-            api_key: 提供商 API 密钥（api_key 类提供商必填）。
-            provider: 注册表中的提供商 id。
-            model: 模型名。
-            base_url: 自定义端点；空串表示官方 API。
-            timeout: 单次 LLM 请求超时秒数。
+            api_key: provider API key (required for api_key providers).
+            provider: provider id in the registry.
+            model: model name.
+            base_url: custom endpoint; empty means the official API.
+            timeout: timeout in seconds of one LLM request.
 
         Raises:
-            ValueError: api_key 为空（api_key 类提供商）或 provider 不受支持。
+            ValueError: api_key empty (api_key providers) or unsupported provider.
         """
         adapter_cls = registry.resolve(provider)
         if adapter_cls.info.auth_kind == "api_key" and not api_key:
@@ -72,13 +74,15 @@ class LLMParser:
                 base_url=base_url,
                 timeout=timeout,
                 build_http_client=_build_http_client,
-                # 订阅类适配器 parse/list_models 时读取凭据；api_key 类忽略。
+                # Subscription adapters read credentials in parse/list_models; api_key
+                # ones ignore.
                 credentials=CredentialStore(provider),
             )
         )
 
     def __getattr__(self, name: str) -> Any:
-        # 仅在常规查找失败时触发：把适配器持有的客户端属性透出。
+        # Triggered only when normal lookup fails: expose the adapter's client
+        # attributes.
         return getattr(object.__getattribute__(self, "_adapter"), name)
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -91,15 +95,16 @@ class LLMParser:
         await self._adapter.aclose()
 
     async def list_models(self) -> list[str]:
-        """列出当前提供商可用的模型 id（升序）。SDK 异常原样抛出。"""
+        """List model ids available from the current provider (ascending). SDK errors
+        propagate as-is."""
         return await self._adapter.list_models()
 
     async def parse(self, raw: str, asdict: bool = True) -> dict | None:
-        """解析种子标题，返回 Episode 形状的 dict；失败返回 None。
+        """Parse a torrent title into an Episode-shaped dict; None on failure.
 
         Args:
-            raw: 待解析的原始标题。
-            asdict: 保留的兼容参数，结果始终为 dict（或 None）。
+            raw: the raw title to parse.
+            asdict: kept for compatibility; the result is always a dict (or None).
         """
         result = await self._adapter.parse(raw)
         logger.debug("LLM(%s) parsed result: %s", self.provider, result)

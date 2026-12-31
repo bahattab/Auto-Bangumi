@@ -14,7 +14,7 @@ export interface NotificationStreamPayload {
   revision: number;
 }
 
-/** SSE `bus` 帧：事件总线上宿主与插件发布的事件 */
+/** SSE `bus` frame: events published by the host and plugins on the event bus */
 export interface BusEvent {
   kind: string;
   payload: unknown;
@@ -22,18 +22,18 @@ export interface BusEvent {
 
 const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 15000;
-/** 标签页持续隐藏超过该时长后关闭流，可见时重连（服务端重发快照） */
+/** Close the stream after the tab stays hidden this long; reconnect when visible (the server resends a snapshot) */
 const HIDDEN_CLOSE_DELAY_MS = 30000;
-/** 累积日志文本的上限，与后端 /log 的尾部读取预算一致 */
+/** Cap on accumulated log text, matching the tail read budget of the backend /log */
 const LOG_MAX_CHARS = 512 * 1024;
 
 /**
- * 单一 SSE 连接（api/v1/events/stream），推送 status/downloader/log 更新，
- * 取代原本 useAppInfo/downloader.vue/log store 各自的轮询循环。
+ * A single SSE connection (api/v1/events/stream) pushing status/downloader/log updates,
+ * replacing the separate polling loops of useAppInfo / downloader.vue / log store.
  *
- * `connected` 供三个消费者判断：为 true 时它们跳过自己的轮询请求，改用
- * `statusData`/`downloaderData`/`logData`；连接断开或环境不支持
- * EventSource 时，`connected` 保持 false，消费者据此回退到原有轮询。
+ * `connected` is for the three consumers: when true they skip their own polling requests and use
+ * `statusData`/`downloaderData`/`logData`; when the connection drops or EventSource is
+ * unsupported, `connected` stays false and consumers fall back to their original polling.
  */
 export const useEventStream = createSharedComposable(() => {
   const { isLoggedIn } = useAuth();
@@ -47,7 +47,7 @@ export const useEventStream = createSharedComposable(() => {
 
   const busListeners = new Map<string, Set<(payload: unknown) => void>>();
 
-  /** 订阅总线事件 `kind`；连接中断重连期间发布的事件不会补发。返回取消函数 */
+  /** Subscribe to bus event `kind`; events published while disconnected are not replayed. Returns an unsubscribe function */
   function onBus(kind: string, callback: (payload: unknown) => void) {
     const listeners = busListeners.get(kind) ?? new Set();
     listeners.add(callback);
@@ -61,7 +61,7 @@ export const useEventStream = createSharedComposable(() => {
   let retryCount = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
-  /** 因标签页长时间隐藏而主动关闭；此状态下不重连，直到页面可见 */
+  /** Closed on purpose because the tab was hidden for long; no reconnect until the page is visible */
   let suspended = false;
 
   function teardown() {
@@ -118,7 +118,7 @@ export const useEventStream = createSharedComposable(() => {
       logData.value = (e as MessageEvent).data;
     });
 
-    // EventSource 不派发 data 为空的事件，空日志由服务端改推 log_clear
+    // EventSource does not dispatch events with empty data, so the server pushes log_clear for an empty log
     es.addEventListener('log_clear', () => {
       logData.value = '';
     });
@@ -129,7 +129,7 @@ export const useEventStream = createSharedComposable(() => {
         logData.value = text;
         return;
       }
-      // 超出上限时丢弃最旧部分，并对齐到下一行起点
+      // When over the cap, drop the oldest part and align to the next line start
       const tail = text.slice(text.length - LOG_MAX_CHARS);
       logData.value = tail.slice(tail.indexOf('\n') + 1);
     });
@@ -155,7 +155,7 @@ export const useEventStream = createSharedComposable(() => {
         const { kind, payload } = JSON.parse(
           (e as MessageEvent).data
         ) as BusEvent;
-        // 回调出错不能影响其它订阅者与后续帧
+        // A failing callback must not affect other subscribers or later frames
         busListeners.get(kind)?.forEach((callback) => {
           try {
             callback(payload);
@@ -198,9 +198,9 @@ export const useEventStream = createSharedComposable(() => {
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  // 生命周期跟随登录状态，而非某个调用方组件的挂载/卸载——这是一个跨组件
-  // 共享的单例连接（createSharedComposable），不能绑定到任意一个消费者的
-  // onBeforeUnmount 上。
+  // The lifetime follows the login state, not the mount/unmount of a particular caller: this is a
+  // singleton connection shared across components (createSharedComposable), so it cannot be bound to any one consumer's
+  // onBeforeUnmount.
   watch(
     isLoggedIn,
     (loggedIn) => {

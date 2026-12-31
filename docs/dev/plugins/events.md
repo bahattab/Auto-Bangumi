@@ -1,6 +1,6 @@
-# 事件
+# Events
 
-事件是冻结的 dataclass，类变量 `kind` 是事件名。宿主和插件共用一条事件总线。
+An event is a frozen dataclass. The class variable `kind` is the event name. The host and the plugins share one event bus.
 
 ```python
 from ab_sdk import subscribe
@@ -8,50 +8,50 @@ from ab_sdk.events import RssFailureEvent
 
 @subscribe("rss_failure")
 async def on_rss_failure(self, event: RssFailureEvent):
-    self.ctx.log.warning("订阅 %s 失败：%s", event.rss_name, event.error)
+    self.ctx.log.warning("Subscription %s failed: %s", event.rss_name, event.error)
 ```
 
-- 订阅者在独立队列中按发布顺序异步执行。失败或超时不影响发布方，并计入插件熔断。默认超时 30 秒；复制大文件等耗时操作用 `@subscribe(kind, timeout=600)`。
-- `"*"` 订阅全部事件。
-- 用 `self.ctx.bus.publish(event)` 发布。插件事件的 `kind` 必须以 `<插件 id>.` 开头，避免与宿主事件冲突。
-- 前端组件用 `host.events.on(kind, callback)` 订阅同一条总线，回调收到事件的字段（见 [前端挂载点](/dev/plugins/frontend-slots)）。
+- Subscribers run asynchronously in their own queue, in publish order. A failure or a timeout does not affect the publisher, and it counts toward the plugin breaker. The default timeout is 30 seconds. For long operations such as copying large files, use `@subscribe(kind, timeout=600)`.
+- `"*"` subscribes to all events.
+- Publish with `self.ctx.bus.publish(event)`. The `kind` of a plugin event must start with `<plugin id>.`. This prevents a clash with host events.
+- A frontend component subscribes to the same bus with `host.events.on(kind, callback)`. The callback gets the event fields (see [Frontend slots](/dev/plugins/frontend-slots)).
 
-## 系统事件
+## System events
 
-AB 发出的、会进入通知中心的事件都是 `ab_sdk.events.SystemEvent` 的子类，带有 `severity`、`payload()`、`describe()`（默认中文标题与正文）和 `i18n()`（前端 i18n key 与参数）。它们先写入通知中心，再发布到事件总线，最后推送到外部通知渠道。关闭「通知」开关只影响外部推送，不影响插件收到事件。
+The events that AB sends to the notification center are all subclasses of `ab_sdk.events.SystemEvent`. They have `severity`, `payload()`, `describe()` (default Chinese title and body) and `i18n()` (the frontend i18n key and parameters). AB first writes them to the notification center, then publishes them on the event bus, then pushes them to external channels. The "notification" switch affects only the external push. Plugins always receive the events.
 
-| kind | 事件类 | 何时发布 |
+| kind | Event class | When AB publishes it |
 | --- | --- | --- |
-| `rss_failure` | `RssFailureEvent` | RSS 订阅从正常变为连接异常 |
-| `download_failure` | `DownloadFailureEvent` | 种子重试后仍添加失败 |
-| `offset_review` | `OffsetReviewEvent` | 番剧的季度 / 集数偏移需要人工确认 |
-| `downloader_unavailable` | `DownloaderUnavailableEvent` | 下载器连不上、凭据错误或 IP 被封；每个实例从可用变为不可用时发布一次 |
-| `update_available` | `UpdateAvailableEvent` | 检查到新版本 |
-| `update_applied` / `update_failed` | `UpdateAppliedEvent` | 在线更新成功 / 失败 |
-| `llm_auth_failure` | `LLMAuthFailureEvent` | 订阅类 LLM 提供商凭据失效 |
-| `llm_plugin_install_failed` | `LLMPluginInstallFailedEvent` | LLM 插件安装失败 |
-| `rename_conflict` | `RenameConflictEvent` | 媒体文件重命名遇到目标路径冲突 |
-| `rename_skipped` | `RenameSkippedEvent` | 重命名方式无法为文件给出名字，文件保留原名 |
-| `plugin.loaded` | `PluginLoaded` | 插件加载成功 |
-| `plugin.disabled` | `PluginDisabled` | 插件加载失败或被熔断 |
+| `rss_failure` | `RssFailureEvent` | An RSS subscription changes from normal to a connection failure |
+| `download_failure` | `DownloadFailureEvent` | A torrent still fails to add after retries |
+| `offset_review` | `OffsetReviewEvent` | The season or episode offset of a series needs a manual check |
+| `downloader_unavailable` | `DownloaderUnavailableEvent` | The downloader is unreachable, the credentials are wrong or the IP is banned; once per instance when it changes from available to unavailable |
+| `update_available` | `UpdateAvailableEvent` | A new version is found |
+| `update_applied` / `update_failed` | `UpdateAppliedEvent` | An online update succeeds / fails |
+| `llm_auth_failure` | `LLMAuthFailureEvent` | The credentials of a subscription-type LLM provider are no longer valid |
+| `llm_plugin_install_failed` | `LLMPluginInstallFailedEvent` | The installation of an LLM plugin fails |
+| `rename_conflict` | `RenameConflictEvent` | A media file rename meets a target path conflict |
+| `rename_skipped` | `RenameSkippedEvent` | The rename strategy cannot name a file; the file keeps its name |
+| `plugin.loaded` | `PluginLoaded` | A plugin loads successfully |
+| `plugin.disabled` | `PluginDisabled` | A plugin fails to load or the breaker trips |
 
-系统事件的 `kind` 沿用 3.x 的取值（通知中心按它存储和翻译），因此不带 `.` 前缀。
+The `kind` of a system event keeps the 3.x value (the notification center stores and translates by it). So it has no `.` prefix.
 
-## 整理事件
+## Organize events
 
-| kind | 事件类 | 字段 | 何时发布 |
+| kind | Event class | Fields | When AB publishes it |
 | --- | --- | --- | --- |
-| `file.renamed` | `FileRenamed` | `bangumi_id`、`old_path`、`new_path`、`file_kind`、`downloader_id` | 一个文件被实际重命名（含版本替换后的改名） |
-| `torrent.organized` | `TorrentOrganized` | `torrent_hash`、`bangumi_id`、`files`（`OrganizedFile(path, kind)` 元组）、`downloader_id` | 一个种子整理完成；重命名方式为 `none` 时同样发布，`files` 为原路径。选中的重命名方式未登记（插件停用或被熔断）时不发布 |
+| `file.renamed` | `FileRenamed` | `bangumi_id`, `old_path`, `new_path`, `file_kind`, `downloader_id` | A file is renamed (including a rename after a version replacement) |
+| `torrent.organized` | `TorrentOrganized` | `torrent_hash`, `bangumi_id`, `files` (a tuple of `OrganizedFile(path, kind)`), `downloader_id` | A torrent is organized. AB also publishes it when the rename strategy is `none`; `files` then holds the original paths. AB does not publish it while the selected rename strategy is not registered (its plugin is disabled or tripped) |
 
-- 路径是**下载器视角**的绝对路径，以 `/` 拼接（Windows 下载器的 `\` 也统一为 `/`）。AB 与下载器看到的目录不同（如分别运行在不同容器）时，订阅者要自己做路径映射。
-- `bangumi_id` 来自种子的 `ab:<id>` 标签，旧种子可能为 `None`。`downloader_id` 是种子所在下载器实例的 id；多个实例的路径视角可能不同。
-- `torrent.organized` 的投递是**至少一次**：下载器中已整理的种子（包括已打「已重命名」标签的）在每次 AB 重启后会再发布一次。订阅者必须幂等。
-- 这两个事件只发布到事件总线，不进入通知中心。
+- Paths are absolute paths **as the downloader sees them**, joined with `/` (a `\` from a Windows downloader is also changed to `/`). If AB and the downloader see different directories (for example, they run in different containers), the subscriber must map the paths.
+- `bangumi_id` comes from the `ab:<id>` tag of the torrent. An old torrent can have `None`. `downloader_id` is the id of the downloader instance that holds the torrent. Different instances can have different path views.
+- `torrent.organized` has **at-least-once** delivery. AB publishes it again after each restart for the organized torrents in the downloader, also for torrents with the "renamed" tag. Subscribers must be idempotent.
+- These two events go to the event bus only. They do not go to the notification center.
 
-## 自定义事件
+## Custom events
 
-继承 `Event` 定义一般事件。继承 `SystemEvent` 定义可通知事件：发布后它与宿主事件走同一条路径，即写入通知中心（前端没有对应翻译时显示 `describe()` 的标题与正文）、发布到事件总线、推送到外部渠道。`dedup_key()` 相同的事件在通知中心合并为一条。
+Inherit `Event` for a normal event. Inherit `SystemEvent` for a notifiable event. After you publish it, it takes the same path as a host event: the notification center (the frontend shows the title and body of `describe()` if it has no translation), the event bus and the external channels. Events with the same `dedup_key()` merge into one entry in the notification center.
 
 ```python
 from dataclasses import dataclass
@@ -65,7 +65,7 @@ class SyncFailed(SystemEvent):
     reason: str
 
     def describe(self) -> tuple[str, str]:
-        return ("同步失败", self.reason)
+        return ("Sync failed", self.reason)
 ```
 
-内置插件 `hardlink` 的 `hardlink.failed` 就是这样发出的。
+The built-in `hardlink` plugin sends its `hardlink.failed` event in this way.

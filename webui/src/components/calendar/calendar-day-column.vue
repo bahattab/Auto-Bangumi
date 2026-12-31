@@ -105,7 +105,8 @@ const emit = defineEmits<{
   }
 }
 
-// 今天：accent 方块标记 + 墨色文字（DESIGN：accent 只用于日历的今天）
+// Today: accent square marker + ink text (DESIGN: accent is used only for today in the
+// calendar)
 .calendar-today-mark {
   display: inline-flex;
   align-items: center;
@@ -115,7 +116,8 @@ const emit = defineEmits<{
   color: var(--color-text);
   white-space: nowrap;
 
-  // 窄列（平板看板）只留方块；文字仍在 DOM 中供读屏
+  // Narrow columns (tablet board) keep only the block; the text stays in the DOM for
+  // screen readers
   @container (max-width: 80px) {
     font-size: 0;
     gap: 0;

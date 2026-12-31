@@ -1,15 +1,17 @@
-"""生成并签名插件目录（``plugins`` tag 的发布产物）。
+"""Generate and sign the plugin catalog (the release assets of the ``plugins`` tag).
 
-用法（需要更新签名私钥，见 CLAUDE.md 的发布说明）::
+Usage (needs the update signing private key, see the release notes in CLAUDE.md)::
 
     uv run --no-project --with cryptography python scripts/build_plugin_catalog.py \
         --key ~/.autobangumi/update-signing-key.pem \
         --out release-assets  dist/*.zip
 
-输入是 ``ab-plugin pack`` 打出的 zip；``--sources`` 是 ``plugin_registry.py build``
-写出的 ``sources.json``（每个插件的 repo、commit 与 README）。输出目录里有 ``catalog.json``、每个 zip 以及
-它们的 ``.sig``（对文件全部字节做 ed25519 签名，base64 文本），一并上传到 GitHub
-release ``plugins`` 即可。安装端的校验见 ``backend/src/module/plugin/installer.py``。
+The inputs are zips built by ``ab-plugin pack``; ``--sources`` is the ``sources.json``
+written by ``plugin_registry.py build`` (repo, commit and README of each plugin). The
+output directory holds ``catalog.json``, every zip and their ``.sig`` files (ed25519
+signature over the whole file, base64 text); upload them all to the GitHub release
+``plugins``. For install-side verification see
+``backend/src/module/plugin/installer.py``.
 """
 
 import argparse
@@ -25,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 CATALOG_SCHEMA = 2
-# semver 中 4.0.0-beta.N < 4.0.0，写 4.0.0 会把全部 4.0 beta 宿主挡在外面
+# In semver 4.0.0-beta.N < 4.0.0; writing 4.0.0 would shut out all 4.0 beta hosts
 DEFAULT_MIN_AB = "4.0.0-beta.1"
 
 
@@ -68,7 +70,7 @@ def build(
 ) -> Path:
     key = load_pem_private_key(key_path.read_bytes(), password=None)
     if not isinstance(key, Ed25519PrivateKey):
-        raise SystemExit("签名密钥必须是 ed25519")
+        raise SystemExit("The signing key must be ed25519")
     out.mkdir(parents=True, exist_ok=True)
     entries = []
     for archive in sorted(archives):
@@ -86,7 +88,7 @@ def build(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("archives", nargs="*", type=Path)  # 全部下架时为空
+    parser.add_argument("archives", nargs="*", type=Path)  # empty when all are delisted
     parser.add_argument("--key", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--min-ab", default=DEFAULT_MIN_AB)

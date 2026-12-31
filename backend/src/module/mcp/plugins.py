@@ -1,14 +1,17 @@
-"""插件提供的 MCP 工具与资源（points.MCP_TOOL / points.MCP_RESOURCE）。
+"""MCP tools and resources provided by plugins (points.MCP_TOOL /
+points.MCP_RESOURCE).
 
-每次 list / call 都从扩展注册表现取，插件加载、重载、停用后立即生效。对外
-名称加插件 id 前缀以避免与内置及其它插件冲突：
+Every list / call reads the extension registry afresh, so plugin load, reload and
+disable take effect immediately. External names are prefixed with the plugin id to
+avoid collisions with built-ins and other plugins:
 
-- 工具名 ``<plugin-id>__<id>``：不少 MCP 客户端会把工具名原样交给 LLM API，
-  而 Anthropic / OpenAI 的工具名只接受 ``^[a-zA-Z0-9_-]{1,64}$``，所以不用 ``.``。
-  插件 id 只含小写字母、数字与连字符，第一个 ``__`` 即为分隔符，不会歧义。
-- 资源 URI ``autobangumi://plugins/<plugin-id>/<id>``。
+- Tool name ``<plugin-id>__<id>``: many MCP clients pass tool names straight to the
+  LLM API, and Anthropic / OpenAI tool names only allow ``^[a-zA-Z0-9_-]{1,64}$``,
+  so ``.`` is not used. Plugin ids contain only lowercase letters, digits and
+  hyphens, so the first ``__`` is the separator, unambiguously.
+- Resource URI ``autobangumi://plugins/<plugin-id>/<id>``.
 
-插件处理函数失败或超时会计入该插件的熔断计数。
+A failing or timed-out plugin handler counts toward that plugin's circuit breaker.
 """
 
 import asyncio
@@ -36,7 +39,8 @@ _TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
 def _record(plugin_id: str, reason: str | None) -> None:
-    """把调用结果计入插件熔断（MCP 运行时未绑定 AppContext 时跳过）。"""
+    """Count the call result toward the plugin's circuit breaker (skipped when the
+    MCP runtime has no AppContext bound)."""
     ctx = get_context()
     if ctx is None:
         return
@@ -50,14 +54,15 @@ def _record(plugin_id: str, reason: str | None) -> None:
 def _resolve(
     point: str, expected: type, spec: Callable[[ProviderEntry, Any], Any]
 ) -> list[tuple[ProviderEntry, Any, Any]]:
-    """调用该扩展点的全部插件工厂并用 ``spec`` 生成对外的 MCP 描述，
-    跳过失败、类型不符或字段不合法（MCP 模型校验失败）的条目。"""
+    """Call all plugin factories of the extension point and build the external MCP
+    description with ``spec``, skipping entries that fail, have the wrong type or
+    have invalid fields (MCP model validation failure)."""
     resolved = []
     for entry in get_registry().providers(point).values():
         try:
             impl = entry.factory()
             if not isinstance(impl, expected):
-                raise TypeError(f"应返回 {expected.__name__}，收到 {type(impl)}")
+                raise TypeError(f"expected {expected.__name__}, got {type(impl)}")
             described = spec(entry, impl)
         except Exception as e:
             reason = f"{point} {entry.id}: {type(e).__name__}: {e}"
@@ -89,8 +94,8 @@ def _plugin_tools() -> dict[str, tuple[ProviderEntry, McpTool, types.Tool]]:
         name = spec.name
         if not _TOOL_NAME.match(name):
             logger.warning(
-                "[Plugin:%s] MCP 工具名 %r 不合法（仅限字母、数字、_、-，"
-                "不超过 64 字符），已跳过",
+                "[Plugin:%s] Invalid MCP tool name %r (only letters, digits, _ and "
+                "-, at most 64 characters), skipped",
                 entry.plugin_id,
                 name,
             )
@@ -104,10 +109,10 @@ def list_plugin_tools() -> list[types.Tool]:
 
 
 async def call_plugin_tool(name: str, arguments: dict) -> tuple[bool, Any]:
-    """调用插件工具；``name`` 不是插件工具时返回 ``(False, None)``。
+    """Call a plugin tool; return ``(False, None)`` if ``name`` is not a plugin tool.
 
-    插件处理函数的异常会继续抛出（由 ``AutoBangumiMCP.call_tool`` 统一转成错误结果），
-    在此之前计入熔断。
+    Exceptions from plugin handlers propagate (``AutoBangumiMCP.call_tool`` turns
+    them into error results), after being counted by the circuit breaker.
     """
     if TOOL_SEPARATOR not in name:
         return False, None
@@ -115,22 +120,26 @@ async def call_plugin_tool(name: str, arguments: dict) -> tuple[bool, Any]:
     if found is None:
         return False, None
     entry, tool, _ = found
-    # mcp 2 的服务端不再按 inputSchema 校验参数；参数不合法是客户端的错，不计入熔断
+    # The mcp 2 server no longer validates arguments against inputSchema; invalid
+    # arguments are the client's fault and do not count toward the circuit breaker
     try:
         jsonschema.validate(arguments, tool.input_schema)
     except jsonschema.ValidationError as e:
         raise ValueError(f"Input validation error: {e.message}") from None
     except jsonschema.SchemaError as e:
-        # input_schema 本身不合法是插件的错，计入熔断
-        _record(entry.plugin_id, f"MCP 工具 {entry.id}: input_schema 无效: {e.message}")
+        # An invalid input_schema itself is the plugin's fault: count it
+        _record(
+            entry.plugin_id,
+            f"MCP tool {entry.id}: invalid input_schema: {e.message}",
+        )
         raise
     try:
         result = await asyncio.wait_for(tool.handler(arguments), tool.timeout)
     except Exception as e:
         reason = (
-            f"MCP 工具 {entry.id} 超时（{tool.timeout}s）"
+            f"MCP tool {entry.id} timed out ({tool.timeout}s)"
             if isinstance(e, TimeoutError)
-            else f"MCP 工具 {entry.id}: {type(e).__name__}: {e}"
+            else f"MCP tool {entry.id}: {type(e).__name__}: {e}"
         )
         _record(entry.plugin_id, reason)
         raise
@@ -155,8 +164,9 @@ def _resource_spec(entry: ProviderEntry, resource: McpResource) -> types.Resourc
 
 
 def _plugin_resources() -> dict[str, tuple[ProviderEntry, McpResource, types.Resource]]:
-    # 以 AnyUrl 规范化后的 URI 为键：含空格或非 ASCII 字符的 id 会被百分号编码，
-    # 客户端读取时传回的正是列表里的编码形式
+    # Keyed by the URI as normalized by AnyUrl: ids with spaces or non-ASCII
+    # characters get percent-encoded, and clients send back exactly the encoded form
+    # from the list when reading
     return {
         spec.uri: (entry, resource, spec)
         for entry, resource, spec in _resolve(
@@ -170,21 +180,22 @@ def list_plugin_resources() -> list[types.Resource]:
 
 
 async def read_plugin_resource(uri: str) -> tuple[bool, Any]:
-    """读取插件资源；``uri`` 不是插件资源时返回 ``(False, None)``。"""
+    """Read a plugin resource; return ``(False, None)`` if ``uri`` is not a plugin
+    resource."""
     if not uri.startswith(RESOURCE_PREFIX):
         return False, None
     found = _plugin_resources().get(uri)
     if found is None:
         return False, None
     entry, resource, _ = found
-    # McpResource 没有超时字段，沿用工具的默认超时
+    # McpResource has no timeout field; use the tools' default timeout
     try:
         result = await asyncio.wait_for(resource.handler(), DEFAULT_TOOL_TIMEOUT)
     except Exception as e:
         reason = (
-            f"MCP 资源 {entry.id} 超时（{DEFAULT_TOOL_TIMEOUT}s）"
+            f"MCP resource {entry.id} timed out ({DEFAULT_TOOL_TIMEOUT}s)"
             if isinstance(e, TimeoutError)
-            else f"MCP 资源 {entry.id}: {type(e).__name__}: {e}"
+            else f"MCP resource {entry.id}: {type(e).__name__}: {e}"
         )
         _record(entry.plugin_id, reason)
         raise

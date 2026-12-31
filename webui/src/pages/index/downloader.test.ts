@@ -9,8 +9,8 @@ import { mockConfig } from '@/test/mocks/api';
 import type { Config } from '#/config';
 import type { QbTorrentInfo } from '#/downloader';
 
-// happy-dom 没有布局：给虚拟列表一个固定视口高度，否则一行都不渲染。
-// 必须在 naive-ui（vueuc 的 ResizeObserver 单例）加载前替换
+// happy-dom has no layout: give the virtual list a fixed viewport height, else no rows render.
+// Must be replaced before naive-ui (vueuc's ResizeObserver singleton) loads
 vi.hoisted(() => {
   class FixedResizeObserver {
     callback: ResizeObserverCallback;
@@ -88,7 +88,7 @@ describe('Downloader page', () => {
 
   beforeAll(async () => {
     vi.stubGlobal('definePage', vi.fn());
-    // vitest 的自动导入不含 @vueuse/core
+    // vitest's auto-imports do not include @vueuse/core
     vi.stubGlobal('useIntervalFn', () => ({ pause: vi.fn(), resume: vi.fn() }));
     DownloaderPage = (await import('./downloader.vue')).default;
   });
@@ -104,7 +104,7 @@ describe('Downloader page', () => {
       attachTo: document.body,
       global: { stubs: { 'ab-button': true, RouterLink: true } },
     });
-    // 首帧在挂载后到达，与真实 SSE 一致（store 的 watch 不是 immediate）
+    // The first frame arrives after mount, as with real SSE (the store's watch is not immediate)
     downloaderData.value = [
       torrent('a1', '/dl/Show A'),
       torrent('a2', '/dl/Show A'),

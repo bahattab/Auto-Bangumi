@@ -1,4 +1,6 @@
-"""前端插件（第 3.8 节）：UI 挂载点列表、web/ 静态资源与 SPA 的 CSP。"""
+"""Frontend plugins (section 3.8): UI mount point list, web/ static assets and the SPA's
+CSP.
+"""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -93,7 +95,8 @@ class TestManager:
         assert manager.web_dir("demo") is None
 
     async def test_ui_slots_element_owned_by_longest_matching_plugin_id(self, tmp_path):
-        # 「foo」的命名空间前缀也匹配 ab-plugin-foo-bar，但该名字属于更长的 id「foo-bar」
+        # the namespace prefix of "foo" also matches ab-plugin-foo-bar, but that name
+        # belongs to the longer id "foo-bar"
         foo = candidate(tmp_path, "foo")
         foo.manifest.ui[0].element = "ab-plugin-foo-bar"
         foo_bar = candidate(tmp_path, "foo-bar")
@@ -136,9 +139,10 @@ class TestApi:
     @pytest.mark.parametrize(
         "url",
         [
-            # httpx2 会把字面的 ../ 规范化掉，用百分号编码让它原样到达路由
+            # httpx2 normalizes away a literal ../, so percent-encode it to reach the
+            # route unchanged
             "/api/v1/plugins/demo/web/%2e%2e%2fplugin.toml",
-            # 绝对路径会让 root / path 直接变成该路径
+            # an absolute path would make root / path resolve to that path
             "/api/v1/plugins/demo/web//etc/hosts",
             "/api/v1/plugins/demo/web/missing.js",
             "/api/v1/plugins/demo/web/",
@@ -171,7 +175,8 @@ class TestSpaCsp:
         posters.mkdir()
         (posters / "a.jpg").write_bytes(b"jpg")
         monkeypatch.setattr(main, "_POSTERS_BASE", posters)
-        # 与 main 模块的装配一致：/api、/mcp 来自 create_app，/posters 另行注册
+        # same assembly as the main module: /api and /mcp come from create_app, /posters
+        # is registered separately
         app = main.create_app()
         app.get("/posters/{path:path}")(main.posters)
         main.mount_webui(app, dist)

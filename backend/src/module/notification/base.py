@@ -24,10 +24,11 @@ class NotificationProvider(ABC):
 
     def __init__(self, config: ProviderConfig) -> None:
         self._http = RequestContent()
-        # 单集通知模板（{{title}}/{{season}}/{{episode}}/{{poster_url}}）；
-        # 未设置时 ``_format_message`` 回退到默认中文文案。
+        # Episode notification template
+        # ({{title}}/{{season}}/{{episode}}/{{poster_url}}); if unset,
+        # ``_format_message`` falls back to the default text.
         self.template = config.template
-        # 渠道类型（如 telegram），传给 message_template 钩子按渠道定制文案
+        # Provider type (e.g. telegram), passed to message_template for per-channel text
         self.channel = str(config.type).lower()
 
     async def __aenter__(self) -> NotificationProvider:
@@ -63,8 +64,8 @@ class NotificationProvider(ABC):
         System events use each provider's default title/body delivery
         (:meth:`_deliver_text`) -- the per-episode template only covers
         {{title}}/{{season}}/{{episode}}/{{poster_url}}, which don't apply
-        here. 标题与正文默认取 ``event.describe()``，插件可通过
-        ``message_template`` 钩子按事件类型与渠道改写。
+        here. Title and body default to ``event.describe()``; plugins can rewrite them
+        per event type and channel via the ``message_template`` hook.
 
         Args:
             event: The system event to send.
@@ -92,8 +93,7 @@ class NotificationProvider(ABC):
 
         Uses the provider's configured ``template`` when set, substituting
         ``{{title}}``/``{{season}}``/``{{episode}}``/``{{poster_url}}``;
-        otherwise falls back to the default Chinese message (existing
-        configs without a template keep this exact text).
+        otherwise falls back to the default message.
 
         Args:
             notify: The notification data.
@@ -103,9 +103,9 @@ class NotificationProvider(ABC):
         """
         if not self.template:
             return (
-                f"番剧名称：{notify.official_title}\n"
-                f"季度： 第{notify.season}季\n"
-                f"更新集数： 第{notify.episode}集"
+                f"Series: {notify.official_title}\n"
+                f"Season: {notify.season}\n"
+                f"Episode: {notify.episode}"
             )
         replacements = {
             "{{title}}": notify.official_title,

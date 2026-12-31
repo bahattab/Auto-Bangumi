@@ -1,13 +1,16 @@
-"""示例插件：NFO 写入。
+"""Example plugin: NFO writer.
 
-订阅 ``torrent.organized``。对事件里每个正片 ``<名>.mkv``，在旁边写 ``<名>.nfo``
-（Kodi / Jellyfin 的 ``episodedetails``）。季号、集数取自文件名中的 ``SxxEyy``
-（内置重命名方式 pn / advance / template 的默认输出都含它），剧名取自
-``Season N`` 的上一级目录。
+Subscribes to ``torrent.organized``. For each media file ``<name>.mkv`` in the
+event, writes ``<name>.nfo`` (Kodi / Jellyfin ``episodedetails``) next to it. The
+season and episode numbers come from ``SxxEyy`` in the file name (the default output
+of the built-in rename methods pn / advance / template contains it), and the show
+name from the parent directory of ``Season N``.
 
-- 事件里的路径是下载器视角：配置 ``path_from`` / ``path_to`` 换成 AutoBangumi
-  看到的路径（两者都留空表示相同）。
-- 投递为「至少一次」：``.nfo`` 已存在就跳过，所以重复事件和用户手改的文件都安全。
+- Paths in the event are as the downloader sees them: configure ``path_from`` /
+  ``path_to`` to map them to the paths AutoBangumi sees (leave both empty if they
+  are the same).
+- Delivery is at-least-once: an existing ``.nfo`` is skipped, so duplicate events
+  and files edited by the user are safe.
 """
 
 import asyncio
@@ -25,10 +28,14 @@ _EPISODE = re.compile(r"S(\d+)E(\d+(?:\.\d+)?)", re.IGNORECASE)
 
 class Options(BaseModel):
     path_from: str = Field(
-        "", title="下载器路径前缀", description="下载器看到的路径前缀；留空表示不映射"
+        "",
+        title="Downloader path prefix",
+        description="Path prefix as the downloader sees it; empty means no mapping",
     )
     path_to: str = Field(
-        "", title="本地路径前缀", description="同一位置在 AutoBangumi 中的路径"
+        "",
+        title="Local path prefix",
+        description="Path of the same location in AutoBangumi",
     )
 
 
@@ -40,7 +47,7 @@ def to_local(path: str, options: Options) -> Path:
 
 
 def nfo_xml(media: Path) -> str | None:
-    """文件名里没有 SxxEyy 时返回 None（电影、特别篇等不写）。"""
+    """Return None if the file name has no SxxEyy (movies, specials etc.)."""
     match = _EPISODE.search(media.stem)
     if match is None:
         return None
@@ -56,7 +63,10 @@ def nfo_xml(media: Path) -> str | None:
 
 
 def write_nfo(media: Path) -> bool:
-    """已存在或不适用时返回 False。``x`` 模式保证不覆盖已有文件。"""
+    """Return False if it exists or does not apply.
+
+    Mode ``x`` guarantees that an existing file is never overwritten.
+    """
     content = nfo_xml(media)
     nfo = media.with_suffix(".nfo")
     if content is None or not media.parent.is_dir():
@@ -79,4 +89,4 @@ class NfoWriter(Plugin[Options]):
                 continue
             media = to_local(file.path, self.config)
             if await asyncio.to_thread(write_nfo, media):
-                self.ctx.log.info("已写入 %s", media.with_suffix(".nfo"))
+                self.ctx.log.info("Wrote %s", media.with_suffix(".nfo"))

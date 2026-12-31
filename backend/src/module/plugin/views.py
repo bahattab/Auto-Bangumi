@@ -1,6 +1,7 @@
-"""宿主 ORM 对象 → ``ab_sdk.ingest`` 只读快照的转换。
+"""Host ORM objects → read-only ``ab_sdk.ingest`` snapshots.
 
-插件不接触数据库实例，钩子与 Provider 收到的都是这里构造的冻结副本。
+Plugins never touch database instances; hooks and Providers get frozen copies built
+here.
 """
 
 from ab_sdk.ingest import BangumiInfo, TorrentInfo

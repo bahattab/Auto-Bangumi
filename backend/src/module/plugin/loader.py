@@ -1,15 +1,16 @@
-"""插件发现与代码加载。
+"""Plugin discovery and code loading.
 
-来源（优先级从高到低，同 id 只取最高优先级来源）：
+Sources (highest priority first; for the same id only the top source is used):
 
-- ``builtin``：``module/plugins/builtin/<id>/``，随镜像发布
-- ``catalog``：经安装器从签名目录装入的 ``config/plugins/<id>/<version>/``，
-  版本由 ``installed.json`` 指定
-- ``local``：``config/plugins/local/<id>/``，用户二次开发，未签名
-- ``pip``：``autobangumi.plugins`` entry point，未签名
+- ``builtin``: ``module/plugins/builtin/<id>/``, shipped with the image
+- ``catalog``: ``config/plugins/<id>/<version>/`` installed from the signed catalog
+  by the installer, version chosen by ``installed.json``
+- ``local``: ``config/plugins/local/<id>/``, user development, unsigned
+- ``pip``: ``autobangumi.plugins`` entry point, unsigned
 
-目录型插件以 ``ab_plugin_<id>`` 为包名加载，插件内部可以使用相对导入；
-``vendor/`` 下的纯 Python 依赖追加到 ``sys.path`` 末尾（宿主依赖优先）。
+Directory plugins are loaded as package ``ab_plugin_<id>``, so relative imports work
+inside them; pure-Python dependencies under ``vendor/`` are appended to the end of
+``sys.path`` (host dependencies win).
 """
 
 import importlib
@@ -57,7 +58,8 @@ class PluginCandidate:
     source: PluginSource
     load: Callable[[], type[Plugin[Any]]]
     unload: Callable[[], None] = lambda: None
-    # 插件根目录（web/ 静态资源从这里读取）；pip 包不在文件系统上时为 None
+    # Plugin root (web/ static assets are read from here); None if the pip package is
+    # not on the filesystem
     root: Path | None = None
 
     @property
@@ -78,8 +80,9 @@ def discover(
     local_root: Path = LOCAL_ROOT,
     entry_point_group: str = ENTRY_POINT_GROUP,
 ) -> tuple[list[PluginCandidate], list[DiscoveryError]]:
-    """扫描全部来源并解析清单。目录来源不执行插件代码；pip 来源为读取包内
-    清单会导入其顶层包（只在用户安装了该包时发生）。"""
+    """Scan all sources and parse manifests. Directory sources run no plugin code; the
+    pip source imports the top-level package to read its manifest (only happens when
+    the user installed that package)."""
     found: dict[str, PluginCandidate] = {}
     errors: list[DiscoveryError] = []
 
@@ -87,7 +90,7 @@ def discover(
         pid = candidate.manifest.id
         if pid in found:
             logger.warning(
-                "[Plugin] %s 同时存在于 %s 与 %s，使用 %s",
+                "[Plugin] %s exists in both %s and %s; using %s",
                 pid,
                 found[pid].source,
                 candidate.source,
@@ -113,7 +116,7 @@ def discover(
         except (ManifestError, PluginLoadError) as e:
             errors.append(DiscoveryError(f"entry point {ep.name}", str(e)))
     for error in errors:
-        logger.warning("[Plugin] 跳过 %s：%s", error.location, error.error)
+        logger.warning("[Plugin] skipping %s: %s", error.location, error.error)
     return list(found.values()), errors
 
 
@@ -124,7 +127,8 @@ def _plugin_dirs(root: Path) -> list[Path]:
 
 
 def installed_version(root: Path, plugin_id: str) -> str | None:
-    """``<root>/<id>/installed.json`` 指向的版本；未安装或指针损坏时为 None。"""
+    """Version pointed to by ``<root>/<id>/installed.json``; None if not installed or
+    the pointer is corrupt."""
     try:
         data = json.loads((root / plugin_id / INSTALLED_FILE).read_text("utf-8"))
         return str(data["version"])
@@ -133,10 +137,10 @@ def installed_version(root: Path, plugin_id: str) -> str | None:
 
 
 def _installed_dirs(root: Path) -> list[Path]:
-    """签名目录已安装的插件：``installed.json`` 指向的版本目录。
+    """Installed signed-catalog plugins: version directories from ``installed.json``.
 
-    root 下还有本地插件目录 ``local`` 与 LLM 提供商插件（``plugin.json``，
-    没有 ``plugin.toml``），都不是这里的插件。"""
+    root also holds the local plugin directory ``local`` and LLM provider plugins
+    (``plugin.json``, no ``plugin.toml``); neither are plugins here."""
     if not root.is_dir():
         return []
     dirs = []
@@ -152,10 +156,12 @@ def _installed_dirs(root: Path) -> list[Path]:
 
 def _directory_candidate(plugin_dir: Path, source: PluginSource) -> PluginCandidate:
     manifest = load_manifest(plugin_dir)
-    # 签名目录的版本目录是 <id>/<version>，id 是上一级目录名
+    # Signed-catalog version dirs are <id>/<version>; the id is the parent dir name
     dir_id = plugin_dir.parent.name if source == "catalog" else plugin_dir.name
     if dir_id != manifest.id:
-        raise ManifestError(f"{plugin_dir}: 目录名须与清单 id 一致（{manifest.id}）")
+        raise ManifestError(
+            f"{plugin_dir}: directory name must match the manifest id ({manifest.id})"
+        )
     package = "ab_plugin_" + manifest.id.replace("-", "_")
     return PluginCandidate(
         manifest=manifest,
@@ -170,7 +176,7 @@ def _load_directory(
     plugin_dir: Path, manifest: PluginManifest, package: str
 ) -> type[Plugin[Any]]:
     _reject_native_code(plugin_dir)
-    # 每次加载都从磁盘重新导入，配置变更后的重载能拿到最新代码
+    # Re-import from disk on every load so a reload after a config change gets new code
     _unload_package(package, plugin_dir)
     _activate_vendor(plugin_dir, manifest.id)
     pkg = types.ModuleType(package)
@@ -182,13 +188,15 @@ def _load_directory(
         module = importlib.import_module(f"{package}.{manifest.entry_module}")
     except Exception as e:
         _unload_package(package, plugin_dir)
-        raise PluginLoadError(f"导入 {manifest.entry_module} 失败：{e}") from e
+        raise PluginLoadError(f"Failed to import {manifest.entry_module}: {e}") from e
     return _resolve_class(module, manifest)
 
 
 def _reject_native_code(plugin_dir: Path) -> None:
     if native := native_files(plugin_dir):
-        raise PluginLoadError(f"插件包含原生扩展 {native[0]}，只允许纯 Python 代码")
+        raise PluginLoadError(
+            f"Plugin contains native extension {native[0]}; only pure Python is allowed"
+        )
 
 
 def _activate_vendor(plugin_dir: Path, plugin_id: str) -> None:
@@ -201,7 +209,8 @@ def _activate_vendor(plugin_dir: Path, plugin_id: str) -> None:
             continue
         if importlib.util.find_spec(name) is not None:
             logger.warning(
-                "[Plugin:%s] vendor 中的 %s 与已安装的同名包冲突，将使用已安装版本",
+                "[Plugin:%s] %s in vendor clashes with an installed package of the "
+                "same name; using the installed version",
                 plugin_id,
                 name,
             )
@@ -222,28 +231,31 @@ def _unload_package(package: str, plugin_dir: Path) -> None:
 def _entry_point_candidate(ep: importlib.metadata.EntryPoint) -> PluginCandidate:
     top_package = ep.module.split(".", 1)[0]
     try:
-        # 取包内文件会执行插件包顶层代码，语法错误、缺依赖等都在这里出现
+        # Reading package files runs the package's top-level code, so syntax errors,
+        # missing dependencies etc. surface here
         package_files = importlib.resources.files(top_package)
     except Exception as e:
-        raise PluginLoadError(f"导入 {top_package} 失败：{e}") from e
+        raise PluginLoadError(f"Failed to import {top_package}: {e}") from e
     try:
         text = (package_files / MANIFEST_NAME).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        raise PluginLoadError(f"{top_package} 包内无法读取 {MANIFEST_NAME}：{e}") from e
+        raise PluginLoadError(
+            f"Cannot read {MANIFEST_NAME} inside package {top_package}: {e}"
+        ) from e
     manifest = parse_manifest(text, f"{top_package}/{MANIFEST_NAME}")
 
     def load() -> type[Plugin[Any]]:
         try:
             obj = ep.load()
         except Exception as e:
-            raise PluginLoadError(f"加载 entry point {ep.value} 失败：{e}") from e
+            raise PluginLoadError(f"Failed to load entry point {ep.value}: {e}") from e
         return _check_class(obj, manifest)
 
     return PluginCandidate(
         manifest=manifest,
         source="pip",
         load=load,
-        # zip 等非文件系统安装没有可直接提供的 web/ 目录
+        # zip and other non-filesystem installs have no web/ directory to serve
         root=package_files if isinstance(package_files, Path) else None,
     )
 
@@ -256,11 +268,11 @@ def _resolve_class(
 ) -> type[Plugin[Any]]:
     obj = getattr(module, manifest.entry_class, None)
     if obj is None:
-        raise PluginLoadError(f"{manifest.entry} 不存在")
+        raise PluginLoadError(f"{manifest.entry} does not exist")
     return _check_class(obj, manifest)
 
 
 def _check_class(obj: object, manifest: PluginManifest) -> type[Plugin[Any]]:
     if not (isinstance(obj, type) and issubclass(obj, Plugin)):
-        raise PluginLoadError(f"{manifest.entry} 不是 ab_sdk.Plugin 的子类")
+        raise PluginLoadError(f"{manifest.entry} is not a subclass of ab_sdk.Plugin")
     return obj

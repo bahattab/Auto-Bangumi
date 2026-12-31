@@ -15,12 +15,14 @@ PLATFORM = "Unix"
 
 RULES = [
     r"(.*) - (\d{1,4}(?:\.\d{1,2})?(?!\d|p))(?:v\d{1,2})?(?: )?(?:END)?(.*)",
-    # “第N話”先于裸数字，避免把 Season 2 第26話 读成第 2 集；有 SxxExx 时以它为准
+    # "第N話" comes before bare numbers so Season 2 第26話 isn't read as episode 2;
+    # SxxExx wins when present
     r"(?!.*S\d{1,2}E\d)(.+)第(\d{1,4}(?:\.\d{1,2})?)[话話集](?:END)?(.*)",
     r"(.*)[\[\ E](\d{1,4}(?:\.\d{1,2})?)(?:v\d{1,2})?(?: )?(?:END)?[\]\ ](.*)",
     r"(.*)\[(?:第)?(\d{1,4}(?:\.\d{1,2})?)[话集話](?:END)?\](.*)",
     r"(.*)第?(\d{1,4}(?:\.\d{1,2})?)[话話集](?:END)?(.*)",
-    # 小数部分必须完整匹配，避免把 E01.2025 或 E01.1080p 读成 E01.20 或 E01.10。
+    # The decimal part must match fully, or E01.2025 / E01.1080p would be read as
+    # E01.20 / E01.10.
     r"(.*)(?:S\d{2})?EP?(\d{1,4}(?:\.\d{1,2}(?!\d))?)(.*)",
 ]
 
@@ -61,7 +63,8 @@ def get_season_and_title(season_and_title, group: str | None = None) -> tuple[st
     title = re.sub(r"([Ss]|Season )\d{1,3}", "", season_and_title).strip()
     match = re.search(r"([Ss]|Season )(\d{1,3})", season_and_title, re.I)
     season = int(match.group(2)) if match else 1
-    # 只去掉 [字幕组].标题.S01 里的分隔点，保留标题本身的标点。
+    # Only strip the separator dots in [group].title.S01; keep the title's own
+    # punctuation.
     if match and season_and_title.endswith(f".{match.group()}"):
         title = title.removesuffix(".")
         if group:
@@ -77,16 +80,17 @@ def get_subtitle_lang(subtitle_name: str) -> str | None:
     return None
 
 
-# 电影文件名通常没有集数标记，用于剥离方括号标签（分辨率/来源/字幕组等），
-# 剩余文本视为标题
+# Movie file names usually have no episode marker; strip bracket tags
+# (resolution/source/group etc.) and treat the remaining text as the title
 _BRACKET_RE = re.compile(r"[\[\(（【].*?[\]\)）】]")
 
 
 def _parse_movie_file(
     torrent_path: str, torrent_name: str | None, file_type: str
 ) -> EpisodeFile | SubtitleFile | None:
-    """解析电影/剧场版文件：不要求集数标记，Title (Year)/Title (Year).ext 布局
-    下文件名本身即完整标题。"""
+    """Parse a movie file: no episode marker required; in a Title (Year)/Title
+    (Year).ext layout
+    the file name itself is the full title."""
     media_path = get_path_basename(torrent_path)
     match_name = torrent_name if torrent_name is not None else media_path
     group, _ = get_group(match_name)

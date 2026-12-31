@@ -18,8 +18,9 @@ class RSSDatabase:
         db_data = result.scalar_one_or_none()
         if db_data:
             if not db_data.enabled:
-                # 删除番剧时孤儿 RSS 会被停用（#1053）；重新订阅同一 URL 表达了
-                # 恢复更新的意图，必须重新启用，否则番剧会静默断更（#1095）。
+                # Deleting a bangumi disables its orphaned RSS (#1053);
+                # resubscribing the same URL means "resume updates", so re-enable
+                # it, else the series silently stops updating (#1095).
                 db_data.enabled = True
                 self.session.add(db_data)
                 await self.session.commit()
@@ -100,8 +101,8 @@ class RSSDatabase:
         return await self.session.get(RSSItem, _id)
 
     async def search_url(self, url: str) -> RSSItem | None:
-        # url 仅有索引而无唯一约束（去重只在 add() 里做），遗留库可能存在
-        # 重复行，用 first() 而非 scalar_one_or_none() 以免抛 MultipleResultsFound
+        # url is only indexed, not unique (dedup happens in add()); legacy DBs may hold
+        # duplicates, so use first(), not scalar_one_or_none() (MultipleResultsFound)
         statement = select(RSSItem).where(RSSItem.url == url)
         result = await self.session.execute(statement)
         return result.scalars().first()
@@ -116,7 +117,7 @@ class RSSDatabase:
 
     async def delete(self, _id: int) -> bool:
         try:
-            # 先删除引用该 RSS 的 torrent，避免外键约束报错
+            # Delete torrents referencing this RSS first to avoid foreign key errors
             await self.session.execute(
                 delete(Torrent).where(col(Torrent.rss_id) == _id)
             )
@@ -130,7 +131,7 @@ class RSSDatabase:
 
     async def delete_all(self):
         try:
-            # 先删除所有引用 RSS 的 torrent，避免外键约束报错
+            # Delete all torrents referencing the RSS first to avoid foreign key errors
             rss_id_not_null = col(Torrent.rss_id).is_not(None)
             await self.session.execute(delete(Torrent).where(rss_id_not_null))
             await self.session.execute(delete(RSSItem))

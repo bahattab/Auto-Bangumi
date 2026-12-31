@@ -1,37 +1,37 @@
-# 手动选种（示例插件）
+# Manual Pick (example plugin)
 
-前端挂载点的演示：番剧详情页多一个「手动选种」标签，列出规则的种子，点「选用」记录选择。
+A demo of frontend slots: the anime detail page gets an extra "Manual pick" tab that lists the torrents of the rule; click "Pick" to record a choice.
 
-用到的能力：
+Capabilities used:
 
-- 清单 `[[plugin.ui]]`，挂载点 `bangumi.detail.tab`
-- 插件自己的 `api_router`（`/api/v1/plugins/manual-pick/picks/<bangumi_id>`）
-- 宿主的只读 API（`/api/v1/bangumi/<id>/torrents`，经 `host.api.get`）
-- 事件：路由发布 `manual-pick.picked`，组件用 `host.events.on` 订阅并刷新
+- Manifest `[[plugin.ui]]`, slot `bangumi.detail.tab`
+- The plugin's own `api_router` (`/api/v1/plugins/manual-pick/picks/<bangumi_id>`)
+- The host's read-only API (`/api/v1/bangumi/<id>/torrents`, through `host.api.get`)
+- Events: the route publishes `manual-pick.picked`; the component subscribes with `host.events.on` and refreshes
 
-## 构建前端
+## Build the frontend
 
-前端源码在 `web-src/`（TypeScript，Vite 库模式，模板来自 `webui/packages/plugin-ui/template/`），产物写到 `web/index.js`，即清单 `[[plugin.ui]]` 的 `entry`。`web/` 提交在仓库里，供本地开发和 `ab-plugin validate` 使用；插件仓库的 CI 会丢弃它并重新构建。
+The frontend source is in `web-src/` (TypeScript, Vite library mode, template from `webui/packages/plugin-ui/template/`). The output is written to `web/index.js`, which is the `entry` of the manifest's `[[plugin.ui]]`. `web/` is committed to the repository for local development and `ab-plugin validate`; the CI of a plugin repository discards it and rebuilds it.
 
 ```bash
 cd web-src && pnpm install && pnpm build
 ```
 
-`@autobangumi/plugin-ui` 以 `link:` 指向仓库内的 `webui/packages/plugin-ui`（只提供类型）。
+`@autobangumi/plugin-ui` points via `link:` to `webui/packages/plugin-ui` in the repository (it only provides types).
 
-## 测试
+## Test
 
 ```bash
-uv run pytest -q -c pyproject.toml --rootdir . tests   # 在 backend/ 目录下运行
+uv run pytest -q -c pyproject.toml --rootdir . tests   # run from the backend/ directory
 ```
 
-## 安装
+## Install
 
 ```bash
 cp -r examples/plugins/manual-pick config/plugins/local/
 ```
 
-在「设置 → 插件」中开启「允许未签名插件」，再启用 `manual-pick`。
+In Settings → Plugins, turn on "Allow unsigned plugins", then enable `manual-pick`.
 
-SDK 0.x 没有「让下载器下载指定种子」的接口，所以插件只记录选择，不触发下载。
-示例不在 Docker 镜像内。
+SDK 0.x has no API to make the downloader download a specific torrent, so the plugin only records the pick and does not start a download.
+The examples are not in the Docker image.

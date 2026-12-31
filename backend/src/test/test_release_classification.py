@@ -111,7 +111,9 @@ def test_pr_title_is_never_a_version_source(pr_title):
 
 
 def test_release_job_marks_dev_tags_prerelease_and_attaches_plugin_assets():
-    """beta 与稳定版共用 release 作业；dev=1 即预发布，两者都带 SDK 轮子与 skill。"""
+    """beta and stable share the release job; dev=1 means prerelease; both ship the SDK
+    wheel and skill.
+    """
     workflow = SCRIPT_PATH.parents[1] / ".github" / "workflows" / "build.yml"
     source = workflow.read_text(encoding="utf-8")
     release = source[source.index("\n  release:\n") : source.index("\n  telegram:\n")]
@@ -125,8 +127,10 @@ def test_release_job_marks_dev_tags_prerelease_and_attaches_plugin_assets():
 
 
 def test_update_bundle_carries_sdk_and_requires_4x_image():
-    """4.x bundle 带 ab_sdk 与新依赖；3.3 镜像在 beta 通道会选中它，
-    只能靠 min_image_version 拒绝（3.3 的 boot_overlay 不会替换 ab_sdk）。"""
+    """The 4.x bundle carries ab_sdk and new dependencies; 3.3 images on the beta
+    channel would select it, so only min_image_version can reject it (3.3's boot_overlay
+    does not replace ab_sdk).
+    """
     workflow = SCRIPT_PATH.parents[1] / ".github" / "workflows" / "build.yml"
     source = workflow.read_text(encoding="utf-8")
     step = source[

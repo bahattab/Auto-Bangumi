@@ -5,8 +5,9 @@ import AbEmpty from './ab-empty.vue';
 
 type ListItem = Record<string, any>;
 
-// Soft Ink 列表（取代 ab-data-list）：surface-2 填充行、悬停/聚焦态、
-// 受控选择、加载骨架、i18n 空状态；density 供桌面数据页用紧凑行。
+// Soft Ink list (replaces ab-data-list): surface-2 filled rows, hover/focus states,
+// controlled selection, loading skeleton, i18n empty state; density gives desktop data
+// pages compact rows.
 const {
   items,
   keyField = 'id',
@@ -25,7 +26,7 @@ const emit = defineEmits<{
   'row-click': [item: ListItem];
 }>();
 
-/** 受控选择：v-model:selected */
+/** Controlled selection: v-model:selected */
 const selected = defineModel<unknown[]>('selected', { default: () => [] });
 
 const selectedSet = computed(() => new Set(selected.value));
@@ -52,7 +53,7 @@ function toggleAll() {
 
 <template>
   <div class="ab-list" :class="`ab-list--${density}`">
-    <!-- 全选头（可选择时） -->
+    <!-- Select-all header (when selectable) -->
     <div v-if="selectable && items.length > 0" class="ab-list-header">
       <label class="ab-list-selectall">
         <input
@@ -68,10 +69,10 @@ function toggleAll() {
       >
     </div>
 
-    <!-- 加载骨架 -->
+    <!-- Loading skeleton -->
     <AbSkeleton v-if="loading" preset="row" :count="3" />
 
-    <!-- 行 -->
+    <!-- Rows -->
     <template v-else>
       <div
         v-for="item in items"
@@ -102,7 +103,7 @@ function toggleAll() {
         </div>
       </div>
 
-      <!-- 空状态 -->
+      <!-- Empty state -->
       <div v-if="items.length === 0" class="ab-list-empty">
         <slot name="empty">
           <AbEmpty :title="$t('common.empty')" />
@@ -160,7 +161,7 @@ function toggleAll() {
   cursor: pointer;
   transition: background-color var(--transition-fast);
 
-  // 触屏点按后不保留悬停态
+  // Don't keep the hover state after a touch tap
   @media (hover: hover) {
     &:hover {
       background: var(--color-surface-hover);
@@ -184,7 +185,7 @@ function toggleAll() {
   align-items: center;
   flex-shrink: 0;
   cursor: pointer;
-  // 扩大命中区
+  // Enlarge the hit area
   padding: 6px;
   margin: -6px;
 }

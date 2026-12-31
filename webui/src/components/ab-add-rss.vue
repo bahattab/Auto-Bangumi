@@ -22,9 +22,11 @@ const rule = defineModel<BangumiRule>('rule', {
   default: () => ({ ...ruleTemplate }),
 });
 const pluginProviders = usePluginProviders();
-// 订阅的下载器实例：由它新建的规则继承；留空跟随默认实例
+// Downloader instance of the subscription: inherited by rules it creates; empty follows
+// the default instance
 const downloaders = useDownloaderInstances(show);
-// 内置元数据源 + 插件登记的元数据源（metadata_provider 扩展点）
+// Built-in metadata sources + sources registered by plugins (metadata_provider
+// extension point)
 const parserTypes = computed(() => [
   'tmdb',
   'mikan',
@@ -244,9 +246,10 @@ function subscribe() {
           v-model="rule.episode_offset"
           :label="$t('homepage.rule.episode_offset')"
         >
-          <!-- 检测依赖已存在的规则 id：新规则没有 id，不显示按钮 -->
+          <!-- Detection relies on an existing rule id: a new rule has none, so the
+               button is hidden -->
           <template v-if="rule.id" #action>
-            <!-- md：与 ab-input 同高（34px / 触屏 44px） -->
+            <!-- md: same height as ab-input (34px / 44px on touch) -->
             <ab-button
               variant="secondary"
               class="detect-btn"
@@ -312,9 +315,9 @@ function subscribe() {
   gap: 14px;
 }
 
-// step-2 footer: “上一步” 靠左，其余动作靠右
+// step-2 footer: “Back” on the left, the other actions on the right
 .footer-prev {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 // Form Section (Step 1)
@@ -336,7 +339,8 @@ function subscribe() {
   color: var(--color-text-secondary);
 }
 
-// ab-input 在平板以上默认 200px；这里上下堆叠，占满整行
+// ab-input defaults to 200px on tablet and up; stacked vertically here, it fills the
+// row
 .form-group .form-input {
   width: 100%;
 }

@@ -11,7 +11,7 @@ import type { BangumiRule } from '#/bangumi';
 import { ruleTemplate } from '#/bangumi';
 import { useBangumiRuleForm } from '@/hooks/useBangumiRuleForm';
 
-/** 在真实的组件实例内运行 composable，使 onBeforeUnmount 等生命周期钩子可用 */
+/** Run the composable inside a real component instance so lifecycle hooks such as onBeforeUnmount work */
 function withSetup(rule: Ref<BangumiRule>) {
   let result!: ReturnType<typeof useBangumiRuleForm>;
   const wrapper = mount(
@@ -88,8 +88,8 @@ describe('useBangumiRuleForm', () => {
     expect(result.showAdvanced.value).toBe(true);
   });
 
-  // happy-dom 不授予 clipboard-write 权限，useClipboard 走 execCommand('copy') 兜底；
-  // 记下兜底时临时 textarea 里的文本，即写入剪贴板的内容
+  // happy-dom does not grant clipboard-write, so useClipboard falls back to execCommand('copy');
+  // record the text in the fallback's temporary textarea, i.e. what goes to the clipboard
   function stubExecCommand() {
     const copiedTexts: string[] = [];
     const execCommand = vi.fn(() => {

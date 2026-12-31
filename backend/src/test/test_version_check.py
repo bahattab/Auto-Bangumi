@@ -1,4 +1,6 @@
-"""version_check：记录运行版本，并拒绝从 3.3 以前的版本直接升级。"""
+"""version_check: records the running version and refuses direct upgrades from before
+3.3.
+"""
 
 import importlib
 import sqlite3
@@ -27,7 +29,7 @@ def paths(tmp_path, monkeypatch):
     monkeypatch.setattr(vc, "LEGACY_DATA_PATH", legacy_path)
     monkeypatch.setattr(vc, "DATABASE_PATH", db_path)
     monkeypatch.setattr(vc, "VERSION", "4.0.0")
-    # 发布版本的配置文件（测试环境是 config_dev.json）
+    # the release version's config file (config_dev.json in the test environment)
     monkeypatch.setattr(vc, "CONFIG_PATH", Path("config/config.json"))
     return version_path, legacy_path
 
@@ -39,19 +41,23 @@ def test_missing_version_file_records_current(paths):
 
 
 def test_missing_version_file_with_30_database_is_refused(paths, tmp_path, monkeypatch):
-    """3.0.x 不写 version.info，数据库也没有 3.1 起才有的 rssitem 表。"""
+    """3.0.x writes no version.info and its database lacks the rssitem table introduced
+    in 3.1.
+    """
     version_path, _ = paths
     db_path = tmp_path / "v30.db"
     _make_db(db_path, "bangumi", "torrent", "user")
     monkeypatch.setattr(vc, "DATABASE_PATH", db_path)
-    # 只有 3.1.x 会在缺少 version.info 时补跑 3.0 → 3.1 的数据迁移
+    # only 3.1.x reruns the 3.0 → 3.1 data migration when version.info is missing
     with pytest.raises(vc.UnsupportedUpgradeError, match=r"3\.0.*3\.1\.x"):
         vc.version_check()
     assert not version_path.exists()
 
 
 def test_upgrade_from_33_keeps_v3_record_and_backs_up_database(paths, tmp_path):
-    """3.3 只比较 version.info 末行的 minor：写入 4.x 会被读成 3.0 并重建数据库。"""
+    """3.3 compares only the minor of the last line of version.info: writing 4.x would
+    be read as 3.0 and rebuild the database.
+    """
     version_path, _ = paths
     v3_path = tmp_path / "version.info"
     v3_path.write_text("3.2.7\n3.3.6\n")
@@ -90,7 +96,9 @@ def test_later_4x_boot_makes_no_database_backup(paths, tmp_path):
 def test_upgrade_after_rollback_replaces_stale_database_backup(
     paths, tmp_path, record_4x
 ):
-    """回退 3.3 并还原 3.x 数据库后再升级：旧备份缺少回退后在 3.3 中的改动。"""
+    """Upgrading again after rolling back to 3.3 and restoring the 3.x database: the old
+    backup lacks changes made in 3.3 after the rollback.
+    """
     version_path, _ = paths
     _set_schema(tmp_path / "data.db", 24)
     (tmp_path / "version.info").write_text("3.3.6\n")
@@ -115,7 +123,9 @@ def test_backup_ignores_torn_temp_file_from_crashed_backup(paths, tmp_path):
 
 
 def test_empty_schema_version_table_is_not_backed_up(paths, tmp_path):
-    """4.x 建库后迁移失败：表在、版本行还没写，这不是 3.3 的数据库。"""
+    """Migration failing after 4.x created the DB: the tables exist but the version row
+    is not written; this is not a 3.3 database.
+    """
     version_path, _ = paths
     with closing(sqlite3.connect(tmp_path / "data.db")) as conn:
         conn.execute("CREATE TABLE schema_version (id INTEGER, version INTEGER)")
@@ -145,9 +155,11 @@ def test_upgrade_from_pre_33_is_refused(paths, tmp_path, previous):
     v3_path.write_text(previous + "\n")
     with pytest.raises(vc.UnsupportedUpgradeError, match=previous) as exc:
         vc.version_check()
-    # 本次启动已把 config.json 改写为 4.0 格式，提示要先还原备份再回到旧版本
+    # this start already rewrote config.json in 4.0 format; advise restoring the backup
+    # before going back to the old version
     assert "config.json.v3.bak" in str(exc.value)
-    # 拒绝时不改写记录，用户回退到 3.3.x 后仍能正常迁移
+    # do not rewrite the record on refusal, so rolling back to 3.3.x still migrates
+    # normally
     assert v3_path.read_text() == previous + "\n"
     assert not version_path.exists()
 

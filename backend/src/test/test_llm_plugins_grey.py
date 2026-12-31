@@ -1,7 +1,8 @@
-"""M6 灰色插件（github-copilot / codex-chatgpt）：装载 + device flow + parse。
+"""M6 grey-area plugins (github-copilot / codex-chatgpt): load + device flow + parse.
 
-从 ``plugins/<id>/`` 真实源码打包 zip → 用测试密钥签名 → 走安装管线装载真实
-适配器 → 用 MockTransport 模拟各家 HTTP 端点，验证 begin/complete/parse。
+Packages a zip from the real ``plugins/<id>/`` source → signs with a test key → loads
+the real adapter through the install pipeline → simulates each vendor's HTTP endpoints
+with MockTransport, verifying begin/complete/parse.
 """
 
 import base64
@@ -92,7 +93,7 @@ async def _install(tmp_path, keypair, plugin_id):
 
 
 def _ctx(handler, credentials=None, model=""):
-    """构造注入 MockTransport-http-client 的 AdapterContext。"""
+    """Build an AdapterContext with an injected MockTransport HTTP client."""
 
     def build_client(_timeout):
         return httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
@@ -142,7 +143,7 @@ class TestGithubCopilot:
         challenge = await adapter.begin_auth()
         assert challenge.user_code == "WXYZ-1234"
         assert challenge.method == "device_code"
-        # device_code 藏在 state 里（不作为 user_code 下发）
+        # device_code is hidden in state (not sent as user_code)
         assert "DC-secret" in challenge.state
         assert challenge.user_code != "DC-secret"
         await adapter.aclose()
@@ -255,7 +256,7 @@ class TestCodexChatgpt:
         await _install(tmp_path, keypair, "codex-chatgpt")
         cls = registry.resolve("codex-chatgpt")
 
-        # 构造带 chatgpt_account_id claim 的假 JWT
+        # build a fake JWT with a chatgpt_account_id claim
         header = base64.urlsafe_b64encode(b'{"alg":"none"}').decode().rstrip("=")
         claims = (
             base64.urlsafe_b64encode(
@@ -380,7 +381,7 @@ class TestCodexChatgpt:
         )
         adapter = cls(_ctx(handler, credentials=creds))
         await adapter.parse("raw")
-        # 过期 → 刷新 → 保存新 token
+        # expired → refresh → save the new token
         assert refreshed_saved.get("at") == "new-at"
         await adapter.aclose()
         registry.invalidate()

@@ -1,6 +1,8 @@
 <script lang="ts" setup>
-// Soft Ink 通用按钮：页面中唯一的按钮词汇（禁止裸 <button> / NButton）。
-// danger 变体默认为柔和填充，hover 时升级为实色（Primer 式渐进破坏确认）。
+// Soft Ink generic button: the only button vocabulary on the page (no bare <button> /
+// NButton).
+// The danger variant is a soft fill by default and becomes solid on hover (Primer-style
+// progressive destructive confirmation).
 const {
   variant = 'secondary',
   size = 'md',
@@ -39,7 +41,8 @@ function onClick(event: MouseEvent) {
     :aria-busy="loading || undefined"
     @click="onClick"
   >
-    <!-- loading 时文字只隐藏不移除，转圈叠在原位，按钮尺寸不变 -->
+    <!-- While loading, the text is only hidden, not removed, and the spinner
+         overlays it, so the button size stays the same -->
     <span class="ab-btn-label">
       <slot name="icon" />
       <slot />
@@ -91,7 +94,7 @@ function onClick(event: MouseEvent) {
     padding: 0 10px;
     font-size: 13px;
 
-    // 触屏统一保证 44px 命中区（PRODUCT.md 无障碍约定）
+    // Guarantee a 44px hit area on touch (PRODUCT.md accessibility convention)
     @include forTouch {
       height: var(--touch-target);
     }
@@ -143,7 +146,8 @@ function onClick(event: MouseEvent) {
   }
 }
 
-// 调用方写在按钮上的 gap / justify-content 透传给插槽内容；min-width:0 让内容可收缩、省略
+// gap / justify-content set on the button by the caller pass through to the slot
+// content; min-width:0 lets content shrink and truncate
 .ab-btn-label {
   display: inline-flex;
   align-items: center;
@@ -152,7 +156,7 @@ function onClick(event: MouseEvent) {
   min-width: 0;
   max-width: 100%;
 
-  // 用 opacity 而非 visibility：保留按钮的可访问名称
+  // opacity rather than visibility: keeps the button's accessible name
   .ab-btn--loading & {
     opacity: 0;
   }

@@ -1,5 +1,5 @@
 """
-Passkey 数据库操作层
+Passkey database operations
 """
 
 import logging
@@ -20,7 +20,7 @@ class PasskeyDatabase:
         self.session = session
 
     async def create_passkey(self, passkey: Passkey) -> Passkey:
-        """创建新的 Passkey 凭证"""
+        """Create a new Passkey credential."""
         self.session.add(passkey)
         await self.session.commit()
         await self.session.refresh(passkey)
@@ -28,26 +28,26 @@ class PasskeyDatabase:
         return passkey
 
     async def get_passkey_by_credential_id(self, credential_id: str) -> Passkey | None:
-        """通过 credential_id 查找 Passkey（用于认证）"""
+        """Find a Passkey by credential_id (for authentication)."""
         statement = select(Passkey).where(Passkey.credential_id == credential_id)
         result = await self.session.execute(statement)
         return result.scalar_one_or_none()
 
     async def get_passkeys_by_user_id(self, user_id: int) -> list[Passkey]:
-        """获取用户的所有 Passkey"""
+        """Get all Passkeys of a user."""
         statement = select(Passkey).where(Passkey.user_id == user_id)
         result = await self.session.execute(statement)
         return list(result.scalars().all())
 
     async def update_passkey_usage(self, passkey: Passkey, new_sign_count: int):
-        """更新 Passkey 使用记录（签名计数器 + 最后使用时间）"""
+        """Update Passkey usage record (signature counter + last used time)."""
         passkey.sign_count = new_sign_count
         passkey.last_used_at = datetime.now(UTC)
         self.session.add(passkey)
         await self.session.commit()
 
     async def delete_passkey(self, passkey_id: int, user_id: int) -> bool:
-        """删除 Passkey"""
+        """Delete a Passkey."""
         result = await self.session.execute(
             delete(Passkey).where(
                 col(Passkey.id) == passkey_id,
@@ -62,7 +62,7 @@ class PasskeyDatabase:
         return True
 
     def to_list_model(self, passkey: Passkey) -> PasskeyList:
-        """转换为安全的列表展示模型"""
+        """Convert to the safe list display model."""
         return PasskeyList(
             id=passkey.id,
             name=passkey.name,

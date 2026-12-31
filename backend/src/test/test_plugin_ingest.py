@@ -1,5 +1,6 @@
-"""P3 ingest 扩展点：torrent.filter、title.parsed、torrent.adding、
-http.request、metadata_provider，以及内置插件 ingest-filters。"""
+"""P3 ingest extension points: torrent.filter, title.parsed, torrent.adding,
+http.request, metadata_provider and the built-in plugin ingest-filters.
+"""
 
 from dataclasses import replace
 from types import SimpleNamespace
@@ -38,7 +39,9 @@ TORRENT_NAME = "[Sub] Mushoku Tensei - 12 [1080p].mkv"
 
 @pytest.fixture
 def plugins(monkeypatch):
-    """全新的进程级注册表 + 已设置的 runner（模拟 AppContext 构建后的状态）。"""
+    """A fresh process-level registry + configured runner (simulates the state after
+    AppContext is built).
+    """
     monkeypatch.setattr(host, "_registry", None)
     registry = host.get_registry()
     tripped: list[str] = []
@@ -94,7 +97,7 @@ class TestHost:
         assert all(e.plugin_id == host.CORE for e in providers.values())
 
     def test_hook_runner_fast_path(self, plugins, no_runner):
-        # no_runner 覆盖了 plugins 设置的 runner
+        # no_runner overrides the plugins settings' runner
         assert host.hook_runner(points.TORRENT_FILTER) is None
 
     def test_hook_runner_requires_hooks(self, plugins):
@@ -373,7 +376,7 @@ class TestTorrentAdding:
         assert received[0].tags == ("ab:7",)
         assert received[0].bangumi.id == 7
         assert received[0].torrents[0].url == "magnet:?xt=urn:btih:abc"
-        # 宿主的 bangumi 对象不被修改
+        # the host's bangumi object is not modified
         assert bangumi.save_path == original_path
 
     async def test_failing_hook_falls_back(
@@ -554,7 +557,9 @@ class TestMetadataProvider:
         assert (movie.official_title, movie.year) == ("Movie", 2020)
 
     async def test_core_tmdb_miss_resets_year(self, plugins):
-        """与 3.x 一致：TMDB 未命中时沿用原标题，年份与海报被置空。"""
+        """Same as 3.x: on a TMDB miss keep the original title, with year and poster
+        left empty.
+        """
         bangumi = make_bangumi(official_title="Frieren", year="2023", season=1)
         with patch.object(
             TitleParser,

@@ -1,28 +1,33 @@
-"""容器启动时应用在线更新覆盖层（在应用启动前、以 root 运行）。
+"""Apply the online-update overlay at container start (before the app, as root).
 
-由 entrypoint.sh 在启动 main.py 之前调用：
+Called by entrypoint.sh before main.py:
 
     python /app/boot_overlay.py
 
-信任模型：持久卷 ``config/updates/`` 归 ab（应用用户）所有，其中一切内容都
-**不可信**。唯一的信任根是镜像自带的公钥（``/app/ab_update_pubkey.pem``）与
-CI 签名的 ``bundle.zip`` + ``bundle.zip.sig``。因此每次启动都重新验签留存的
-zip，并且 module 树 / 前端 dist **直接从验签通过的 zip 解包**，绝不从 ab 可写
-的 ``current/`` 目录复制——否则拿到 ab 权限的攻击者伪造 applied.json/current
-即可让 root 把任意代码落到 /app 并跨镜像升级持久化。``ab_sdk`` 与 module
-同理（4.0 起 bundle 带它，module 依赖同版本的 SDK）。
+Trust model: the persistent volume ``config/updates/`` is owned by ab (the app user)
+and everything in it is **untrusted**. The only roots of trust are the public key
+shipped in the image (``/app/ab_update_pubkey.pem``) and the CI-signed ``bundle.zip``
++ ``bundle.zip.sig``. So every start re-verifies the retained zip, and the module
+tree / frontend dist are **unpacked directly from the verified zip**, never copied from
+the ab-writable ``current/`` directory: otherwise an attacker with ab privileges could
+forge applied.json/current to make root place arbitrary code in /app, persisting across
+image upgrades. ``ab_sdk`` is treated like module (bundled since 4.0; module depends
+on the same SDK version).
 
-版本比较也以 zip 内 manifest 为准：覆盖层版本高于镜像基线（``/app/
-IMAGE_VERSION``）才应用，否则清除过期覆盖层，镜像版本生效。
+Version comparison also uses the manifest inside the zip: the overlay applies only if
+newer than the image baseline (``/app/IMAGE_VERSION``), else the stale overlay is
+discarded and the image version runs.
 
-staged ``.venv`` 是 apply 时由应用（ab 身份）按已验签 lockfile 预装的，无法
-被 CI 签名；boot 只做复制、从不执行其内容，运行期由 ab 加载——被篡改最多
-维持 ab 级持久化（攻击者本就具备），不构成提权面。
+The staged ``.venv`` is preinstalled at apply time by the app (as ab) from the verified
+lockfile and cannot be signed by CI; boot only copies it and never executes it, and ab
+loads it at runtime, so tampering at most keeps ab-level persistence (which the
+attacker already has) and is no privilege escalation.
 
-关键约束：本脚本位于 ``/app/boot_overlay.py``，**不在** 覆盖层会替换的
-``/app/module`` 里，因此始终是镜像自带的稳定版本在做决策；这里的验签才是
-安全边界（apply 时的验签跑在可能已被覆盖的 module 代码里，只是尽早失败的
-用户体验）。任何一步失败都不得阻断启动——记录日志后回退镜像版本继续启动。
+Key constraint: this script lives at ``/app/boot_overlay.py``, **not** inside the
+``/app/module`` the overlay replaces, so decisions are always made by the image's own
+stable version; verification here is the security boundary (the apply-time check runs
+in possibly overlaid module code and is only early-failure UX). No failing step may
+block startup: log it and continue with the image version.
 """
 
 import errno
@@ -44,7 +49,7 @@ PUBKEY_PATH = APP_ROOT / "ab_update_pubkey.pem"
 
 
 def _parse_semver(value: str):
-    """解析 semver，失败返回 None。semver 是基础依赖，镜像 venv 中始终可用。"""
+    """Parse semver, None on failure. semver is a base dependency in the image venv."""
     try:
         import semver
 
@@ -72,7 +77,8 @@ def _read_applied(updates_root: Path) -> dict | None:
 
 
 def _clear_and_fill(dst: Path, src: Path) -> None:
-    """删光 dst 的子项后从 src 复制（EXDEV 兜底的非原子核心步骤）。"""
+    """Empty dst's children then copy from src (non-atomic core of the EXDEV
+    fallback)."""
     for child in list(dst.iterdir()):
         if child.is_dir() and not child.is_symlink():
             shutil.rmtree(child)
@@ -87,13 +93,15 @@ def _clear_and_fill(dst: Path, src: Path) -> None:
 
 
 def _replace_contents(dst: Path, src: Path) -> None:
-    """让 dst 的子项与 src 一致，但不 rename dst 本身。
+    """Make dst's children match src without renaming dst itself.
 
-    这是 EXDEV 的兜底路径：overlayfs 拒绝把镜像下层目录跨挂载边界 rename，
-    但逐文件删/写会触发 copy-up，因而可行。非原子——中途失败（磁盘满/IO
-    错误）会留下"删光了但没灌满"的残树，启动进去必然 ImportError 崩溃循环。
-    因此先把 dst 现有内容快照到 .ab_bak：快照失败则 dst 未被触碰、直接放弃；
-    填充失败则从快照恢复旧树后再抛出，保证 dst 要么是新树要么是旧树。
+    This is the EXDEV fallback: overlayfs refuses to rename a lower-layer image
+    directory across mount boundaries, but per-file delete/write triggers copy-up, so
+    it works. Not atomic: a mid-way failure (disk full / IO error) would leave an
+    "emptied but not refilled" tree and an ImportError crash loop. So snapshot dst's
+    contents to .ab_bak first: if the snapshot fails, dst is untouched and we give up;
+    if filling fails, restore the old tree before raising, so dst is always either the
+    new tree or the old one.
     """
     backup = dst.parent / (dst.name + ".ab_bak")
     if backup.exists():
@@ -104,9 +112,10 @@ def _replace_contents(dst: Path, src: Path) -> None:
     except BaseException:
         try:
             _clear_and_fill(dst, backup)
-            # 恢复也是 root 在复制：属主变回 root，受限 UMASK 下的 600
-            # 模式会让 ab 读不了恢复出来的旧树——同样要交还应用用户
-            # （成功路径的 chown 在上层，异常路径走不到那里）。
+            # The restore also copies as root: owner becomes root again, and 600 mode
+            # under a restrictive UMASK would leave ab unable to read the restored
+            # tree, so hand it back to the app user too (the success path's chown is
+            # in the caller, which the exception path never reaches).
             _chown_app_tree(dst)
         except Exception:
             logger.critical(
@@ -120,14 +129,15 @@ def _replace_contents(dst: Path, src: Path) -> None:
 
 
 def _chown_app_tree(path: Path) -> None:
-    """把覆盖层落地的树交还应用用户（ab）。
+    """Hand the tree the overlay just placed back to the app user (ab).
 
-    boot_overlay 以 root 运行；extractall/copytree 产物的权限跟随 UMASK
-    （entrypoint 在调用前已 ``umask ${UMASK}``），受限 UMASK（如 077）下是
-    600/700 root:root——以 ab 运行的 main.py 读不了 /app/module，启动即
-    ImportError 崩溃循环。落地后统一 chown 给 ab，使可读性与 UMASK 无关
-    （3.2 的每次启动全量 ``chown -R /app`` 已移除，必须在这里补上）。
-    只处理刚写入的树，不触碰镜像层文件，避免无谓的 overlayfs copy-up。
+    boot_overlay runs as root; extractall/copytree permissions follow UMASK
+    (entrypoint already ran ``umask ${UMASK}``), so a restrictive one (e.g. 077) gives
+    600/700 root:root and main.py running as ab cannot read /app/module: an ImportError
+    crash loop. chown to ab after writing makes readability independent of UMASK
+    (3.2's full recursive chown of /app on every start is gone, so it must be done
+    here). Only the freshly written tree is touched, avoiding needless overlayfs
+    copy-up of image layer files.
     """
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         return
@@ -144,12 +154,14 @@ def _chown_app_tree(path: Path) -> None:
 
 
 def _replace_tree(src: Path, dst: Path) -> None:
-    """用 src 原子地替换 dst（先复制到 .new，再 rename 交换，最后清理 .old）。
+    """Atomically replace dst with src (copy to .new, rename to swap, clean up .old).
 
-    ``/app/module`` 等目录来自镜像的 overlayfs 下层，某些 overlay/内核组合下
-    无法把下层目录 rename 到新路径，会抛 ``EXDEV``（Errno 18，跨设备链接）——
-    这正是绑定挂载/overlay 布局下在线更新“报告成功却停在旧版本”的根因。
-    此时 dst 未被改动（rename 是原子的），退回到就地替换 dst 内容。
+    Directories like ``/app/module`` come from the image's overlayfs lower layer, and
+    some overlay/kernel combinations cannot rename a lower directory to a new path,
+    raising ``EXDEV`` (Errno 18, cross-device link): the root cause of online update
+    "reports success but stays on the old version" under bind mount/overlay layouts.
+    dst is then unchanged (rename is atomic), so fall back to replacing its contents in
+    place.
     """
     parent = dst.parent
     parent.mkdir(parents=True, exist_ok=True)
@@ -174,7 +186,7 @@ def _replace_tree(src: Path, dst: Path) -> None:
             "replacing its contents in place instead.",
             dst,
         )
-        # 若前一步部分完成把 dst 挪到了 old，先还原，保证 dst 存在。
+        # If the previous step partly moved dst to old, restore it first so dst exists.
         if not dst.exists() and old.exists():
             shutil.copytree(old, dst)
         _replace_contents(dst, tmp)
@@ -195,24 +207,26 @@ def _sha256_file(path: Path) -> str | None:
         return None
 
 
-# 记录 /app/.venv 当前对应的 uv.lock 哈希；缺失即视为镜像基线 venv。
+# Hash of the uv.lock /app/.venv currently matches; missing means the image venv.
 _VENV_LOCK_MARKER = ".ab-lock-sha256"
 
 
 def _sync_venv_to_lock(
     verified_root: Path, app_root: Path, baseline_lock: Path | None
 ) -> None:
-    """把 /app/.venv 与当前生效覆盖层的 uv.lock 对齐。
+    """Align /app/.venv with the uv.lock of the effective overlay.
 
-    正常路径下依赖在 apply 时已预装进 staged .venv，这里不会做任何事；只有
-    覆盖层带 uv.lock 却没有 staged .venv（回滚到旧覆盖层、或旧版 updater
-    落盘的覆盖层）且 lock 与 venv 当前对应的 lock 不一致时才补一次
-    uv sync——否则回滚后的旧代码会跑在新依赖上直接启动崩溃。
+    Normally dependencies are preinstalled into the staged .venv at apply time and this
+    does nothing; only when the overlay has a uv.lock but no staged .venv (rollback to
+    an old overlay, or one written by an old updater) and the lock differs from the
+    venv's current one, run one uv sync, or old code after rollback would run on new
+    dependencies and crash at startup.
 
-    ``verified_root`` 必须是**已验签 zip 的解包目录**（pyproject/uv.lock 可信）。
-    uv sync 绝不以 root 运行——lockfile 驱动的构建钩子等价于任意代码执行，
-    root 下即提权；以 root 启动时降权到 ab 执行。
-    失败只记日志：用现有 venv 继续启动好过卡死在启动前。
+    ``verified_root`` must be the **unpack directory of the verified zip**
+    (pyproject/uv.lock trusted). uv sync never runs as root: lockfile-driven build
+    hooks are arbitrary code execution, i.e. escalation as root; when started as root,
+    drop to ab.
+    Failures are only logged: starting with the existing venv beats hanging at start.
     """
     overlay_lock = verified_root / "backend" / "uv.lock"
     if not overlay_lock.exists():
@@ -244,7 +258,7 @@ def _sync_venv_to_lock(
         except ImportError, KeyError:
             logger.error("User 'ab' not found; refusing to run uv sync as root.")
             return
-        # 降权执行前先把 venv 交给 ab，否则无写权限。
+        # Hand the venv to ab before dropping privileges, or it cannot write.
         subprocess.run(["chown", "-R", "ab:ab", str(app_root / ".venv")], check=False)
         env["HOME"] = "/home/ab"
         run_kwargs = {"user": "ab", "group": "ab"}
@@ -263,7 +277,8 @@ def _sync_venv_to_lock(
 
 
 def _clear_overlay(updates_root: Path) -> None:
-    """删除过期/不可信覆盖层标记与 bundle，使运行状态回归镜像版本。"""
+    """Discard stale/untrusted overlay markers and bundle to return to the image
+    version."""
     try:
         for name in (
             "applied.json",
@@ -281,7 +296,8 @@ def _clear_overlay(updates_root: Path) -> None:
 
 
 def _verify_bundle(bundle: Path, sig: Path, pubkey_path: Path) -> bool:
-    """用镜像自带公钥验证 bundle 的 ed25519 签名；任何失败都拒绝覆盖层。"""
+    """Verify the bundle's ed25519 signature with the image public key; any failure
+    rejects the overlay."""
     import base64
 
     try:
@@ -316,7 +332,8 @@ def _read_zip_manifest(bundle: Path) -> dict | None:
 
 
 def _safe_extract_zip(bundle: Path, dest: Path) -> None:
-    """解压已验签 zip 到 dest，拒绝绝对路径/`..` 越界成员（防 zip-slip）。"""
+    """Unpack the verified zip to dest, rejecting absolute paths / `..` escapes
+    (zip-slip)."""
     import zipfile
 
     dest_resolved = dest.resolve()
@@ -335,7 +352,8 @@ def apply_overlay(
     baseline_lock: Path | None = None,
     pubkey_path: Path = PUBKEY_PATH,
 ) -> bool:
-    """验签并应用覆盖层。返回是否实际把覆盖层落地（供测试断言）。"""
+    """Verify and apply the overlay; returns whether it was actually applied (for test
+    assertions)."""
     import tempfile
 
     applied = _read_applied(updates_root)
@@ -357,7 +375,8 @@ def apply_overlay(
         _clear_overlay(updates_root)
         return False
 
-    # 版本以已验签 zip 内的 manifest 为准；ab 可写的 applied.json 只是 UI 状态。
+    # The version comes from the manifest in the verified zip; ab-writable applied.json
+    # is only UI state.
     manifest = _read_zip_manifest(bundle) or {}
     overlay_version = str(manifest.get("version") or "")
     image_version = _read_text(image_version_path) or "DEV_VERSION"
@@ -386,8 +405,8 @@ def apply_overlay(
         overlay_version,
         image_version,
     )
-    # module 树与前端 dist 直接从已验签 zip 解包到 root 私有临时目录，
-    # 不从 ab 可写的 current/ 复制。
+    # Unpack the module tree and frontend dist from the verified zip into a root-private
+    # temp dir, never copying from the ab-writable current/.
     tmp = Path(tempfile.mkdtemp(prefix="ab-overlay-"))
     try:
         try:
@@ -396,9 +415,11 @@ def apply_overlay(
             logger.error("Failed to unpack verified bundle: %s", exc)
             return False
 
-        # module 依赖同版本的 ab_sdk，两棵树缺一不可：只换其一会在启动时 ImportError。
-        # ponytail: 两次替换不是一个事务，ab_sdk 换完后 module 失败会留下新 SDK +
-        # 旧 module；真要原子就得把两棵树放进同一个目录一起 rename。
+        # module depends on the same ab_sdk version, both trees are needed: swapping
+        # only one raises ImportError at startup.
+        # ponytail: the two swaps are not one transaction; if module fails after ab_sdk
+        # is swapped, the new SDK + old module remain. True atomicity needs both trees
+        # in one directory renamed together.
         trees = [
             (tmp / "backend" / "src" / name, app_root / name)
             for name in ("ab_sdk", "module")
@@ -423,7 +444,7 @@ def apply_overlay(
             except Exception as exc:
                 logger.error("Failed to overlay webui dist: %s", exc)
 
-        # staged venv 见模块 docstring：只复制、从不以 root 执行其内容。
+        # staged venv: see module docstring; only copy, never execute as root.
         src_venv = updates_root / "current" / ".venv"
         if src_venv.exists():
             try:
@@ -451,7 +472,7 @@ def apply_overlay(
 def main() -> int:
     try:
         apply_overlay()
-    except Exception as exc:  # 绝不阻断启动
+    except Exception as exc:  # never block startup
         logger.error("Overlay application errored, continuing boot: %s", exc)
     return 0
 

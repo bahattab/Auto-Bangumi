@@ -1,4 +1,6 @@
-"""P5：系统事件上总线、message_template、插件 REST 路由与 MCP 工具/资源。"""
+"""P5: system events on the bus, message_template, plugin REST routes and MCP
+tools/resources.
+"""
 
 import json
 from types import SimpleNamespace
@@ -75,7 +77,7 @@ class TestSystemEvents:
         assert isinstance(event, Event)
         assert isinstance(event, SystemEvent)
         assert event.kind == "rss_failure"
-        # 宿主旧的 import 路径仍然可用，且是同一个类
+        # the host's old import path still works and is the same class
         from module.notification import RssFailureEvent as HostRssFailureEvent
 
         assert HostRssFailureEvent is RssFailureEvent
@@ -147,7 +149,7 @@ class TestSystemEvents:
 
     def test_publish_without_bus_is_noop(self, monkeypatch):
         monkeypatch.setattr(host, "_bus", None)
-        host.publish(InboxChanged(revision=1))  # 不抛错
+        host.publish(InboxChanged(revision=1))  # does not raise
 
 
 # ---------------------------------------------------------------- message_template
@@ -239,7 +241,7 @@ def test_scoped_points_allow_same_id_in_different_plugins(registry):
     add(registry, points.MCP_TOOL, "search", object(), plugin_id="a")
     add(registry, points.MCP_TOOL, "search", object(), plugin_id="b")
     assert set(registry.providers(points.MCP_TOOL)) == {"a/search", "b/search"}
-    with pytest.raises(Exception, match="已被插件"):
+    with pytest.raises(Exception, match="already taken by plugin"):
         add(registry, points.MCP_TOOL, "search", object(), plugin_id="a")
 
 
@@ -361,11 +363,12 @@ class TestApiRouter:
         providers = client.get("/api/v1/plugins/providers")
         assert providers.status_code == 200
         assert "downloader" in providers.json()
-        # PUT /plugins/{id} 仍走插件管理路由（未知插件 → 404 且 detail 来自管理路由）
+        # PUT /plugins/{id} still goes to the plugin management route (unknown plugin →
+        # 404 with the detail from that route)
         resp = client.put("/api/v1/plugins/demo", json={})
         assert resp.status_code == 404
         assert resp.json()["detail"] == "Unknown plugin: demo"
-        # 插件 id 恰好是 settings/providers 时，其子路径仍可访问
+        # when a plugin id is exactly settings/providers, its subpaths remain reachable
         assert client.get("/api/v1/plugins/settings/hello").status_code == 200
 
     @patch("module.security.api.DEV_AUTH_BYPASS", False)
@@ -386,7 +389,7 @@ async def _search(args):
 
 
 def _tool_json(result: mcp_types.CallToolResult):
-    """工具结果只有一段 JSON 文本，返回解析后的值。"""
+    """The tool result is a single JSON text block; return the parsed value."""
     [content] = result.content
     assert isinstance(content, mcp_types.TextContent)
     return json.loads(content.text)
@@ -616,7 +619,7 @@ class Options(BaseModel):
 
 
 class FullPlugin(Plugin[Options]):
-    """一个同时使用全部 P5 扩展点的插件。"""
+    """A plugin that uses all P5 extension points at once."""
 
     config_model = Options
     seen: ClassVar[list[Event]] = []
@@ -662,7 +665,8 @@ async def test_plugin_end_to_end(registry, monkeypatch, tmp_path):
     from module.core.scheduler import Scheduler
     from module.mcp import mcp
 
-    # AppContext 会设置进程级 bus/runner；用 monkeypatch 让测试结束后复原
+    # AppContext sets the process-level bus/runner; monkeypatch restores them after the
+    # test
     monkeypatch.setattr(host, "_bus", None)
     monkeypatch.setattr(host, "_runner", None)
     candidate = PluginCandidate(
@@ -691,14 +695,14 @@ async def test_plugin_end_to_end(registry, monkeypatch, tmp_path):
             await manager.start()
         assert manager.statuses()[0].state == "active"
 
-        # 事件：send_event → 总线 → 插件订阅者
+        # events: send_event → bus → plugin subscribers
         event = RssFailureEvent(rss_name="Feed", rss_url="http://x", error="boom")
         with patch("module.notification.manager.record_event", new_callable=AsyncMock):
             await notifier.send_event(event)
         await manager.bus.drain()
         assert FullPlugin.seen == [event]
 
-        # 模板
+        # template
         title, _ = await render_event(event, "bark")
         assert title == f"yo: {event.describe()[0]}"
 
@@ -707,7 +711,7 @@ async def test_plugin_end_to_end(registry, monkeypatch, tmp_path):
         result = await mcp.call_tool("full__greet", {})
         assert _tool_json(result) == {"greeting": "yo"}
 
-        # 路由
+        # route
         app = FastAPI()
         app.include_router(v1, prefix="/api")
         app.dependency_overrides[get_context] = lambda: ctx
@@ -719,7 +723,7 @@ async def test_plugin_end_to_end(registry, monkeypatch, tmp_path):
         client = TestClient(app)
         assert client.get("/api/v1/plugins/full/greet").json() == {"greeting": "yo"}
 
-        # 停用后全部消失
+        # everything disappears after disabling
         settings_obj.plugins.enabled["full"] = False
         await manager.apply_settings()
         assert client.get("/api/v1/plugins/full/greet").status_code == 404

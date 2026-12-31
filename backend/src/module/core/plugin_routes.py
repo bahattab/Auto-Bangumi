@@ -1,10 +1,11 @@
-"""插件 REST 路由（points.API_ROUTER）的挂载表。
+"""Mount table of plugin REST routes (points.API_ROUTER).
 
-FastAPI 不支持在运行时卸载路由，因此宿主只注册一个固定的分发路由
-``/api/v1/plugins/{plugin_id}/{path:path}``（见 ``module/api/plugin_routes.py``，
-鉴权在那里强制），再按 plugin_id 转发给这里维护的、由插件 ``APIRouter`` 组成的
-ASGI 应用。插件加载/重载/停用后 :meth:`PluginRoutes.sync` 重建该表，路由随插件
-出现和消失。
+FastAPI cannot unmount routes at runtime, so the host registers only one fixed
+dispatch route ``/api/v1/plugins/{plugin_id}/{path:path}`` (see
+``module/api/plugin_routes.py``, where authentication is enforced), which forwards by
+plugin_id to the ASGI apps maintained here, built from plugin ``APIRouter``s. After
+plugins are loaded/reloaded/disabled, :meth:`PluginRoutes.sync` rebuilds the table,
+so routes appear and disappear with plugins.
 """
 
 import logging
@@ -24,11 +25,12 @@ class PluginRoutes:
     def __init__(self, registry: ExtensionRegistry, breaker: CircuitBreaker) -> None:
         self._registry = registry
         self._breaker = breaker
-        # plugin_id -> (构建时的 Provider 登记项, 合并后的路由)
+        # plugin_id -> (Provider registrations at build time, combined router)
         self._apps: dict[str, tuple[tuple[ProviderEntry, ...], APIRouter]] = {}
 
     def sync(self) -> None:
-        """按注册表重建：插件重载后登记项是新对象，据此替换为新实例的路由。"""
+        """Rebuild from the registry: after a plugin reload the registrations are new
+        objects, so routes are replaced with those of the new instance."""
         grouped: dict[str, list[ProviderEntry]] = {}
         for entry in self._registry.providers(points.API_ROUTER).values():
             grouped.setdefault(entry.plugin_id, []).append(entry)
@@ -55,24 +57,29 @@ class PluginRoutes:
             try:
                 router = entry.factory()
                 if not isinstance(router, APIRouter):
-                    raise TypeError(f"应返回 fastapi.APIRouter，收到 {type(router)}")
+                    raise TypeError(f"expected fastapi.APIRouter, got {type(router)}")
                 combined.include_router(router)
             except Exception as e:
                 reason = f"{points.API_ROUTER} {entry.id}: {type(e).__name__}: {e}"
-                logger.warning("[Plugin:%s] 路由创建失败：%s", plugin_id, reason)
+                logger.warning(
+                    "[Plugin:%s] Failed to create routes: %s", plugin_id, reason
+                )
                 self._breaker.record_failure(plugin_id, reason)
                 return None
-        logger.debug("[Plugin:%s] 已挂载路由", plugin_id)
+        logger.debug("[Plugin:%s] Routes mounted", plugin_id)
         return combined
 
     async def dispatch(
         self, plugin_id: str, scope: Scope, receive: Receive, send: Send
     ) -> bool:
-        """把请求交给插件路由处理；插件没有路由时返回 False（由调用方回 404）。
+        """Hand the request to the plugin routes; return False if the plugin has no
+        routes (the caller answers 404).
 
-        ``scope`` 应已按 Starlette ``Mount`` 的约定设置好 ``root_path``，插件
-        路由据此只看到 ``/api/v1/plugins/<id>`` 之后的路径。插件处理函数抛出的
-        异常计入熔断后继续向上抛，由宿主的异常中间件返回 500。
+        ``scope`` should already have ``root_path`` set per the Starlette ``Mount``
+        convention, so plugin routes only see the path after
+        ``/api/v1/plugins/<id>``. Exceptions raised by plugin handlers are counted by
+        the circuit breaker and re-raised; the host's exception middleware returns
+        500.
         """
         found = self._apps.get(plugin_id)
         if found is None:
@@ -81,7 +88,8 @@ class PluginRoutes:
         try:
             await app(scope, receive, send)
         except HTTPException:
-            # 未匹配的路径（404/405）或插件主动抛出的 HTTP 错误，不算插件故障
+            # Unmatched path (404/405) or an HTTP error deliberately raised by the
+            # plugin: not a plugin fault
             raise
         except Exception as e:
             self._breaker.record_failure(

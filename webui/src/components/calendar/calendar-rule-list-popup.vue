@@ -3,6 +3,7 @@ import { ChevronRight } from '@lucide/vue';
 import type { BangumiGroup } from './types';
 import type { BangumiRule } from '#/bangumi';
 
+const { tr } = useTranslator();
 defineProps<{
   group: BangumiGroup | null;
 }>();
@@ -15,7 +16,7 @@ const show = defineModel<boolean>('show', { default: false });
 </script>
 
 <template>
-  <ab-modal v-model:show="show" :title="group?.primary.official_title || ''">
+  <ab-modal v-model:show="show" :title="tr(group?.primary.official_title)">
     <div v-if="group" class="rule-list">
       <div class="rule-list-hint">
         {{ $t('homepage.rule.select_hint') }}
@@ -54,7 +55,7 @@ const show = defineModel<boolean>('show', { default: false });
             }}</span>
           </div>
           <div v-if="rule.title_raw" class="rule-list-item-raw">
-            {{ rule.title_raw }}
+            {{ tr(rule.title_raw, true) }}
           </div>
         </div>
         <ChevronRight :size="16" class="rule-list-item-arrow" />
@@ -86,7 +87,8 @@ const show = defineModel<boolean>('show', { default: false });
   gap: 12px;
   min-height: var(--touch-target);
   padding: 12px;
-  // 行文字与弹窗标题对齐，悬停底色向两侧延伸到 body 内边距里
+  // Row text aligns with the modal title; the hover background extends into the body
+  // padding on both sides
   margin-inline: -12px;
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -115,7 +117,7 @@ const show = defineModel<boolean>('show', { default: false });
 .rule-list-item-info {
   flex: 1;
   min-width: 0;
-  text-align: left;
+  text-align: start;
 }
 
 .rule-list-item-title {

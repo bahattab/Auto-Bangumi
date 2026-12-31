@@ -1,4 +1,6 @@
-"""LLMCredentialDatabase — 订阅提供商凭据表（token 只存服务端）。"""
+"""LLMCredentialDatabase — credential table for subscription providers (tokens stay
+server-side).
+"""
 
 from module.database.llm_credential import LLMCredentialDatabase
 from module.parser.analyser.providers.base import TokenSet
@@ -25,7 +27,7 @@ async def test_upsert_inserts_then_updates(db_session):
     updated = await db.get("github-copilot")
     assert updated is not None
     assert updated.access_token == "at-2"
-    assert await db.count() == 1  # 同 provider 只有一行
+    assert await db.count() == 1  # one row per provider
 
 
 async def test_get_unknown_provider_returns_none(db_session):
