@@ -17,6 +17,8 @@ message_zh
 message_en
 family
 item_count
+download_path  # setup status, read by the WebUI wizard
+_.download_path
 last_seen_at
 needs_review_reason
 _.needs_review_reason
