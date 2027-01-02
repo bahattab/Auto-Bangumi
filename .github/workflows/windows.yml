@@ -11,6 +11,8 @@ on:
       - "windows/**"
       - "backend/pyproject.toml"
       - "backend/src/main.py"
+      - "backend/src/module/downloader/**"
+      - "backend/src/module/rss/**"
       - "backend/src/windows_app.py"
       - ".github/workflows/windows.yml"
 
@@ -61,6 +63,22 @@ jobs:
           Get-Content out.log, err.log
           if (-not $ok -or $page -notmatch 'id="app"') { throw "AutoBangumi.exe did not serve the web UI" }
           if (Select-String -Path out.log, err.log -Pattern "failed to load") { throw "A built-in plugin did not load" }
+
+      - name: Download an episode with qBittorrent
+        shell: pwsh
+        run: |
+          choco install qbittorrent --version 5.3.1 -y --no-progress
+          python -u windows/test_download.py dist/AutoBangumi.exe "$env:ProgramFiles\qBittorrent\qbittorrent.exe"
+
+      # TEMPORARY: one run against the published file, removed before the merge
+      - name: Same test with the published 4.0.2 executable
+        if: always()
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/bahattab/Auto-Bangumi/releases/download/windows-4.0.2/AutoBangumi.exe -OutFile published.exe
+          Get-FileHash published.exe
+          (Get-Content windows/test_download.py -Raw) -replace 'rss/refresh/all', 'restart' | Set-Content published_test.py
+          python -u published_test.py published.exe "$env:ProgramFiles\qBittorrent\qbittorrent.exe"
 
       - name: Checksum
         shell: pwsh
