@@ -59,7 +59,8 @@ jobs:
             try { $ok = (Invoke-RestMethod http://127.0.0.1:7892/health).db_ok; if ($ok) { break } } catch { }
           }
           if ($ok) { $page = (Invoke-WebRequest http://127.0.0.1:7892/).Content }
-          Stop-Process -Id $app.Id -Force
+          # /T: the one-file executable runs the program in a child process
+          taskkill /F /T /PID $app.Id
           Get-Content out.log, err.log
           if (-not $ok -or $page -notmatch 'id="app"') { throw "AutoBangumi.exe did not serve the web UI" }
           if (Select-String -Path out.log, err.log -Pattern "failed to load") { throw "A built-in plugin did not load" }

@@ -14,6 +14,7 @@ import http.cookiejar
 import http.server
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -121,6 +122,23 @@ def wait(what: str, check, seconds: int = 120):
     raise SystemExit(f"FAILED: {what} (after {seconds} s)")
 
 
+def require_free_port(port: int) -> None:
+    """Another running copy would answer in place of the one under test."""
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", port)) == 0:
+            raise SystemExit(f"FAILED: port {port} is already in use")
+
+
+def stop(process: subprocess.Popen) -> None:
+    if os.name == "nt":
+        # A one-file executable runs the program in a child process
+        command = ["taskkill", "/F", "/T", "/PID", str(process.pid)]
+        subprocess.run(command, check=False, capture_output=True)
+    else:
+        process.kill()
+    process.wait()
+
+
 def write_qb_profile(profile: Path) -> None:
     salt = os.urandom(16)
     key = hashlib.pbkdf2_hmac("sha512", QB_PASSWORD.encode(), salt, 100_000, 64)
@@ -198,6 +216,8 @@ def scenario(library: Path, feed: str) -> None:
 
 def main() -> None:
     autobangumi, qbittorrent = (str(Path(arg).resolve()) for arg in sys.argv[1:3])
+    for port in (QB_PORT, AB_PORT):
+        require_free_port(port)
     site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
     threading.Thread(target=site.serve_forever, daemon=True).start()
     # ignore_cleanup_errors: Windows releases the files of a killed process late
@@ -220,8 +240,7 @@ def main() -> None:
                 raise
             finally:
                 for process in processes:
-                    process.kill()
-                    process.wait()
+                    stop(process)
 
 
 if __name__ == "__main__":
