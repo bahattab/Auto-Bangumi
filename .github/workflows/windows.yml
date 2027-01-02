@@ -71,16 +71,6 @@ jobs:
           choco install qbittorrent --version 5.3.1 -y --no-progress
           python -u windows/test_download.py dist/AutoBangumi.exe "$env:ProgramFiles\qBittorrent\qbittorrent.exe"
 
-      # TEMPORARY: one run against the published file, removed before the merge
-      - name: Same test with the published 4.0.2 executable
-        if: always()
-        shell: pwsh
-        run: |
-          Invoke-WebRequest https://github.com/bahattab/Auto-Bangumi/releases/download/windows-4.0.2/AutoBangumi.exe -OutFile published.exe
-          Get-FileHash published.exe
-          (Get-Content windows/test_download.py -Raw) -replace 'rss/refresh/all', 'restart' | Set-Content published_test.py
-          python -u published_test.py published.exe "$env:ProgramFiles\qBittorrent\qbittorrent.exe"
-
       - name: Checksum
         shell: pwsh
         run: |
