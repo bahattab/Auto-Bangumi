@@ -11,6 +11,8 @@ on:
       - "windows/**"
       - "backend/pyproject.toml"
       - "backend/src/main.py"
+      - "backend/src/module/downloader/**"
+      - "backend/src/module/rss/**"
       - "backend/src/windows_app.py"
       - ".github/workflows/windows.yml"
 
@@ -57,10 +59,17 @@ jobs:
             try { $ok = (Invoke-RestMethod http://127.0.0.1:7892/health).db_ok; if ($ok) { break } } catch { }
           }
           if ($ok) { $page = (Invoke-WebRequest http://127.0.0.1:7892/).Content }
-          Stop-Process -Id $app.Id -Force
+          # /T: the one-file executable runs the program in a child process
+          taskkill /F /T /PID $app.Id
           Get-Content out.log, err.log
           if (-not $ok -or $page -notmatch 'id="app"') { throw "AutoBangumi.exe did not serve the web UI" }
           if (Select-String -Path out.log, err.log -Pattern "failed to load") { throw "A built-in plugin did not load" }
+
+      - name: Download an episode with qBittorrent
+        shell: pwsh
+        run: |
+          choco install qbittorrent --version 5.3.1 -y --no-progress
+          python -u windows/test_download.py dist/AutoBangumi.exe "$env:ProgramFiles\qBittorrent\qbittorrent.exe"
 
       - name: Checksum
         shell: pwsh

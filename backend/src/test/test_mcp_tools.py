@@ -1,7 +1,7 @@
 """Tests for module.mcp.tools - _bangumi_to_dict helper and tool calls via AutoBangumiMCP."""
 
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
 from mcp import types
@@ -543,7 +543,7 @@ class TestDispatch:
 
         assert isinstance(result, dict)
         assert result["status"] is True
-        mock_engine.refresh_rss.assert_called_once_with(mock_client)
+        mock_engine.refresh_rss.assert_called_once_with(mock_client, analyser=ANY)
 
     # --- update_anime ---
 

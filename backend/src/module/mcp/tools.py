@@ -212,7 +212,7 @@ def get_program_status() -> dict:
 async def refresh_feeds() -> dict:
     async with DownloaderPool() as downloaders, Database() as db:
         engine = RSSEngine(db)
-        await engine.refresh_rss(downloaders)
+        await engine.refresh_rss(downloaders, analyser=RSSAnalyser())
     return {"status": True, "message": "RSS feeds refreshed successfully"}
 
 

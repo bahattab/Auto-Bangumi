@@ -136,7 +136,7 @@ async def update_rss(
 async def refresh_all(db: Database = Depends(get_db)):
     async with DownloaderPool() as downloaders:
         engine = RSSEngine(db)
-        await engine.refresh_rss(downloaders)
+        await engine.refresh_rss(downloaders, analyser=RSSAnalyser())
     return JSONResponse(
         status_code=200,
         content={
@@ -153,7 +153,7 @@ async def refresh_all(db: Database = Depends(get_db)):
 async def refresh_rss(rss_id: int, db: Database = Depends(get_db)):
     async with DownloaderPool() as downloaders:
         engine = RSSEngine(db)
-        await engine.refresh_rss(downloaders, rss_id)
+        await engine.refresh_rss(downloaders, rss_id, RSSAnalyser())
     return JSONResponse(
         status_code=200,
         content={"msg_en": "Refresh RSS successfully.", "msg_zh": "刷新 RSS 成功。"},

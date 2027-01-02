@@ -62,6 +62,40 @@ async def _tick_with_feeds(
 
 
 class TestAggregateAnalysis:
+    @pytest.mark.parametrize("entry", ["all", "one", "mcp"])
+    async def test_manual_refresh_downloads_a_new_series(
+        self, rss_engine, db_engine, entry
+    ):
+        """A manual refresh must create the rule as well: stored as unmatched, the
+        episode would be skipped by every later round and never downloaded."""
+        from module.api import rss as rss_api
+        from module.mcp import tools
+
+        db = rss_engine.db
+        await db.rss.add(make_rss_item(url=FEED_A))
+        item = Torrent(name="[Sub] New Show - 01 [1080p].mkv", url=KNOWN_URL)
+        client = AsyncMock()
+        client.add_torrent = AsyncMock(return_value=AddResult.ADDED)
+        pool = SingleClientPool(client)
+        with (
+            patch.object(
+                RequestContent, "get_torrents", AsyncMock(return_value=[item])
+            ),
+            patch("module.rss.analyser.enrich_bangumi", AsyncMock()),
+            patch.object(rss_api, "DownloaderPool", lambda: pool),
+            patch.object(tools, "DownloaderPool", lambda: pool),
+            patch.object(tools, "Database", lambda: Database(engine=db_engine)),
+        ):
+            if entry == "all":
+                await rss_api.refresh_all(db)
+            elif entry == "one":
+                await rss_api.refresh_rss(1, db)
+            else:
+                await tools.refresh_feeds()
+
+        assert [b.title_raw for b in await db.bangumi.search_all()] == ["New Show"]
+        client.add_torrent.assert_awaited_once()
+
     async def test_item_matched_for_same_feed_skips_matching(self, rss_engine):
         """Torrents already matched and stored for this subscription, on a bangumi whose
         rss_link includes this URL, are not matched again.
