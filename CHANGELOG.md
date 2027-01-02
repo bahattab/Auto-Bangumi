@@ -3,6 +3,7 @@
 - **Added (Windows)**: AutoBangumi runs as a single `AutoBangumi.exe`, without Docker, Python or Node.js. Data is stored in `%LOCALAPPDATA%\AutoBangumi`. See `docs/deploy/windows.md`
 - **Added (language)**: Arabic interface with a right-to-left layout. The language button in the top bar is now a menu
 - **Added (translation)**: Titles, feed names, errors, release notes and plugin texts are translated into the interface language (English or Arabic), for display only. By default the text is sent to Google Translate or MyMemory; you can set your own LibreTranslate server or turn it off in the settings
+- **Fixed (RSS)**: **Refresh all** now also creates rules for new series in an aggregate feed. Before, it stored their current episodes as unmatched and they were never downloaded
 - **Changed (notifications)**: The default text of push notifications is English instead of Chinese. A custom template is not affected
 - **Changed (docs)**: README, docs, code comments and developer messages are in English. The Chinese and Japanese copies of the docs were removed
 
